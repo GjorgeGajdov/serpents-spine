@@ -45,6 +45,9 @@ export interface View {
   dpr: number;
   /** Device pixels per pixel of the design. */
   k: number;
+  /** The screen's size in the design's pixels (at least the design's own size). */
+  wd: number;
+  hd: number;
 }
 
 /** Paints a layer. The canvas is already set up in the design's pixels; `x0` is the screen's left edge in them. */

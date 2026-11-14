@@ -17,6 +17,12 @@
 export const DESIGN_W = 1672;
 export const DESIGN_H = 941;
 
+/**
+ * How strongly the mask is bent round the player's face, like a curved monitor: things at the left and right
+ * edges of the screen are drawn this much larger than things in the middle (0.32 is 32%). 0 is flat.
+ */
+export const HUD_CURVE = 0.32;
+
 /** The balance dial is a ring around this centre, far below the top of the design's screen. */
 export const DIAL_CX = 836;
 export const DIAL_CY = 755;

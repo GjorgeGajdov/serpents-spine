@@ -47,10 +47,10 @@ src/
     types.ts
   hud/              The HUD: a mask the player looks through, drawn by three.js
     Hud.ts            Builds the HUD and updates it each frame
-    Layer.ts          One painted texture on one quad
+    Layer.ts          One painted texture on a strip bent to the mask's curve
     Needle.ts         The balance dial's needle
     Glints.ts         The lights that move along the glass
-    layout.ts         Fits the design to the real screen
+    layout.ts         Fits the design to the real screen and bends it
     gl.ts             Shared shaders, materials, textures
     types.ts
     art/              The artwork, painted with the 2D canvas API
@@ -69,6 +69,8 @@ src/
 ### How the HUD works
 
 The HUD's artwork is designed for a 1672 x 941 screen and scaled to the real one. It is painted into textures with the 2D canvas API when the screen is laid out, and three.js draws each texture as one quad in a second pass over the world. Nothing is repainted per frame: a value is repainted only when the number it shows changes, the needle is one quad that turns, and the moving lights are sprites.
+
+The mask is bent as if it were wrapped round the player's face, like a curved monitor: the middle of the screen keeps the design's size and everything grows toward the left and right edges. Each texture is drawn on a strip of columns that follows the bend (`src/hud/layout.ts`; the strength is `HUD_CURVE` in `src/constants/hud.ts`).
 
 ### Dev options
 

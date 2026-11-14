@@ -6,8 +6,10 @@ import {
 } from "three";
 import { GLINT_PATHS, paintGlintSprite } from "./art/lights";
 import { GLINT_FRAG, canvasTexture, hudMaterial, quad } from "./gl";
-import { originX, originY } from "./layout";
+import { bend, bendScale } from "./layout";
 import type { GlintSpec, View } from "./types";
+
+const point = { x: 0, y: 0 };
 
 const WARM: GlintSpec["color"] = [1.0, 0.76, 0.42];
 const AMBER: GlintSpec["color"] = [1.0, 0.72, 0.46];
@@ -165,14 +167,13 @@ export class Glints {
       const by = g.path[i * 2 + 1];
       const x = ax + (bx - ax) * f;
       const y = ay + (by - ay) * f;
-      g.mesh.position.set(
-        (originX(v, s.anchor) + x * v.k) / v.dpr,
-        (originY(v, s.anchor) + y * v.k) / v.dpr,
-        0,
-      );
+      // Follow the mask's bend: placed where its edge really is, and sized as the mask is there.
+      bend(v, s.anchor, x, y, point);
+      g.mesh.position.set(point.x, point.y, 0);
       // Along the edge it sits on.
       g.mesh.rotation.z = Math.atan2(by - ay, bx - ax);
-      g.mesh.scale.set(s.width * css, s.height * css, 1);
+      const size = css * bendScale(v, s.anchor, x);
+      g.mesh.scale.set(s.width * size, s.height * size, 1);
       g.material.uniforms.power.value =
         s.power * (0.78 + 0.22 * Math.sin(t * s.speed * 2.3 + g.phase * 2));
     }

@@ -18,7 +18,6 @@ import {
   paintSpeed,
 } from "./art/readouts";
 import { paintTop } from "./art/top";
-import { quad } from "./gl";
 import { viewFor } from "./layout";
 import type { HudTexts, View } from "./types";
 
@@ -36,6 +35,8 @@ const FONTS = HUD_FONT_WEIGHTS.map((w) => `${w} 20px "Chakra Petch"`);
  * - What changes is its own small layer: the speed and the distance (repainted only when the number shown
  *   changes), a lit overlay per key cap, and the needle (`Needle`, one quad turned about the dial's centre).
  * - The lights that pass along the glass are additive sprites (`Glints`).
+ * - The whole mask is bent as if wrapped round the player's face (`layout.ts`): every piece is placed through
+ *   the same bend, so they stay together.
  *
  * Draw order: the mask (0), the values (1), lit keys (2), the needle (3), the lights (4).
  */
@@ -44,14 +45,13 @@ export class Hud {
   private camera = new OrthographicCamera(0, 1, 0, -1, -1, 1);
   /** Everything hangs off this, flipped so children are placed in screen pixels with y running down. */
   private root = new Group();
-  private unit = quad();
   private view: View = viewFor(1, 1, 1);
 
   private layers: Layer[] = [];
   private speed: Layer;
   private distance: Layer;
   private keys = new Map<KeyName, Layer>();
-  private needle = new Needle(this.unit);
+  private needle = new Needle();
   private glints: Glints;
 
   private shownSpeed = -1;
@@ -72,7 +72,6 @@ export class Hud {
       this.root.add(layer.mesh);
       return layer;
     };
-    const { unit } = this;
 
     // The mask: the top across the whole width, and the two bottom corners.
     add(
@@ -80,7 +79,6 @@ export class Hud {
         "top",
         [0, 0, DESIGN_W, 160],
         (c, x0) => paintTop(c, texts, x0),
-        unit,
         0,
         true,
       ),
@@ -90,7 +88,6 @@ export class Hud {
         "bl",
         [0, 650, 700, DESIGN_H],
         (c) => paintBottomLeft(c, texts),
-        unit,
         0,
       ),
     );
@@ -99,7 +96,6 @@ export class Hud {
         "br",
         [DESIGN_W - 700, 650, DESIGN_W, DESIGN_H],
         (c) => paintBottomRight(c),
-        unit,
         0,
       ),
     );
@@ -110,7 +106,6 @@ export class Hud {
         "top",
         DISTANCE_BOX,
         (c) => paintDistance(c, Math.max(0, this.shownPercent)),
-        unit,
         1,
       ),
     );
@@ -122,7 +117,6 @@ export class Hud {
           const v = Math.max(0, this.shownSpeed);
           paintSpeed(c, v, v / this.speedMax);
         },
-        unit,
         1,
       ),
     );
@@ -130,7 +124,7 @@ export class Hud {
     // A lit overlay for each key cap, shown while its key is held.
     for (const name of Object.keys(KEYS) as KeyName[]) {
       const layer = add(
-        new Layer("bl", keyBox(name), (c) => paintKeyDown(c, name), unit, 2),
+        new Layer("bl", keyBox(name), (c) => paintKeyDown(c, name), 2),
       );
       layer.mesh.visible = false;
       this.keys.set(name, layer);
@@ -211,6 +205,5 @@ export class Hud {
     for (const layer of this.layers) layer.dispose();
     this.needle.dispose();
     this.glints.dispose();
-    this.unit.dispose();
   }
 }
