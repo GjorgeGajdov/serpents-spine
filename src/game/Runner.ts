@@ -1,0 +1,74 @@
+import type { PerspectiveCamera } from "three";
+import {
+  BALANCE_PUSH,
+  BALANCE_RESPONSE,
+  BALANCE_ROLL,
+  BALANCE_SWAY,
+  EYE_HEIGHT,
+  FOV_BASE,
+  FOV_PER_SPEED,
+  RUN_LENGTH,
+  SPEED_FAST,
+  SPEED_RESPONSE,
+  SPEED_RUN,
+  SPEED_SLOW,
+  STEP_BOB,
+  STEP_RATE,
+} from "../constants";
+import type { Input } from "./Input";
+import { run } from "./run";
+
+/**
+ * The player's run, and the camera that shows it.
+ *
+ * A placeholder: the player runs forward on their own, W speeds them up, S slows them, and the balance drifts and
+ * is pushed by A and D. It exists so the HUD and the camera have something real to show; the proper movement
+ * (jump, slide, grab, falling off) replaces it.
+ */
+export class Runner {
+  /** Metres a second, and metres travelled since the start. */
+  speed = SPEED_RUN;
+  travelled = 0;
+  private stride = 0;
+  private fov = 0;
+
+  /**
+   * Advance by `dt` seconds. `time` is the clock in milliseconds. The run's state (speed, distance, balance) is
+   * only written while `live`: not on the loading screen, and not when a dev option is holding it still.
+   */
+  update(dt: number, time: number, input: Input, live: boolean) {
+    let target = SPEED_RUN;
+    if (input.has("w")) target = SPEED_FAST;
+    else if (input.has("s")) target = SPEED_SLOW;
+    this.speed += (target - this.speed) * Math.min(1, dt * SPEED_RESPONSE);
+    this.travelled += this.speed * dt;
+    this.stride += dt * this.speed * STEP_RATE;
+    if (!live) return;
+
+    run.speed = this.speed;
+    // The faster the run, the sooner the head.
+    run.distance = Math.min(1, run.distance + (this.speed * dt) / RUN_LENGTH);
+    const push = (input.has("d") ? 1 : 0) - (input.has("a") ? 1 : 0);
+    const sway = Math.sin(time * 0.0009) * BALANCE_SWAY;
+    const aim = Math.max(-1, Math.min(1, sway + push * BALANCE_PUSH));
+    run.balance += (aim - run.balance) * Math.min(1, dt * BALANCE_RESPONSE);
+  }
+
+  /** Put the camera where the runner's eyes are. */
+  applyTo(camera: PerspectiveCamera) {
+    // Footfalls: the faster the run, the deeper the bob.
+    const bob =
+      Math.abs(Math.sin(this.stride)) *
+      STEP_BOB *
+      Math.min(1, this.speed / SPEED_RUN);
+    camera.position.set(0, EYE_HEIGHT + bob, -this.travelled);
+    // Lean into the balance, and widen the view with speed.
+    camera.rotation.z = -run.balance * BALANCE_ROLL;
+    const fov = FOV_BASE + Math.min(this.speed, SPEED_FAST) * FOV_PER_SPEED;
+    if (Math.abs(fov - this.fov) > 0.02) {
+      this.fov = fov;
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
+    }
+  }
+}

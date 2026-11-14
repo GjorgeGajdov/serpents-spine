@@ -5,8 +5,91 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Serpent's Spine</title>
   </head>
-  <body>
+  <body style="background: #0b0a12">
+    <!-- The loading screen, shown before any script runs. The game moves its bar (src/boot.ts) and fades it out
+         when the first frame of the run is ready. Only a transform and an opacity change, so a busy main thread
+         cannot make it stutter. -->
+    <style>
+      #boot {
+        position: fixed;
+        inset: 0;
+        z-index: 10;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 26px;
+        background: radial-gradient(ellipse at center, #1c1826 0%, #0b0a12 72%);
+        color: #ecd9b0;
+        font-family: "Chakra Petch", "Segoe UI", system-ui, sans-serif;
+        user-select: none;
+        -webkit-user-select: none;
+        transition: opacity 0.7s ease;
+      }
+      #boot.done {
+        opacity: 0;
+        pointer-events: none;
+      }
+      #boot .emblem {
+        width: 54px;
+        height: 54px;
+        filter: drop-shadow(0 0 10px rgba(126, 230, 189, 0.35));
+      }
+      #boot h1 {
+        margin: 0;
+        font-size: clamp(22px, 3.4vw, 44px);
+        font-weight: 600;
+        letter-spacing: 0.42em;
+        /* The spacing after the last letter would push the word off centre. */
+        margin-right: -0.42em;
+        text-transform: uppercase;
+        text-shadow: 0 0 22px rgba(126, 230, 189, 0.25);
+      }
+      #boot p {
+        margin: -10px 0 0;
+        font-size: clamp(11px, 1.1vw, 15px);
+        font-weight: 500;
+        letter-spacing: 0.3em;
+        margin-right: -0.3em;
+        text-transform: uppercase;
+        color: rgba(236, 217, 176, 0.62);
+      }
+      #boot .bar {
+        position: relative;
+        width: min(300px, 56vw);
+        height: 3px;
+        overflow: hidden;
+        background: rgba(236, 217, 176, 0.16);
+      }
+      #boot .bar i {
+        position: absolute;
+        inset: 0;
+        background: #7ee6bd;
+        box-shadow: 0 0 10px rgba(126, 230, 189, 0.8);
+        transform: scaleX(0.03);
+        transform-origin: left;
+        transition: transform 0.4s ease-out;
+        will-change: transform;
+      }
+    </style>
+    <div id="boot">
+      <!-- The serpent: a winding jade body with a red head, inside a ring. -->
+      <svg class="emblem" viewBox="0 0 48 48" aria-hidden="true">
+        <circle cx="24" cy="24" r="21.5" fill="none" stroke="#ecd9b0" stroke-opacity="0.4" />
+        <path
+          d="M9.5 30 C14 15 21 15 24 24 C27 33 33.5 33 36.5 21.5"
+          fill="none"
+          stroke="#7ee6bd"
+          stroke-width="3.2"
+          stroke-linecap="round"
+        />
+        <path d="M39 11.6 l4.6 4.6 -4.6 4.6 -4.6 -4.6z" fill="#e84832" />
+      </svg>
+      <h1>Serpent's Spine</h1>
+      <p>Reach the serpent's head</p>
+      <div class="bar"><i id="boot-fill"></i></div>
+    </div>
     <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
