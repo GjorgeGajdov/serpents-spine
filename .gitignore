@@ -1,0 +1,15 @@
+node_modules
+dist
+.DS_Store
+*.local
+*.log
+
+# Local secrets
+.env
+.env.*
+
+# Editor settings
+.zed/
+
+# Design specs and reference mockups stay local, never committed
+specs/
