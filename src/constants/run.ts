@@ -17,13 +17,14 @@ export const SPEED_RESPONSE = 3;
  * are scaled by speed: at an easy run as given, gentler when slow, much harder flat out (by speed / SPEED_RUN to
  * the power BALANCE_SPEED_POWER).
  * - TIP: once off-centre, how hard the player tips further (like standing on a ball).
- * - GUST: how hard the serpent's movement and the wind shove the player about.
+ * - GUST: how hard the serpent's movement shoves the player about. It grows with the serpent's motion (calm at
+ *   the tail, wild at the head), so the run starts forgiving and the serpent brings the challenge.
  * - SLOPE: how hard the serpent's back, banked into a turn, pulls the player toward its low side (not scaled).
  * - PUSH: how hard A and D push back (not scaled).
  * - DAMP: how quickly a lean settles.
  */
-export const BALANCE_TIP = 1.2;
-export const BALANCE_GUST = 1.1;
+export const BALANCE_TIP = 0.6;
+export const BALANCE_GUST = 1.3;
 export const BALANCE_SLOPE = 1.6;
 export const BALANCE_PUSH = 3.2;
 export const BALANCE_DAMP = 2.4;

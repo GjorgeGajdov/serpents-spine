@@ -41,6 +41,8 @@ const DEG = Math.PI / 180;
 interface Track {
   /** The body's radius, in metres: the back is this far out from the centre line. */
   radius: number;
+  /** How strongly the serpent moves now (calm at its tail, wild at its head). */
+  motion: number;
   place(s: number, out: SerpentFrame): void;
 }
 
@@ -139,6 +141,8 @@ export class Runner {
   private fallRollRate = 0;
   /** The body's radius, from the track, for the back's curve. */
   private radius = 5.5;
+  /** How strongly the serpent moves now, from the track: its shoves grow with it. */
+  private motion = 1;
 
   /**
    * Advance by `dt` seconds. The run's state (speed, distance, balance) only moves while `live`: not on the
@@ -178,7 +182,7 @@ export class Runner {
       const tilt = this.roll + this.across / this.radius;
 
       const push = (input.has("d") ? 1 : 0) - (input.has("a") ? 1 : 0);
-      if (this.balance.update(dt, this.speed, tilt, push)) {
+      if (this.balance.update(dt, this.speed, tilt, this.motion, push)) {
         this.startFall();
       }
     }
@@ -243,6 +247,7 @@ export class Runner {
     track.place(this.travelled, under);
     this.roll = under.roll;
     this.radius = track.radius;
+    this.motion = track.motion;
     // Footfalls: the faster the run, the deeper the bob.
     const bob =
       this.falling >= 0

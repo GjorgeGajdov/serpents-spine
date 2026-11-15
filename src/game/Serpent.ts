@@ -92,7 +92,7 @@ export class Serpent {
   private placeAt = (s: number, out: SerpentFrame) => this.place(s, out);
   private time = 0;
   /** How strongly it moves now: SERPENT_CALM at the tail, SERPENT_WILD at the head. */
-  private motion = SERPENT_CALM;
+  motion = SERPENT_CALM;
   private uniforms = {
     serpentFirst: { value: 0 },
     serpentLength: { value: 8 },
