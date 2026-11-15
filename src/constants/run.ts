@@ -24,7 +24,7 @@ export const SPEED_RESPONSE = 3;
  * - DAMP: how quickly a lean settles.
  */
 export const BALANCE_TIP = 0.6;
-export const BALANCE_GUST = 1.3;
+export const BALANCE_GUST = 0.95;
 export const BALANCE_SLOPE = 1.6;
 export const BALANCE_PUSH = 3.2;
 export const BALANCE_DAMP = 2.4;

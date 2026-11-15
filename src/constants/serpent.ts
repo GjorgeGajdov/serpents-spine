@@ -28,18 +28,18 @@ export const SERPENT_WIGGLE = 4;
 export const SERPENT_WIGGLE_WAVE = 260;
 export const SERPENT_WIGGLE_SPEED = 9;
 /** Rises and dives: a long one, and a shorter one on top. */
-export const SERPENT_RISE = 9;
+export const SERPENT_RISE = 14;
 export const SERPENT_RISE_WAVE = 360;
 export const SERPENT_RISE_SPEED = 6;
-export const SERPENT_RISE2 = 4;
+export const SERPENT_RISE2 = 7;
 export const SERPENT_RISE2_WAVE = 150;
 export const SERPENT_RISE2_SPEED = 10;
 /**
  * How strongly it all moves, from calm at the tail to wild at the head: the waves above are scaled from
  * SERPENT_CALM to SERPENT_WILD with the distance run, most of the growth in the second half.
  */
-export const SERPENT_CALM = 0.5;
-export const SERPENT_WILD = 1.5;
+export const SERPENT_CALM = 0.7;
+export const SERPENT_WILD = 1.7;
 /** How fast the serpent flies through the sky, in metres a second: the sea of clouds streams past below. */
 export const SERPENT_FLY = 22;
 
