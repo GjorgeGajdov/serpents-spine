@@ -4,7 +4,7 @@ A first-person run along the spine of a colossal flying serpent, in the browser.
 
 Built with three.js, TypeScript and Vite, with no UI framework: the HUD is drawn by three.js too. Open source under the MIT license.
 
-**Status: early.** The HUD, the loading screen and the sky are in place: a low sun over a sea of clouds, which sets as you near the serpent's head. The world is still a test room (a narrow walkway hung over the clouds), and the movement is a placeholder: you run forward on your own, speed up, slow down and lean.
+**Status: early.** The HUD, the loading screen and the sky are in place: a low sun over a sea of clouds, which sets as you near the serpent's head. The serpent's body is in: you run along its scaled back as it winds, rises and dives through the air. Its head is not built yet, and the movement is a placeholder: you run forward on your own, speed up, slow down and lean.
 
 ## Controls
 
@@ -31,10 +31,20 @@ npm run check    # Biome lint + format check
 
 Dependencies are pinned to exact versions, and `.npmrc` refuses any package version published less than seven days ago.
 
+## Models
+
+The serpent's body segment is built in Blender by a script (`tools/blender/serpent.py`) and exported to `public/models/serpent-segment.glb`. The script models a light tube, carves real overlapping scales into a heavy copy, bakes the copy's colour, roughness and relief onto the tube as textures (then drops the copy), and adds the golden spikes; the segment tiles, so the game repeats it along the serpent. To rebuild it (Blender 4.2 or later; about ten seconds):
+
+```sh
+blender -b --factory-startup --python tools/blender/serpent.py -- public/models/serpent-segment.glb
+```
+
 ## How the code is laid out
 
 ```
 index.html          The loading screen (plain HTML, on screen before any script runs)
+public/models/      Models built in Blender (see Models)
+tools/blender/      The Blender scripts that build them
 src/
   main.ts           Entry point: starts the game
   boot.ts           Moves the loading screen's bar and fades it out
@@ -43,7 +53,9 @@ src/
     Game.ts           Owns the renderer and the frame loop; ties the parts together
     Runner.ts         The player's run and the camera (placeholder movement)
     Head.ts           The head, turned by the cursor
-    TestRoom.ts       The world, for now: a walkway with posts
+    World.ts          The world: the serpent under the sky, lit by the sun and the sky
+    Serpent.ts        The serpent's body: one segment repeated along its path, bent on the GPU
+    shaders/          The GLSL that bends the segment to the path
     Input.ts          Which keys are held, and where the cursor is
     run.ts            The run's state (distance, speed, balance)
     types.ts
@@ -93,6 +105,10 @@ The sea of clouds below the run is drawn live, in the dome's shader: each view r
 The sun's beams are a screen pass: at a quarter of the screen's size, the sun's glow is drawn as the clouds and the world let it through, smeared outward from the sun, and added over the frame. Anything solid in front of the sun (later, the serpent) cuts its own beams.
 
 The world is tone mapped like a camera (ACES); the HUD is not.
+
+### How the serpent works
+
+One 8 m segment of body comes from Blender. The game draws it many times in one draw call, each copy standing for the next stretch of the serpent, and the vertex shader bends every vertex onto the serpent's path: a centre line that winds left and right and rises and dives, with the rises travelling along the body toward the tail. Only the stretch round the player is drawn (about 650 m); its far end dissolves away and the rest fades into the haze. The camera rides the same path, computed the same way in TypeScript. The serpent is lit by the sun (a directional light following the setting sun) and by the sky, whose baked air is turned into the scene's environment each time it is baked again, so the scales and the gold follow the sunset too.
 
 ### Dev options
 

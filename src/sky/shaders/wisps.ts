@@ -2,7 +2,7 @@
  * Wisps of cloud that stream past close by. Each is a soft puff on a quad turned to face the camera. They live in a
  * box that travels with the player: a wisp's place is taken modulo the box, so when one falls behind (or drifts out
  * of the side) it comes back in at the far end, with no work on the CPU. A wisp fades in at the far end of the box
- * and out near its sides, near the walkway and as it comes close, so none pops in or fills the view.
+ * and out near its sides, over the player's path and as it comes close, so none pops in or fills the view.
  *
  * Units are metres in world space.
  */
@@ -37,7 +37,7 @@ void main() {
   float behind = 1.0 - smoothstep(0.0, WISP_BEHIND * 0.8, rel.z);
   float near = smoothstep(WISP_NEAR, WISP_NEAR * 2.5 + place.w * 0.5, dist);
   float sides = 1.0 - smoothstep(WISP_SPREAD * 0.38, WISP_SPREAD * 0.5, abs(rel.x));
-  // Keep the walkway clear: a wisp at about eye height fades as it drifts over the player's path.
+  // Keep the player's path clear: a wisp at about eye height fades as it drifts over it.
   float path = max(smoothstep(WISP_CLEAR * 0.5, WISP_CLEAR * 1.5, abs(rel.x)), 1.0 - step(-WISP_CLEAR, rel.y));
   vFade = far * behind * near * sides * path * look.w;
   vUv = position.xy + 0.5;

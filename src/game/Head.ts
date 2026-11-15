@@ -49,9 +49,9 @@ export class Head {
     this.pitch += (pitch - this.pitch) * ease;
   }
 
-  /** Turn the camera, which the runner has already placed and leaned, by the head's turn. */
+  /** Turn the camera, which the runner has already placed, pointed and leaned, by the head's turn. */
   applyTo(camera: PerspectiveCamera) {
-    camera.rotation.y = this.yaw;
+    camera.rotation.y += this.yaw;
     camera.rotation.x += this.pitch;
   }
 }

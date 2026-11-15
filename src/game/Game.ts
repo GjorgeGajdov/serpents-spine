@@ -18,7 +18,7 @@ import { Sky } from "../sky/Sky";
 import { Head } from "./Head";
 import { Input } from "./Input";
 import { Runner } from "./Runner";
-import { TestRoom } from "./TestRoom";
+import { World } from "./World";
 import { run } from "./run";
 
 /** The HUD's words, in the player's language. */
@@ -38,17 +38,19 @@ function hudTexts(): HudTexts {
 /**
  * The game: it owns the renderer and the frame loop, and ties the parts together.
  *
- * Each frame: the runner moves (`Runner`), the head turns with the cursor (`Head`), the world follows the camera (`TestRoom`), the world is drawn under
- * its sky (`Sky`), and the HUD is drawn over it (`Hud`). The page opens on the loading screen, which stays up while
- * the HUD's fonts load and the far sky is baked, then goes straight into the run; there is no title or menu.
+ * Each frame: the runner moves along the serpent's back (`Runner`, `World`), the head turns with the cursor
+ * (`Head`), the world is drawn under its sky (`Sky`), and the HUD is drawn over it (`Hud`). The page opens on the
+ * loading screen, which stays up while the HUD's fonts and the serpent load and the far sky is baked, then goes
+ * straight into the run; there is no title or menu.
  */
 export class Game {
   /** The game's own tunable numbers, named for their constants (the dev tools change them while it runs). */
   readonly settings = { EXPOSURE, EXPOSURE_END };
   private renderer = new WebGLRenderer({ antialias: true });
-  private camera = new PerspectiveCamera(70, 1, 0.1, 400);
-  private room = new TestRoom();
+  /** Far enough to see the serpent's body stretch away ahead of the player. */
+  private camera = new PerspectiveCamera(70, 1, 0.1, 2000);
   private sky = new Sky();
+  private world = new World(this.sky);
   private runner = new Runner();
   private hud = new Hud(hudTexts());
   private head = new Head();
@@ -63,6 +65,7 @@ export class Game {
   /** Dev only: degrees the camera is turned right and up (see debug/options.ts). */
   private look: { yaw: number; pitch: number } | null = null;
   private hudReady = false;
+  private worldReady = false;
   private started = false;
   /** The drawing buffer's height in pixels, for the sky's sense of how much a pixel covers. */
   private heightPx = 1;
@@ -78,7 +81,6 @@ export class Game {
     this.camera.rotation.order = "YXZ";
     // The world and the sky are drawn in units of light and tone mapped like a camera; the HUD's shaders opt out.
     this.renderer.toneMapping = ACESFilmicToneMapping;
-    this.room.scene.add(this.sky.object);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     host.appendChild(this.renderer.domElement);
     // The cursor turns the head, so it is not drawn over the game. Dev builds keep it, for the dev tools.
@@ -96,10 +98,13 @@ export class Game {
     this.resize();
     this.raf = requestAnimationFrame(this.frame);
 
-    // Loading: the HUD needs its fonts before it can be painted for real, and the far sky is baked a strip a frame
-    // (see load). Once both are done, the loading screen fades and the run starts.
+    // Loading: the HUD needs its fonts before it can be painted for real, the serpent's model must arrive, and the
+    // far sky is baked a strip a frame (see load). Once all are done, the loading screen fades and the run starts.
     this.hud.ready.then(() => {
       this.hudReady = true;
+    });
+    this.world.ready.then(() => {
+      this.worldReady = true;
     });
   }
 
@@ -112,7 +117,7 @@ export class Game {
         console.info(`Sky baked by ${Math.round(performance.now())} ms`);
       return;
     }
-    if (!this.hudReady) return;
+    if (!this.hudReady || !this.worldReady) return;
     this.started = true;
     // One frame with everything in place, so the run never appears half drawn.
     requestAnimationFrame(() =>
@@ -139,7 +144,7 @@ export class Game {
         this.sky.object.visible = false;
         this.showingDesign = true;
         this.renderer.toneMapping = NoToneMapping;
-        this.room.showPicture(picture);
+        this.world.showPicture(picture);
       });
     }
   }
@@ -153,6 +158,7 @@ export class Game {
         game: this.settings,
         run: this.runner.settings,
         head: this.head.settings,
+        serpent: this.world.serpent.settings,
         sky: this.sky.settings,
         hud: this.hud.settings,
       },
@@ -211,21 +217,22 @@ export class Game {
     }
 
     this.runner.update(dt, time, this.input, playing && !this.held);
-    this.runner.applyTo(this.camera);
+    this.runner.applyTo(this.camera, this.world.serpent);
     // The head turns on the frame's real time, so it can look round while a dev option holds the run still.
     this.head.update(frameDt, this.input.pointer);
     this.head.applyTo(this.camera);
     if (__DEBUG__ && this.look) {
-      this.camera.rotation.y = (-this.look.yaw * Math.PI) / 180;
+      this.camera.rotation.y -= (this.look.yaw * Math.PI) / 180;
       this.camera.rotation.x += (this.look.pitch * Math.PI) / 180;
     }
-    this.room.update(this.camera.position.z);
-    this.room.setDusk(this.sky.dusk);
+    this.world.update(this.runner.travelled, time / 1000);
     this.sky.update(this.camera, this.heightPx, time / 1000, run.distance);
 
     this.renderer.clear();
-    this.renderer.render(this.room.scene, this.camera);
-    this.sky.drawShafts(this.renderer, this.room.scene, this.camera);
+    this.renderer.render(this.world.scene, this.camera);
+    this.sky.drawShafts(this.renderer, this.world.scene, this.camera, (on) =>
+      this.world.mask(on),
+    );
     this.hud.setVisible(playing);
     this.hud.update(
       run.distance,
@@ -243,7 +250,7 @@ export class Game {
     cancelAnimationFrame(this.raf);
     window.removeEventListener("resize", this.resize);
     this.input.dispose();
-    this.room.dispose();
+    this.world.dispose();
     this.sky.dispose();
     this.hud.dispose();
     this.renderer.dispose();

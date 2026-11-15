@@ -8,7 +8,6 @@ import {
   LinearFilter,
   Matrix4,
   Mesh,
-  MeshBasicMaterial,
   OneFactor,
   type PerspectiveCamera,
   type Scene,
@@ -58,7 +57,6 @@ export class SunShafts {
   private blurPass: Mesh;
   private compositePass: Mesh;
   private compositeMaterial: ShaderMaterial;
-  private black = new MeshBasicMaterial({ color: 0x000000, fog: false });
   private flat = new Camera();
   private sunUv = new Vector2();
 
@@ -133,8 +131,9 @@ export class SunShafts {
   }
 
   /**
-   * Add the shafts over the frame just drawn. `world` is drawn again, in black, into the mask so solid things block
-   * the light; `sky` is hidden for that, as the mask draws the sky itself.
+   * Add the shafts over the frame just drawn. `world` is drawn again into the mask, with `blackOut(true)` first:
+   * everything in it must then draw itself plain black, so solid things block the sun's light (`blackOut(false)`
+   * puts it back). `sky` is hidden for that, as the mask draws the sky itself.
    */
   render(
     renderer: WebGLRenderer,
@@ -142,6 +141,7 @@ export class SunShafts {
     sky: { visible: boolean },
     camera: PerspectiveCamera,
     seconds: number,
+    blackOut: (on: boolean) => void,
   ) {
     // Where the sun is on screen, and how much of it faces the camera: the shafts fade as it leaves the view.
     camera.getWorldDirection(forward);
@@ -166,9 +166,9 @@ export class SunShafts {
     renderer.render(this.maskPass, this.flat);
     const skyShown = sky.visible;
     sky.visible = false;
-    world.overrideMaterial = this.black;
+    blackOut(true);
     renderer.render(world, camera);
-    world.overrideMaterial = null;
+    blackOut(false);
     sky.visible = skyShown;
 
     // 2. Smear it into beams toward the sun.
@@ -187,7 +187,6 @@ export class SunShafts {
     (this.maskPass.material as ShaderMaterial).dispose();
     (this.blurPass.material as ShaderMaterial).dispose();
     this.compositeMaterial.dispose();
-    this.black.dispose();
   }
 }
 

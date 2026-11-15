@@ -69,5 +69,5 @@ Follow the layout already there (it follows the owner's other games):
   `tools/blender/`, exported to `public/models/`) for things that need real modelling and that the player looks at,
   such as the hands, the serpent, big props; three.js for effects, things that change shape, and simple repeated
   things. Check that Blender is installed before relying on it. Textures: CC0 or cleared for commercial use only.
-- **Build the pieces in the test room first** (`TestRoom.ts`, no serpent): HUD, first-person body, run, sprint,
-  dive, hands. The serpent comes after those feel right.
+- **The test room is gone:** the owner asked for the serpent's body early (2026-11-15), so pieces are now built and
+  tried on the serpent's back (`World.ts`, `Serpent.ts`): HUD, first-person body, run, sprint, dive, hands.

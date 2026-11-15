@@ -1,3 +1,5 @@
+import type { Vector3 } from "three";
+
 /** "loading" until the game is ready to show, then straight into the run (there is no title or menu). */
 export type Screen = "loading" | "playing";
 
@@ -17,4 +19,12 @@ export interface Pointer {
   x: number;
   y: number;
   inside: boolean;
+}
+
+/** Where the serpent's back is at a point along it: its centre line, and its forward, up and right (unit). */
+export interface SerpentFrame {
+  centre: Vector3;
+  forward: Vector3;
+  up: Vector3;
+  right: Vector3;
 }

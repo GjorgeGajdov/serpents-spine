@@ -68,6 +68,8 @@ export class SkyBake {
   private camera = new Camera();
   /** The next air face to bake; 6 when the air is up to date. */
   private airFace = 0;
+  /** Counts finished bakes of the air, so what is made from it (the light it casts) knows when to follow. */
+  airVersion = 0;
 
   /** `sunDir` is the sun where it is now (shared, so the air follows it). */
   constructor(sunDir: Vector3) {
@@ -139,6 +141,7 @@ export class SkyBake {
       renderer.setRenderTarget(this.air, this.airFace);
       renderer.render(this.mesh, this.camera);
       this.airFace++;
+      if (this.airFace === 6) this.airVersion++;
     }
     const job = !this.start.done
       ? this.start

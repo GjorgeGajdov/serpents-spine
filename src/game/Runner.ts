@@ -1,4 +1,4 @@
-import type { PerspectiveCamera } from "three";
+import { type PerspectiveCamera, Vector3 } from "three";
 import {
   BALANCE_PUSH,
   BALANCE_RESPONSE,
@@ -18,11 +18,27 @@ import {
 } from "../constants";
 import type { Input } from "./Input";
 import { run } from "./run";
+import type { SerpentFrame } from "./types";
 
 const DEG = Math.PI / 180;
 
+/** What the runner runs along: the serpent's back. */
+interface Track {
+  /** The body's radius, in metres: the back is this far out from the centre line. */
+  radius: number;
+  place(s: number, out: SerpentFrame): void;
+}
+
+/** Scratch: where the back is under the runner, refilled each frame. */
+const under: SerpentFrame = {
+  centre: new Vector3(),
+  forward: new Vector3(),
+  up: new Vector3(),
+  right: new Vector3(),
+};
+
 /**
- * The player's run, and the camera that shows it.
+ * The player's run along the serpent's back, and the camera that shows it.
  *
  * A placeholder: the player runs forward on their own, W speeds them up, S slows them, and the balance drifts and
  * is pushed by A and D. It exists so the HUD and the camera have something real to show; the proper movement
@@ -79,17 +95,22 @@ export class Runner {
     run.balance += (aim - run.balance) * Math.min(1, dt * s.BALANCE_RESPONSE);
   }
 
-  /** Put the camera where the runner's eyes are. */
-  applyTo(camera: PerspectiveCamera) {
+  /** Put the camera where the runner's eyes are: on the serpent's back, `travelled` metres along it. */
+  applyTo(camera: PerspectiveCamera, track: Track) {
     const s = this.settings;
+    track.place(this.travelled, under);
     // Footfalls: the faster the run, the deeper the bob.
     const bob =
       Math.abs(Math.sin(this.stride)) *
       s.STEP_BOB *
       Math.min(1, this.speed / s.SPEED_RUN);
-    camera.position.set(0, s.EYE_HEIGHT + bob, -this.travelled);
-    // Look a little down the way ahead, lean into the balance, and widen the view with speed.
-    camera.rotation.x = -s.CAMERA_PITCH * DEG;
+    camera.position
+      .copy(under.centre)
+      .addScaledVector(under.up, track.radius + s.EYE_HEIGHT + bob);
+    // Face the way the back runs, climbing and diving with it; look a little down the way ahead, lean into the
+    // balance, and widen the view with speed.
+    camera.rotation.y = Math.atan2(-under.forward.x, -under.forward.z);
+    camera.rotation.x = Math.asin(under.forward.y) - s.CAMERA_PITCH * DEG;
     camera.rotation.z = -run.balance * s.BALANCE_ROLL;
     const fov =
       s.FOV_BASE + Math.min(this.speed, s.SPEED_FAST) * s.FOV_PER_SPEED;

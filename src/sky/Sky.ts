@@ -1,15 +1,20 @@
 import {
   BackSide,
   type DataTexture,
+  DirectionalLight,
   Group,
   MathUtils,
   Mesh,
+  PMREMGenerator,
   type PerspectiveCamera,
   type Scene,
   ShaderMaterial,
   SphereGeometry,
+  type Texture,
   Vector2,
   Vector3,
+  type WebGLCubeRenderTarget,
+  type WebGLRenderTarget,
   type WebGLRenderer,
 } from "three";
 import {
@@ -35,9 +40,11 @@ import {
   SKY_BAKE_SIZE,
   SKY_BAKE_STRIPS,
   SKY_BAKE_STRIPS_PLAYING,
+  SKY_LIGHT,
   SUN_AZIMUTH,
   SUN_ELEVATION,
   SUN_ELEVATION_END,
+  SUN_LIGHT,
   SUN_SINK_EASE,
   WISP_COUNT,
   WISP_OPACITY,
@@ -116,6 +123,8 @@ export class Sky {
     SUN_ELEVATION,
     SUN_ELEVATION_END,
     SUN_SINK_EASE,
+    SUN_LIGHT,
+    SKY_LIGHT,
     CLOUD_DRIFT,
     SHAFT_STRENGTH,
     SHAFT_TINT: [...SHAFT_TINT],
@@ -139,6 +148,11 @@ export class Sky {
     WISP_SIZE_MAX,
   };
   readonly object = new Group();
+  /**
+   * The sun as a light on the world: add it (and its target) to the scene. Its colour and strength follow the
+   * sunlight as the sun sinks; it is never removed or hidden (see the keep-it-fast skill), only dimmed.
+   */
+  readonly sunLight = new DirectionalLight();
   /** Toward the sun where it is now, in world space. */
   readonly sunDir = new Vector3();
   /** How far the sun has sunk from its start toward its end, 0 to 1: how far toward dusk the light is. */
@@ -173,6 +187,10 @@ export class Sky {
   private hurry = false;
   /** How far the dusk clouds have faded in since their bake finished, 0 to 1 (they never just appear). */
   private endShown = 0;
+  /** The sky's light on the world, made from the baked air each time it is baked again (see `environment`). */
+  private pmrem: PMREMGenerator | null = null;
+  private lightTarget: WebGLRenderTarget | null = null;
+  private lightVersion = -1;
   /** The wisps' sizes they were last laid out for. */
   private wispSize = `${WISP_SIZE_MIN},${WISP_SIZE_MAX}`;
 
@@ -278,10 +296,25 @@ export class Sky {
     this.shafts.setSize(width, height);
   }
 
-  /** After the world (with this sky in it) is drawn: add the sun's shafts over it. */
-  drawShafts(renderer: WebGLRenderer, world: Scene, camera: PerspectiveCamera) {
+  /**
+   * After the world (with this sky in it) is drawn: add the sun's shafts over it. `mask(on)` turns everything in
+   * the world plain black and back (see SunShafts.render).
+   */
+  drawShafts(
+    renderer: WebGLRenderer,
+    world: Scene,
+    camera: PerspectiveCamera,
+    mask: (on: boolean) => void,
+  ) {
     if (!this.object.visible) return;
-    this.shafts.render(renderer, world, this.object, camera, this.seconds);
+    this.shafts.render(
+      renderer,
+      world,
+      this.object,
+      camera,
+      this.seconds,
+      mask,
+    );
   }
 
   /** How much of what the first sight of the sky needs is baked, 0 to 1. */
@@ -295,10 +328,35 @@ export class Sky {
   }
 
   /**
+   * The light the sky casts on the world, for the scene's environment: soft light from all round and the
+   * reflections in shiny things. Made from the baked air, so it follows the sunset. Null until the air is baked.
+   */
+  get environment(): Texture | null {
+    return this.lightTarget?.texture ?? null;
+  }
+
+  /** The baked air, as it is: the colour of the air in any direction (for haze over distant things). */
+  get air(): Texture {
+    return this.bakeJob.air.texture;
+  }
+
+  /**
    * Bake the next pieces of the far sky, if anything is behind: big pieces until the sky is ready (behind the
    * loading screen) or after a change in the dev tools, thin ones while playing.
    */
   bake(renderer: WebGLRenderer) {
+    // Once the air has been baked again, remake the light the sky casts from it.
+    if (this.bakeJob.airVersion !== this.lightVersion) {
+      this.lightVersion = this.bakeJob.airVersion;
+      if (this.lightVersion > 0) {
+        this.pmrem ??= new PMREMGenerator(renderer);
+        // Into the same target each time (three.js's types say a cube target; it takes the one it made).
+        this.lightTarget = this.pmrem.fromCubemap(
+          this.bakeJob.air.texture,
+          this.lightTarget as unknown as WebGLCubeRenderTarget | null,
+        );
+      }
+    }
     if (this.bakeJob.idle) {
       this.hurry = false;
       return;
@@ -358,6 +416,13 @@ export class Sky {
       s.SEA_SHADE_LIGHT_END,
       this.dusk,
     );
+    // The sun's light on the world: its colour, and its strength.
+    const r = this.sunRadiance;
+    const peak = Math.max(r.x, r.y, r.z);
+    this.sunLight.position.copy(this.sunDir);
+    if (peak > 0)
+      this.sunLight.color.setRGB(r.x / peak, r.y / peak, r.z / peak);
+    this.sunLight.intensity = peak * s.SUN_LIGHT;
     // The beams fade as the sun goes down behind the sea of clouds.
     this.shafts.strength = s.SHAFT_STRENGTH * smooth(-1.2, 1.2, elevation);
     if (elevation === this.elevation) return;
@@ -397,6 +462,9 @@ export class Sky {
 
   dispose() {
     this.bakeJob.dispose();
+    this.lightTarget?.dispose();
+    this.pmrem?.dispose();
+    this.sunLight.dispose();
     this.wisps.dispose();
     this.shafts.dispose();
     this.noise.dispose();
