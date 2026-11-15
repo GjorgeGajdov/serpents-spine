@@ -6,10 +6,16 @@ import {
   TextureLoader,
   WebGLRenderer,
 } from "three";
+import { Sound } from "../audio/Sound";
 import { bootDone, bootProgress } from "../boot";
 import {
   EXPOSURE,
   EXPOSURE_END,
+  FOOTSTEP_PITCH_SPREAD,
+  FOOTSTEP_VOLUME,
+  FOOTSTEP_VOLUME_SPREAD,
+  MUTE_KEY,
+  MUTE_STORAGE,
   SERPENT_HEAD_GAP,
   SPEED_RUN,
 } from "../constants";
@@ -26,6 +32,15 @@ import { Input } from "./Input";
 import { Runner } from "./Runner";
 import { World } from "./World";
 import { run } from "./run";
+
+/** Whether the player muted the sound on an earlier visit. */
+function readMuted(): boolean {
+  try {
+    return localStorage.getItem(MUTE_STORAGE) === "1";
+  } catch {
+    return false;
+  }
+}
 
 /** The HUD's words, in the player's language. */
 function hudTexts(): HudTexts {
@@ -60,10 +75,17 @@ export class Game {
   private hud = new Hud(hudTexts());
   private head = new Head();
   private hands = new Hands();
-  private input = new Input(
-    (key, down) => this.hud.setKey(key, down),
-    this.renderer.domElement,
-  );
+  private sound = new Sound();
+  /** The runner's footfalls already heard (see Runner.footfalls). */
+  private heardSteps = 0;
+  private input = new Input((key, down) => {
+    this.hud.setKey(key, down);
+    if (key === MUTE_KEY && down) this.setMuted(!this.muted);
+  }, this.renderer.domElement);
+  /** Whether the sound is muted (the player's choice, kept in the browser). */
+  private muted = false;
+  /** The cursor over the game when it is not on the sound button: hidden in a built game (it turns the head). */
+  private cursor = __DEBUG__ ? "" : "none";
   private raf = 0;
   private last = 0;
   /** Dev only: the run is held still (see debug/options.ts). */
@@ -90,7 +112,17 @@ export class Game {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     host.appendChild(this.renderer.domElement);
     // The cursor turns the head, so it is not drawn over the game. Dev builds keep it, for the dev tools.
-    if (!__DEBUG__) this.renderer.domElement.style.cursor = "none";
+    this.renderer.domElement.style.cursor = this.cursor;
+    // The sound button: a click on it mutes or unmutes, and the cursor shows as a hand over it.
+    this.renderer.domElement.addEventListener(
+      "pointerdown",
+      this.onPointerDown,
+    );
+    this.renderer.domElement.addEventListener(
+      "pointermove",
+      this.onPointerMove,
+    );
+    this.setMuted(readMuted());
     window.addEventListener("resize", this.resize);
     if (__DEBUG__) {
       this.applyDebugOptions();
@@ -229,6 +261,7 @@ export class Game {
 
     this.runner.update(dt, this.input, playing && !this.held);
     this.runner.applyTo(this.camera, this.world.serpent);
+    this.footsteps();
     // The head turns on the frame's real time, so it can look round while a dev option holds the run still.
     this.head.update(frameDt, this.input.pointer);
     this.head.applyTo(this.camera);
@@ -261,8 +294,59 @@ export class Game {
     this.raf = requestAnimationFrame(this.frame);
   };
 
+  /** Mute or unmute the sound, show it on the button, and remember it for next time. */
+  private setMuted(muted: boolean) {
+    this.muted = muted;
+    this.sound.setMuted(muted);
+    this.hud.setMuted(muted);
+    try {
+      localStorage.setItem(MUTE_STORAGE, muted ? "1" : "0");
+    } catch {
+      // Storage can be blocked (a private window): the choice just lasts for this visit.
+    }
+  }
+
+  private onPointerDown = (e: PointerEvent) => {
+    if (this.hud.overMute(e.offsetX, e.offsetY)) this.setMuted(!this.muted);
+  };
+
+  private onPointerMove = (e: PointerEvent) => {
+    const over = this.hud.overMute(e.offsetX, e.offsetY);
+    this.renderer.domElement.style.cursor = over ? "pointer" : this.cursor;
+  };
+
+  /** A step for each footfall since the last frame: louder and a little higher flat out, a landing heavier. */
+  private footsteps() {
+    const steps = this.runner.footfalls;
+    if (steps === this.heardSteps) return;
+    this.heardSteps = steps;
+    const pace = Math.min(
+      1,
+      this.runner.speed / this.runner.settings.SPEED_FAST,
+    );
+    const landed = this.runner.landed;
+    const wander = (spread: number) => 1 + (Math.random() * 2 - 1) * spread;
+    this.sound.play("footstep", {
+      volume:
+        FOOTSTEP_VOLUME *
+        (0.75 + 0.35 * pace) *
+        (landed ? 1.5 : 1) *
+        wander(FOOTSTEP_VOLUME_SPREAD),
+      rate: (landed ? 0.85 : 0.95 + 0.1 * pace) * wander(FOOTSTEP_PITCH_SPREAD),
+    });
+  }
+
   dispose() {
     cancelAnimationFrame(this.raf);
+    this.sound.dispose();
+    this.renderer.domElement.removeEventListener(
+      "pointerdown",
+      this.onPointerDown,
+    );
+    this.renderer.domElement.removeEventListener(
+      "pointermove",
+      this.onPointerMove,
+    );
     window.removeEventListener("resize", this.resize);
     this.input.dispose();
     this.world.dispose();

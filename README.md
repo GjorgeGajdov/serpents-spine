@@ -16,6 +16,7 @@ The arrow keys work the same as W, A, S and D.
 | S / ↓ | Slide: drop low for a moment, at full speed | Yes |
 | A / D, ← / → | Balance: keep the needle in the middle. As you lean you drift toward that side of the serpent's round back, which tips you further; the faster you run, the harder it is; at either end you fall | Yes |
 | Space | Jump | Yes |
+| M | Mute or unmute the sound (or click the speaker button, bottom right); remembered for next time | Yes |
 | Mouse | Look around (the head turns toward the cursor, as far as a head turns; the cursor is hidden in the built game) | Yes |
 
 ## Development
@@ -45,16 +46,29 @@ blender -b --factory-startup --python tools/blender/obstacles.py -- public/model
 blender -b --factory-startup --python tools/blender/hands.py -- public/models/hands.glb [preview.png]
 ```
 
+## Sounds
+
+For now there is one sound: the player's footsteps, a step each time a foot comes down (and a heavier one on
+landing from a jump), each a little different in pitch and loudness. The takes are generated locally with Stable
+Audio 3 in the owner's Audio Studio (job `audio-studio/jobs/serpents-spine-sfx.json`; Stability AI Community
+License) and imported into `public/sfx/<sound>/`, with `public/sfx/manifest.json`, by
+`node scripts/import-sfx.mjs`: each take is trimmed to the sound itself, made mono, levelled and faded out, and takes
+that came out silent or with two hits in them are left out. More takes: run the job again in Audio Studio
+(`py -m uv run audio-studio batch jobs/serpents-spine-sfx.json`), then the import.
+
 ## How the code is laid out
 
 ```
 index.html          The loading screen (plain HTML, on screen before any script runs)
 public/models/      Models built in Blender (see Models)
+public/sfx/         Sound effects (see Sounds)
 tools/blender/      The Blender scripts that build them
+scripts/            import-sfx.mjs: brings the sound takes in from Audio Studio
 src/
   main.ts           Entry point: starts the game
   boot.ts           Moves the loading screen's bar and fades it out
-  constants/        Every tunable number, one file per topic (run, world, sky, hud, boot)
+  constants/        Every tunable number, one file per topic (run, world, sky, hud, audio, boot)
+  audio/            Sound.ts: plays the sound effects (Web Audio)
   game/             The game itself
     Game.ts           Owns the renderer and the frame loop; ties the parts together
     Runner.ts         The player's run along the serpent's back, falls, and the camera

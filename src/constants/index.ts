@@ -1,3 +1,4 @@
+export * from "./audio";
 export * from "./boot";
 export * from "./hands";
 export * from "./hud";

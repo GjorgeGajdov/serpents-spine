@@ -15,7 +15,6 @@ import {
   HANDS_FILE,
   HANDS_FIST,
   HANDS_LIFT,
-  HANDS_RATE,
   HANDS_ROLL,
   HANDS_SWING,
   HANDS_X,
@@ -31,6 +30,8 @@ export interface HandsState {
   balance: number;
   /** Seconds into a fall, or -1 when on the serpent's back. */
   falling: number;
+  /** The runner's stride, in radians: a foot lands at each multiple of pi. The arms swing in time with it. */
+  stride: number;
 }
 
 const FINGERS = ["index", "middle", "ring", "little"] as const;
@@ -94,7 +95,6 @@ export class Hands {
     HANDS_Z,
     HANDS_SWING,
     HANDS_LIFT,
-    HANDS_RATE,
     HANDS_ROLL,
     HANDS_FIST,
     HANDS_BRACE_FROM,
@@ -109,8 +109,6 @@ export class Hands {
   private brace = 0;
   private flail = 0;
   private last = -1;
-  /** The arm swing's phase, in radians: a full turn a swing. */
-  private phase = 0;
 
   constructor() {
     this.ready = this.load();
@@ -237,14 +235,15 @@ export class Hands {
       ((falling ? 0 : danger) - this.brace) * (1 - Math.exp(-dt * 8));
     this.flail += ((falling ? 1 : 0) - this.flail) * (1 - Math.exp(-dt * 5));
     const pace = Math.min(1.6, Math.max(0, state.pace));
-    // The swing keeps its own calm rhythm: a little quicker and wider when running fast, never frantic.
-    this.phase += dt * 2 * Math.PI * s.HANDS_RATE * (0.8 + 0.2 * pace);
+    // The swing keeps the stride's rhythm: a full swing every two footfalls, each arm at the end of its swing as a
+    // foot lands (where sin is 1 or -1). A little wider when running fast.
+    const phase = state.stride + Math.PI / 2;
     const reach = Math.min(1.2, 0.5 + 0.5 * pace);
 
     for (let i = 0; i < SIDES.length; i++) {
       const { name, sign } = SIDES[i];
       // The swing: the right arm forward as the left goes back. Forward is up into view.
-      const swing = Math.sin(this.phase + (sign > 0 ? 0 : Math.PI));
+      const swing = Math.sin(phase + (sign > 0 ? 0 : Math.PI));
       const calm = Math.max(0, 1 - 0.7 * this.brace - this.flail);
       const fwd = swing * s.HANDS_SWING * reach * calm;
       const rise = Math.max(0, swing) * s.HANDS_LIFT * reach * calm;

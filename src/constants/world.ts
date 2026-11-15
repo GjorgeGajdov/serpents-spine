@@ -19,9 +19,14 @@ export const LOOK_RESPONSE = 5;
 /** The camera's field of view at rest, in degrees, and how much each metre a second of speed widens it. */
 export const FOV_BASE = 68;
 export const FOV_PER_SPEED = 0.6;
-/** How high a footfall lifts the camera, in metres, and how many strides a metre. */
+/**
+ * How high a footfall lifts the camera, in metres, and how many strides a metre at an easy run (SPEED_RUN): a footfall
+ * every pi of stride, so about 2.6 steps a second at an easy run. A faster run takes longer strides as well as
+ * quicker ones: the step rate grows with the square root of the speed, so flat out is about 3.7 steps a second. The
+ * footsteps' sound, the camera's bob and the arms' swing (one swing every two steps) all keep this rhythm.
+ */
 export const STEP_BOB = 0.05;
-export const STEP_RATE = 1.4;
+export const STEP_RATE = 1.02;
 /**
  * How the player leans as the balance goes: the view rolls up to BALANCE_ROLL radians at either end of the dial
  * (growing faster toward the end, by the power BALANCE_LEAN_CURVE), the body shifts BALANCE_SHIFT metres out over

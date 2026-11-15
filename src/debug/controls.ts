@@ -314,13 +314,6 @@ export const FOLDERS: Folder[] = [
         step: 0.005,
       },
       {
-        key: "HANDS_RATE",
-        label: "Swings a second",
-        min: 0.3,
-        max: 3,
-        step: 0.05,
-      },
-      {
         key: "HANDS_ROLL",
         label: "Palms in (rad)",
         min: -0.5,

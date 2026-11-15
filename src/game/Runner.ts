@@ -121,6 +121,14 @@ export class Runner {
   height = 0;
   /** How far down into a slide the player is, 0 (standing) to 1 (all the way down). */
   low = 0;
+  /**
+   * Footfalls so far, counted up each time a foot meets the ground (each low point of the stride's bob, and a
+   * landing from a jump), so the game can play a step for each. `landed` says whether the last one was a landing.
+   */
+  footfalls = 0;
+  landed = false;
+  /** Which footfall of the stride the runner is on (it changes as a foot comes down). */
+  private foot = 0;
   /** Seconds into a jump and into a slide, or -1 when not in one. */
   private jumping = -1;
   private sliding = -1;
@@ -133,7 +141,7 @@ export class Runner {
   /** Seconds into a fall, or -1 when on the serpent's back. */
   private falling = -1;
   /** What the hands show (see Hands): refilled each frame, never replaced. */
-  readonly handsState = { pace: 1, balance: 0, falling: -1 };
+  readonly handsState = { pace: 1, balance: 0, falling: -1, stride: 0 };
   /** Which way the fall goes: -1 off the left side, 1 off the right. */
   private fallSide = 1;
   /** A clock for the tremble near the end of the dial. */
@@ -177,9 +185,17 @@ export class Runner {
       // The run ends behind the serpent's head (what happens there is still to come).
       this.travelled = Math.min(s.RUN_LENGTH, this.travelled + this.speed * dt);
       this.moves(dt, input);
-      // Feet only fall on the ground.
-      if (this.jumping < 0 && this.sliding < 0)
-        this.stride += dt * this.speed * s.STEP_RATE;
+      // Feet only fall on the ground. A foot comes down at each low point of the bob (sin(stride) = 0).
+      if (this.jumping < 0 && this.sliding < 0) {
+        this.stride +=
+          dt * s.STEP_RATE * Math.sqrt(Math.max(0, this.speed) * s.SPEED_RUN);
+        const foot = Math.floor(this.stride / Math.PI);
+        if (foot !== this.foot) {
+          this.foot = foot;
+          this.footfalls++;
+          this.landed = false;
+        }
+      }
 
       // Drift across the back with the lean, and back toward the spine once upright.
       const b = this.balance.value;
@@ -207,6 +223,7 @@ export class Runner {
     h.pace = this.speed / s.SPEED_RUN;
     h.balance = this.balance.value;
     h.falling = this.falling;
+    h.stride = this.stride;
   }
 
   /** Jumping and sliding: each starts when its key goes down, from the ground, and runs its course. */
@@ -228,6 +245,8 @@ export class Runner {
       if (t >= 1) {
         this.jumping = -1;
         this.height = 0;
+        this.footfalls++;
+        this.landed = true;
       }
     }
     if (this.sliding >= 0) {

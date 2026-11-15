@@ -9,6 +9,7 @@ import {
   paintBottomLeft,
   paintKeyDown,
 } from "./art/hints";
+import { MUTE_BOX, MUTE_HIT, paintMute } from "./art/mute";
 import {
   DISTANCE_BOX,
   SPEED_BOX,
@@ -16,8 +17,11 @@ import {
   paintSpeed,
 } from "./art/readouts";
 import { paintTop } from "./art/top";
-import { viewFor } from "./layout";
+import { toScreen, viewFor } from "./layout";
 import type { HudTexts, View } from "./types";
+
+/** Scratch for working out where the sound button is on the screen. */
+const corner = { x: 0, y: 0 };
 
 /** The fonts the artwork is lettered in, as the browser is asked for them. */
 const FONTS = HUD_FONT_WEIGHTS.map((w) => `${w} 20px "Chakra Petch"`);
@@ -25,7 +29,7 @@ const FONTS = HUD_FONT_WEIGHTS.map((w) => `${w} 20px "Chakra Petch"`);
 /**
  * The game's HUD, drawn by three.js as a second pass over the world (its own scene and orthographic camera, in
  * screen pixels). There is no mask: the balance dial (top middle), speed (top left), distance (top right) and the
- * key hints (bottom left) float over the world; a soft shade darkens the top of the screen behind the first three.
+ * key hints (bottom left) float over the world, with the sound button in the bottom-right corner; a soft shade darkens the top of the screen behind the first three.
  *
  * How it is built, and why:
  * - The artwork is painted into textures at the screen's exact pixel size (`art/`), and each texture is one quad
@@ -52,6 +56,9 @@ export class Hud {
   private speed: Layer;
   private distance: Layer;
   private keys = new Map<KeyName, Layer>();
+  /** The sound button, as it looks with the sound on and muted (one shown at a time). */
+  private soundOn: Layer;
+  private soundOff: Layer;
   private needle = new Needle();
 
   private shownSpeed = -1;
@@ -122,6 +129,15 @@ export class Hud {
       this.keys.set(name, layer);
     }
 
+    // The sound button, bottom right.
+    this.soundOn = add(
+      new Layer("br", MUTE_BOX, (c) => paintMute(c, false), 0),
+    );
+    this.soundOff = add(
+      new Layer("br", MUTE_BOX, (c) => paintMute(c, true), 0),
+    );
+    this.soundOff.mesh.visible = false;
+
     this.root.add(this.needle.pivot);
 
     // The first paint may happen before the fonts arrive: paint again when they do. A font that fails to load
@@ -149,6 +165,22 @@ export class Hud {
 
   setVisible(v: boolean) {
     this.visible = v;
+  }
+
+  /** Show the sound button as muted or not. */
+  setMuted(muted: boolean) {
+    this.soundOn.mesh.visible = !muted;
+    this.soundOff.mesh.visible = muted;
+  }
+
+  /** Whether a point of the screen (CSS pixels from its top-left corner) is on the sound button. */
+  overMute(x: number, y: number): boolean {
+    if (!this.visible) return false;
+    toScreen(this.view, "br", MUTE_HIT[0], MUTE_HIT[1], corner);
+    const left = corner.x;
+    const top = corner.y;
+    toScreen(this.view, "br", MUTE_HIT[2], MUTE_HIT[3], corner);
+    return x >= left && x <= corner.x && y >= top && y <= corner.y;
   }
 
   /** Light a key cap while its key is held. Keys the HUD does not show are ignored. */
