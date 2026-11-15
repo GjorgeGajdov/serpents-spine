@@ -4,7 +4,7 @@ A first-person run along the spine of a colossal flying serpent, in the browser.
 
 Built with three.js, TypeScript and Vite, with no UI framework: the HUD is drawn by three.js too. Open source under the MIT license.
 
-**Status: early.** The HUD, the loading screen and the sky are in place: a low sun over a sea of clouds, which sets as you near the serpent's head. The serpent's body is in: you run along its scaled back as it winds, rises and dives through the air. Its head is not built yet, and the movement is a placeholder: you run forward on your own, speed up, slow down and lean.
+**Status: early.** The HUD, the loading screen and the sky are in place: a low sun over a sea of clouds, which sets as you near the serpent's head. The serpent is in: you run along its scaled back as it winds, banks, rises and dives through the air, and the run ends behind its head. The movement is a placeholder: you run forward on your own, speed up, slow down and lean.
 
 ## Controls
 
@@ -33,10 +33,11 @@ Dependencies are pinned to exact versions, and `.npmrc` refuses any package vers
 
 ## Models
 
-The serpent's body segment is built in Blender by a script (`tools/blender/serpent.py`) and exported to `public/models/serpent-segment.glb`. The script models a light tube, carves real overlapping scales into a heavy copy, bakes the copy's colour, roughness and relief onto the tube as textures (then drops the copy), and adds the golden spikes; the segment tiles, so the game repeats it along the serpent. To rebuild it (Blender 4.2 or later; about ten seconds):
+The serpent's body segment is built in Blender by a script (`tools/blender/serpent.py`) and exported to `public/models/serpent-segment.glb`. The script models a light tube, carves real overlapping scales into a heavy copy, bakes the copy's colour, roughness and relief onto the tube as textures (then drops the copy), and adds the golden spikes; the segment tiles, so the game repeats it along the serpent. The head is built by `tools/blender/serpent_head.py` (`public/models/serpent-head.glb`): a long scaled skull with heavy brows, amber eyes, teeth, golden antler horns, a mane, cheek frills and whiskers, and a hinged jaw with a golden beard. Its neck is the body's circle, so it joins the last segment. To rebuild either (Blender 4.2 or later; about ten seconds each):
 
 ```sh
 blender -b --factory-startup --python tools/blender/serpent.py -- public/models/serpent-segment.glb
+blender -b --factory-startup --python tools/blender/serpent_head.py -- public/models/serpent-head.glb
 ```
 
 ## How the code is laid out
@@ -55,6 +56,7 @@ src/
     Head.ts           The head, turned by the cursor
     World.ts          The world: the serpent under the sky, lit by the sun and the sky
     Serpent.ts        The serpent's body: one segment repeated along its path, bent on the GPU
+    SerpentHead.ts    The serpent's head, at the end of the body, its jaw breathing
     shaders/          The GLSL that bends the segment to the path
     Input.ts          Which keys are held, and where the cursor is
     run.ts            The run's state (distance, speed, balance)
@@ -108,7 +110,7 @@ The world is tone mapped like a camera (ACES); the HUD is not.
 
 ### How the serpent works
 
-One 8 m segment of body comes from Blender. The game draws it many times in one draw call, each copy standing for the next stretch of the serpent, and the vertex shader bends every vertex onto the serpent's path: a centre line that winds left and right and rises and dives, with the rises travelling along the body toward the tail. Only the stretch round the player is drawn (about 650 m); its far end dissolves away and the rest fades into the haze. The camera rides the same path, computed the same way in TypeScript. The serpent is lit by the sun (a directional light following the setting sun) and by the sky, whose baked air is turned into the scene's environment each time it is baked again, so the scales and the gold follow the sunset too.
+One 8 m segment of body comes from Blender. The game draws it many times in one draw call, each copy standing for the next stretch of the serpent, and the vertex shader bends every vertex onto the serpent's path: a centre line that winds left and right and rises and dives, with the rises travelling along the body toward the tail, and the body banking into its turns. Only the stretch round the player is drawn (about 650 m); its far end dissolves away and the rest fades into the haze. The camera rides the same path, computed the same way in TypeScript. The serpent is lit by the sun (a directional light following the setting sun) and by the sky, whose baked air is turned into the scene's environment each time it is baked again, so the scales and the gold follow the sunset too.
 
 ### Dev options
 

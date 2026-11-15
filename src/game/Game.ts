@@ -7,7 +7,12 @@ import {
   WebGLRenderer,
 } from "three";
 import { bootDone, bootProgress } from "../boot";
-import { EXPOSURE, EXPOSURE_END, SPEED_RUN } from "../constants";
+import {
+  EXPOSURE,
+  EXPOSURE_END,
+  SERPENT_HEAD_GAP,
+  SPEED_RUN,
+} from "../constants";
 import type { DevTools } from "../debug/DevTools";
 import { REFERENCE_URL, debugOptions } from "../debug/options";
 import type { DevTarget } from "../debug/types";
@@ -228,7 +233,11 @@ export class Game {
       this.camera.rotation.y -= (this.look.yaw * Math.PI) / 180;
       this.camera.rotation.x += (this.look.pitch * Math.PI) / 180;
     }
-    this.world.update(this.runner.travelled, time / 1000);
+    this.world.update(
+      this.runner.travelled,
+      time / 1000,
+      this.runner.settings.RUN_LENGTH + SERPENT_HEAD_GAP,
+    );
     this.sky.update(this.camera, this.heightPx, time / 1000, run.distance);
 
     this.renderer.clear();

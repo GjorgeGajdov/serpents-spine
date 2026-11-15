@@ -25,6 +25,7 @@ import {
   SERPENT_WIGGLE,
   SERPENT_WIGGLE_WAVE,
 } from "../constants";
+import { SerpentHead } from "./SerpentHead";
 import {
   SERPENT_FRAG_HEAD,
   SERPENT_FRAME,
@@ -71,6 +72,8 @@ export class Serpent {
   length = 8;
   radius = 5.5;
   private meshes: InstancedMesh[] = [];
+  private head: SerpentHead;
+  private placeAt = (s: number, out: SerpentFrame) => this.place(s, out);
   private time = 0;
   private uniforms = {
     serpentFirst: { value: 0 },
@@ -84,12 +87,15 @@ export class Serpent {
     serpentHaze: { value: SERPENT_HAZE },
     serpentMask: { value: 0 },
     serpentBank: { value: new Vector2() },
+    serpentHeadAt: { value: 0 },
   };
 
   /** `air` is the sky's baked air, the colour the body fades to with distance. */
   constructor(air: Texture) {
     this.uniforms.serpentAir.value = air;
-    this.ready = this.load();
+    this.head = new SerpentHead(this.uniforms);
+    this.object.add(this.head.object);
+    this.ready = Promise.all([this.load(), this.head.ready]).then(() => {});
   }
 
   private async load() {
@@ -180,8 +186,13 @@ export class Serpent {
     out.up.multiplyScalar(c).addScaledVector(flatRight, sn);
   }
 
-  /** Each frame: draw the stretch round the player, `player` metres along; `seconds` moves the waves. */
-  update(player: number, seconds: number) {
+  /**
+   * Each frame: draw the stretch round the player, `player` metres along, up to the head at `headAt` metres;
+   * `seconds` moves the waves.
+   */
+  update(player: number, seconds: number, wantHeadAt: number) {
+    // The head joins the body where a segment ends, so there is no gap between them.
+    const headAt = Math.floor(wantHeadAt / this.length) * this.length;
     const k = this.settings;
     const u = this.uniforms;
     this.time = seconds;
@@ -190,7 +201,11 @@ export class Serpent {
       CAPACITY,
       Math.ceil((k.SERPENT_BEHIND + k.SERPENT_AHEAD) / this.length) + 2,
     );
-    for (const mesh of this.meshes) mesh.count = count;
+    // The body ends where the head begins.
+    const toHead = Math.max(0, Math.floor(headAt / this.length) - first);
+    for (const mesh of this.meshes) mesh.count = Math.min(count, toHead);
+    this.head.update(headAt, seconds, this.placeAt);
+    u.serpentHeadAt.value = headAt;
     u.serpentFirst.value = first;
     u.serpentTime.value = seconds;
     u.serpentPlayer.value = player;
@@ -213,6 +228,7 @@ export class Serpent {
   }
 
   dispose() {
+    this.head.dispose();
     for (const mesh of this.meshes) {
       mesh.geometry.dispose();
       (mesh.material as MeshStandardMaterial).dispose();

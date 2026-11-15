@@ -83,7 +83,8 @@ export class Runner {
     if (input.has("w")) target = s.SPEED_FAST;
     else if (input.has("s")) target = s.SPEED_SLOW;
     this.speed += (target - this.speed) * Math.min(1, dt * s.SPEED_RESPONSE);
-    this.travelled += this.speed * dt;
+    // The run ends at the serpent's head (what happens there is still to come).
+    this.travelled = Math.min(s.RUN_LENGTH, this.travelled + this.speed * dt);
     this.stride += dt * this.speed * s.STEP_RATE;
     if (!live) return;
 

@@ -20,9 +20,12 @@ export class World {
     this.ready = this.serpent.ready;
   }
 
-  /** Each frame: the serpent round the player, `player` metres along it; the sky's light as it is now. */
-  update(player: number, seconds: number) {
-    this.serpent.update(player, seconds);
+  /**
+   * Each frame: the serpent round the player, `player` metres along it, its head `headAt` metres along; the sky's
+   * light as it is now.
+   */
+  update(player: number, seconds: number, headAt: number) {
+    this.serpent.update(player, seconds, headAt);
     this.scene.environment = this.sky.environment;
     this.scene.environmentIntensity = this.sky.settings.SKY_LIGHT;
   }

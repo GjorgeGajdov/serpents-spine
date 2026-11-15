@@ -59,6 +59,12 @@ vSerpentWorld = transformed;
 vSerpentS = serpentS;
 `;
 
+/** After <begin_vertex>, for the head (placed, not bent): where it is in the world, and how far along it is. */
+export const HEAD_PLACE = /* glsl */ `
+vSerpentWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;
+vSerpentS = serpentHeadAt - transformed.z;
+`;
+
 export const SERPENT_FRAG_HEAD = /* glsl */ `
 ${COMMON}
 uniform samplerCube serpentAir;

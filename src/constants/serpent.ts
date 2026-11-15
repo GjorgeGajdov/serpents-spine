@@ -8,6 +8,10 @@
 
 /** The segment, built by tools/blender/serpent.py. */
 export const SERPENT_FILE = "models/serpent-segment.glb";
+/** The head, built by tools/blender/serpent_head.py. It stands at the end of the run. */
+export const SERPENT_HEAD_FILE = "models/serpent-head.glb";
+/** How far past the end of the run the head's neck is, in metres: the run stops this far short, before its mane. */
+export const SERPENT_HEAD_GAP = 14;
 
 /** How far the path sways left and right, in metres, and over how long a stretch (metres for a full sway). */
 export const SERPENT_SWAY = 34;
