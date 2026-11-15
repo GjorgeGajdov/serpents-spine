@@ -53,6 +53,15 @@ vSerpentWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;
 vSerpentS = serpentHeadAt - transformed.z;
 `;
 
+/**
+ * After <begin_vertex>, for the obstacles (each instance placed by its own matrix, not bent): where it is in the
+ * world, and how far along the path (the path runs along -z, so that is -z).
+ */
+export const OBSTACLE_PLACE = /* glsl */ `
+vSerpentWorld = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
+vSerpentS = -vSerpentWorld.z;
+`;
+
 export const SERPENT_FRAG_HEAD = /* glsl */ `
 ${COMMON}
 uniform samplerCube serpentAir;

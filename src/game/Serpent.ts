@@ -26,6 +26,7 @@ import {
   SERPENT_WIGGLE,
   SERPENT_WIGGLE_WAVE,
 } from "../constants";
+import { Obstacles } from "./Obstacles";
 import { SerpentHead } from "./SerpentHead";
 import {
   SERPENT_FRAG_HEAD,
@@ -82,6 +83,8 @@ export class Serpent {
   private nearFirst = { value: 0 };
   private farFirst = { value: 0 };
   private head: SerpentHead;
+  /** The obstacles on its back (spine ridges and rib rings). */
+  readonly obstacles: Obstacles;
   private placeAt = (s: number, out: SerpentFrame) => this.place(s, out);
   /** Shared by every part of the body and the head. */
   private uniforms = {
@@ -101,7 +104,13 @@ export class Serpent {
     this.uniforms.serpentAir.value = air;
     this.head = new SerpentHead(this.uniforms);
     this.object.add(this.head.object);
-    this.ready = Promise.all([this.load(), this.head.ready]).then(() => {});
+    this.obstacles = new Obstacles(this.uniforms, this.placeAt);
+    this.object.add(this.obstacles.object);
+    this.ready = Promise.all([
+      this.load(),
+      this.head.ready,
+      this.obstacles.ready,
+    ]).then(() => {});
   }
 
   private async load() {
@@ -215,6 +224,7 @@ export class Serpent {
     for (const mesh of this.far)
       mesh.count = Math.min(CAPACITY, Math.max(0, end - split));
     this.head.update(headAt, this.placeAt);
+    this.obstacles.update(Math.min(headAt, player + k.SERPENT_AHEAD * 0.98));
     u.serpentHeadAt.value = headAt;
     u.serpentPlayer.value = player;
     u.serpentHaze.value = k.SERPENT_HAZE;
@@ -240,6 +250,7 @@ export class Serpent {
 
   dispose() {
     this.head.dispose();
+    this.obstacles.dispose();
     for (const mesh of [...this.near, ...this.far]) {
       mesh.geometry.dispose();
       (mesh.material as MeshStandardMaterial).dispose();
