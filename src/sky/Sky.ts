@@ -55,6 +55,8 @@ import { DOME_FRAG, DOME_VERT } from "./shaders/dome";
 const DOME_RADIUS = 300;
 /** Past this distance along a ray, the sea is all haze and is not marched. */
 const SEA_FAR = 60000;
+/** How much more of the dusk clouds shows each frame once they are baked: in full after about two seconds. */
+const END_FADE_IN = 1 / 120;
 /** The air is baked again once the sun has moved this many degrees since it was last baked. */
 const AIR_REBAKE_DEGREES = 0.03;
 
@@ -169,6 +171,8 @@ export class Sky {
   private endFor = "";
   /** A change in the dev tools wants its new sky soon: bake in big pieces until it is done. */
   private hurry = false;
+  /** How far the dusk clouds have faded in since their bake finished, 0 to 1 (they never just appear). */
+  private endShown = 0;
   /** The wisps' sizes they were last laid out for. */
   private wispSize = `${WISP_SIZE_MIN},${WISP_SIZE_MAX}`;
 
@@ -340,10 +344,12 @@ export class Sky {
       span === 0
         ? 0
         : Math.min(1, Math.max(0, (s.SUN_ELEVATION - elevation) / span));
-    // The clouds' dusk bake is shown only once it is finished; until then the start's stands in.
-    this.material.uniforms.cloudBlend.value = this.bakeJob.end.ready
-      ? this.dusk
+    // The clouds' dusk bake is shown only once it is finished, fading in over about two seconds; until then the
+    // start's stands in.
+    this.endShown = this.bakeJob.end.ready
+      ? Math.min(1, this.endShown + END_FADE_IN)
       : 0;
+    this.material.uniforms.cloudBlend.value = this.dusk * this.endShown;
     mixInto(this.light.sun, s.SEA_SUN_LIGHT, s.SEA_SUN_LIGHT_END, this.dusk);
     mixInto(this.light.sky, s.SEA_SKY_LIGHT, s.SEA_SKY_LIGHT_END, this.dusk);
     mixInto(

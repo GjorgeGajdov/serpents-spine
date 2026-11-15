@@ -15,7 +15,7 @@ Built with three.js, TypeScript and Vite, with no UI framework: the HUD is drawn
 | A / D | Balance | Yes |
 | Space | Jump | Not yet |
 | Shift | Grab / hold | Not yet |
-| Mouse | Look around (the head turns toward the cursor, as far as a head turns) | Yes |
+| Mouse | Look around (the head turns toward the cursor, as far as a head turns; the cursor is hidden in the built game) | Yes |
 
 ## Development
 
@@ -86,7 +86,7 @@ The mask is bent as if it were wrapped round the player's face, like a curved mo
 
 The far sky is baked into cube maps a piece a frame, so no frame stalls: the air (Rayleigh and Mie scattering, and ozone for the violet of the low sun), and the clouds over it (towers of cumulus ray-marched as volumes, and high streaks of cirrus). Drawing it costs a few texture lookups a pixel. The clouds are turned slowly round the player as they are drawn, so they drift while the air stays put, and the sun's disc and glare are drawn live, so they stay sharp.
 
-The sun sets over the run: it sinks with the distance run, slowly at first, touches the horizon about 60% of the way and leaves a pink and violet dusk at the head. The air is baked again, a small face a frame, whenever the sun has moved. The clouds are baked twice, lit by the start's sun (behind the loading screen) and by dusk's afterglow (in thin slices while playing); the sky shows the start's clouds dimmed and reddened by the sunlight that still gets through, fading into dusk's. The sea of clouds, the wisps and the beams follow the light down, and the exposure rises as an eye adapts.
+The sun sets over the run: it sinks steadily with the distance run, so the sunset is spread over the whole run, touches the horizon about two thirds of the way and slips behind the sea of clouds, leaving a pink and violet afterglow at the head (it stops there, before the dark). The air is baked again, a small face a frame, whenever the sun has moved. The clouds are baked twice, lit by the start's sun (behind the loading screen) and by dusk's afterglow (in thin slices while playing); the sky shows the start's clouds dimmed and reddened by the sunlight that still gets through, fading into dusk's. The sea of clouds, the wisps and the beams follow the light down, and the exposure rises as an eye adapts.
 
 The sea of clouds below the run is drawn live, in the dome's shader: each view ray is marched into a slab of billows (a height field built from a small tiling noise texture), lit by the low sun with soft shadows, and faded into the baked haze with distance. It is in world space, so it passes beneath the player and drifts in the wind. Wisps of cloud stream past close by: one instanced draw, kept round the player by the vertex shader.
 
@@ -98,4 +98,4 @@ The world is tone mapped like a camera (ACES); the HUD is not.
 
 In a dev build (`npm start` or `npm run dev`), a **dev tools** panel sits at the top right, folded. The ` key (above Tab) shows and hides it; **Close** removes it altogether, to play with nothing in the way, and a reload brings it back. Its sliders change the game while it runs: the distance along the run (and so the sunset), the HUD's curve, the head's look, the sun, the exposure, the sun's beams, the drift of the far clouds, the sea of clouds, the wisps, the run's speeds and the camera. What you change is kept in your browser across reloads (the title says how many values differ from the code); **Copy changed values** puts them on the clipboard as `export const` lines to paste into `src/constants/`, and **Reset all** goes back to the code. It also holds the run still and shows the frame rate, draw calls and triangles. A production build does not contain it.
 
-The address bar can also hold the run still: `?d=0.34&v=12&b=0.2` shows 34% distance, 12 m/s and a slight lean, with time stopped, so the picture is the same on every load (`?d=0.8` shows the sun on the horizon, `?d=1` dusk; the dusk clouds finish baking a few seconds after load). `?look=70,10` turns the camera 70 degrees right and 10 up, to look round the sky.
+The address bar can also hold the run still: `?d=0.34&v=12&b=0.2` shows 34% distance, 12 m/s and a slight lean, with time stopped, so the picture is the same on every load (`?d=0.65` shows the sun on the horizon, `?d=1` the afterglow; the dusk clouds finish baking a few seconds after load). `?look=70,10` turns the camera 70 degrees right and 10 up, to look round the sky.

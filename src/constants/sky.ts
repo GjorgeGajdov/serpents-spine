@@ -8,16 +8,18 @@
 
 /**
  * The sun: degrees left of straight ahead (the run goes toward -z), and degrees above the horizon at the start of
- * the run and at its end (below 0, it has set). It sinks steadily with the distance run.
+ * the run and at its end. It sinks with the distance run and ends just below the horizon: the sunset's afterglow,
+ * not the dark after it.
  */
 export const SUN_AZIMUTH = 30;
 export const SUN_ELEVATION = 2.2;
-export const SUN_ELEVATION_END = -2.5;
+export const SUN_ELEVATION_END = -1.2;
 /**
- * How the sun sinks over the run: 1 is steadily; above 1 it lingers early and sinks faster toward the end (at
- * 1.6, with the heights above, it touches the horizon about 60% of the way).
+ * How the sun sinks over the run: 1 is steadily, so the sunset is spread evenly over the whole run (with the
+ * heights above it touches the horizon about two thirds of the way); above 1 it lingers early and sinks faster
+ * toward the end.
  */
-export const SUN_SINK_EASE = 1.6;
+export const SUN_SINK_EASE = 1;
 
 /**
  * The baked sky's cube maps: pixels along each face's edge for the clouds, and how many strips a cloud face is

@@ -81,6 +81,8 @@ export class Game {
     this.room.scene.add(this.sky.object);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     host.appendChild(this.renderer.domElement);
+    // The cursor turns the head, so it is not drawn over the game. Dev builds keep it, for the dev tools.
+    if (!__DEBUG__) this.renderer.domElement.style.cursor = "none";
     window.addEventListener("resize", this.resize);
     if (__DEBUG__) {
       this.applyDebugOptions();

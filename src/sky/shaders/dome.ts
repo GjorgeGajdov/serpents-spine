@@ -41,8 +41,11 @@ const float PI = 3.14159265;
 /** The sun's apparent radius, in radians (larger than the real sun, as a camera sees it at dawn). */
 const float SUN_RADIUS = 0.011;
 
-/** The far sky along dir: the air, the drifting clouds over it, and the sun with its glare. */
-vec3 skyColor(vec3 dir) {
+/**
+ * The far sky along dir: the air, the drifting clouds over it, and the sun's glare, with its disc if withDisc (the
+ * haze over the sea of clouds leaves the disc out: the sea hides a sun that has gone below its horizon).
+ */
+vec3 skyColor(vec3 dir, bool withDisc) {
   vec3 turned = vec3(dir.x * cloudTurn.x + dir.z * cloudTurn.y, dir.y, -dir.x * cloudTurn.y + dir.z * cloudTurn.x);
   vec4 start = textureCube(cloudStart, turned);
   vec4 end = textureCube(cloudEnd, turned);
@@ -50,7 +53,7 @@ vec3 skyColor(vec3 dir) {
   vec3 color = textureCube(airMap, dir).rgb * clouds.a + clouds.rgb;
   float ang = acos(clamp(dot(dir, sunDir), -1.0, 1.0));
   // The disc, dimmed toward its edge and hidden by cloud.
-  float disc = smoothstep(SUN_RADIUS, SUN_RADIUS * 0.8, ang);
+  float disc = withDisc ? smoothstep(SUN_RADIUS, SUN_RADIUS * 0.8, ang) : 0.0;
   float limb = 0.55 + 0.45 * sqrt(max(0.0, 1.0 - ang / SUN_RADIUS));
   color += sunRadiance * disc * limb * 60.0 * clouds.a;
   // Glare: the sun's light spread by the air and the lens, partly over the clouds too.
@@ -84,7 +87,7 @@ float seaHeight(vec2 p, float footprint) {
 
 void main() {
   vec3 dir = normalize(vDir);
-  vec3 color = skyColor(dir);
+  vec3 color = skyColor(dir, true);
 
   if (dir.y < -1e-4) {
     float top = SEA_TOP;
@@ -172,7 +175,7 @@ void main() {
 
       // Haze: far billows fade into the baked air (sampled no lower than the horizon's band).
       vec3 hazeDir = normalize(vec3(dir.x, max(dir.y, -0.03), dir.z));
-      vec3 haze = skyColor(hazeDir);
+      vec3 haze = skyColor(hazeDir, false);
       float fade = 1.0 - exp(-t / SEA_HAZE);
       color = mix(sea, haze, fade);
     }

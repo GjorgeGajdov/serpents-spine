@@ -16,6 +16,8 @@ export const MIE_G = 0.8;
 export const OZONE = [1.3e-3, 3.76e-3, 0.17e-3] as const;
 /** The sun's irradiance in the sky's units; the camera's exposure brings it to the screen. */
 export const SUN_IRRADIANCE = 22;
+/** The sunlight fades out over this much of the sun's last height above the planet's edge, in radians (1 degree). */
+const SET_FADE = Math.PI / 180;
 
 /** Where a ray from `o` along `d` leaves a sphere of radius r round the planet's centre (o is inside it). */
 function exitDistance(oy: number, dy: number, r: number): number {
@@ -35,10 +37,12 @@ export function sunlightAt(
   out: Vector3,
 ): Vector3 {
   const oy = R_GROUND + altitudeKm;
-  // A sun below the planet's edge (it has set, even from up here) sends no light.
-  const b = oy * sunDir.y;
-  const groundDisc = b * b - (oy * oy - R_GROUND * R_GROUND);
-  if (b < 0 && groundDisc > 0) return out.set(0, 0, 0);
+  // A sun below the planet's edge (it has set, even from up here) sends no light. Its light fades out over the
+  // last degree above that edge, rather than stopping in one frame.
+  const elevation = Math.asin(Math.max(-1, Math.min(1, sunDir.y)));
+  const edge = -Math.acos(R_GROUND / oy);
+  const fade = Math.min(1, Math.max(0, (elevation - edge) / SET_FADE));
+  if (fade <= 0) return out.set(0, 0, 0);
   const len = exitDistance(oy, sunDir.y, R_TOP);
   const steps = 16;
   const ds = len / steps;
@@ -58,9 +62,6 @@ export function sunlightAt(
     dg += (RAYLEIGH[1] * ray + mie + OZONE[1] * ozone) * ds;
     db += (RAYLEIGH[2] * ray + mie + OZONE[2] * ozone) * ds;
   }
-  return out.set(
-    SUN_IRRADIANCE * Math.exp(-dr),
-    SUN_IRRADIANCE * Math.exp(-dg),
-    SUN_IRRADIANCE * Math.exp(-db),
-  );
+  const e = SUN_IRRADIANCE * fade * fade * (3 - 2 * fade);
+  return out.set(e * Math.exp(-dr), e * Math.exp(-dg), e * Math.exp(-db));
 }
