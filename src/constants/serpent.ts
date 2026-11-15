@@ -13,16 +13,35 @@ export const SERPENT_HEAD_FILE = "models/serpent-head.glb";
 /** How far past the end of the run the head's neck is, in metres: the run stops this far short, before its mane. */
 export const SERPENT_HEAD_GAP = 14;
 
-/** How far the path sways left and right, in metres, and over how long a stretch (metres for a full sway). */
+/**
+ * The serpent's motion. Every wave runs along the body toward the tail, as a swimming serpent's do, so the back
+ * under the player shifts, tilts, climbs and drops. The waves have different lengths and speeds, so the motion
+ * never repeats in an obvious rhythm, but it is the same on every run: players can learn it.
+ *
+ * Sway: left and right, in metres, over what stretch (metres for a full sway), and how fast it runs (m/s).
+ */
 export const SERPENT_SWAY = 34;
 export const SERPENT_SWAY_WAVE = 950;
+export const SERPENT_SWAY_SPEED = 5;
 /** A smaller, quicker wiggle on top of the sway. */
-export const SERPENT_WIGGLE = 3;
+export const SERPENT_WIGGLE = 4;
 export const SERPENT_WIGGLE_WAVE = 260;
-/** How far it rises and dives, in metres, over what stretch, and how fast those waves run toward the tail (m/s). */
+export const SERPENT_WIGGLE_SPEED = 9;
+/** Rises and dives: a long one, and a shorter one on top. */
 export const SERPENT_RISE = 9;
 export const SERPENT_RISE_WAVE = 360;
 export const SERPENT_RISE_SPEED = 6;
+export const SERPENT_RISE2 = 4;
+export const SERPENT_RISE2_WAVE = 150;
+export const SERPENT_RISE2_SPEED = 10;
+/**
+ * How strongly it all moves, from calm at the tail to wild at the head: the waves above are scaled from
+ * SERPENT_CALM to SERPENT_WILD with the distance run, most of the growth in the second half.
+ */
+export const SERPENT_CALM = 0.5;
+export const SERPENT_WILD = 1.5;
+/** How fast the serpent flies through the sky, in metres a second: the sea of clouds streams past below. */
+export const SERPENT_FLY = 22;
 
 /**
  * How far the body leans into its turns, like a flying creature banking: radians of lean for each unit of the

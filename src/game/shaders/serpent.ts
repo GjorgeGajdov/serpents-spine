@@ -14,8 +14,13 @@ uniform float serpentLength;
 uniform float serpentTime;
 /** Sway: amplitude, wave number; wiggle: amplitude, wave number. */
 uniform vec4 serpentSway;
-/** Rise: amplitude, wave number, phase speed (radians a second). */
+/** Sway and wiggle: phase speeds (radians a second). */
+uniform vec2 serpentSlither;
+/** Rise: amplitude, wave number, phase speed (radians a second); and the second, shorter rise. */
 uniform vec3 serpentRise;
+uniform vec3 serpentRise2;
+/** How strongly it all moves (calm at the tail, wild at the head). */
+uniform float serpentMotion;
 /** Lean into the turns: radians a unit of bend, and the most. */
 uniform vec2 serpentBank;
 varying vec3 vSerpentWorld;
@@ -26,14 +31,17 @@ export const SERPENT_VERT_HEAD = /* glsl */ `
 ${COMMON}
 /** How sharply the path bends sideways at s (its sideways curvature, 1/metres; negative bends left). */
 float serpentBend(float s) {
-  return -serpentSway.x * serpentSway.y * serpentSway.y * sin(s * serpentSway.y + 1.3)
-    - serpentSway.z * serpentSway.w * serpentSway.w * sin(s * serpentSway.w + 0.4);
+  return -serpentMotion * (
+    serpentSway.x * serpentSway.y * serpentSway.y * sin(s * serpentSway.y + serpentTime * serpentSlither.x + 1.3)
+    + serpentSway.z * serpentSway.w * serpentSway.w * sin(s * serpentSway.w + serpentTime * serpentSlither.y + 0.4));
 }
 
 vec3 serpentPath(float s) {
-  float x = serpentSway.x * sin(s * serpentSway.y + 1.3) + serpentSway.z * sin(s * serpentSway.w + 0.4);
-  float y = serpentRise.x * sin(s * serpentRise.y + serpentTime * serpentRise.z);
-  return vec3(x, y, -s);
+  float x = serpentSway.x * sin(s * serpentSway.y + serpentTime * serpentSlither.x + 1.3)
+    + serpentSway.z * sin(s * serpentSway.w + serpentTime * serpentSlither.y + 0.4);
+  float y = serpentRise.x * sin(s * serpentRise.y + serpentTime * serpentRise.z)
+    + serpentRise2.x * sin(s * serpentRise2.y + serpentTime * serpentRise2.z + 2.0);
+  return vec3(x * serpentMotion, y * serpentMotion, -s);
 }
 `;
 

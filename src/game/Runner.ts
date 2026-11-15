@@ -233,6 +233,8 @@ export class Runner {
     this.across = 0;
     this.acrossRate = 0;
     this.speed = s.FALL_RESTART_SPEED;
+    // A fall sends the player back to the serpent's tail: the run starts over (the sky with it).
+    this.travelled = 0;
   }
 
   /** Put the camera where the runner's eyes are: on the serpent's back, `travelled` metres along it. */

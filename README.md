@@ -4,7 +4,7 @@ A first-person run along the spine of a colossal flying serpent, in the browser.
 
 Built with three.js, TypeScript and Vite, with no UI framework: the HUD is drawn by three.js too. Open source under the MIT license.
 
-**Status: early.** The HUD, the loading screen and the sky are in place: a low sun over a sea of clouds, which sets as you near the serpent's head. The serpent is in: you run along its scaled back as it winds, banks, rises and dives through the air, and the run ends behind its head. You run forward on your own, speed up and slow down, and must keep your balance: the faster you run, the shakier it gets, and if you lose it you fall off and are put back where you fell. Jump, slide and grab are still to come.
+**Status: early.** The HUD, the loading screen and the sky are in place: a low sun over a sea of clouds, which sets as you near the serpent's head. The serpent is in: it flies through the sky, swimming as it goes, calm at its tail and wilder toward its head, and you run along its scaled back as it winds, banks, rises and dives, and the run ends behind its head. You run forward on your own, speed up and slow down, and must keep your balance: the faster you run, the shakier it gets, and if you lose it you fall off and start again from the tail. Jump, slide and grab are still to come.
 
 ## Controls
 
@@ -111,7 +111,7 @@ The world is tone mapped like a camera (ACES); the HUD is not.
 
 ### How the serpent works
 
-One 8 m segment of body comes from Blender. The game draws it many times in one draw call, each copy standing for the next stretch of the serpent, and the vertex shader bends every vertex onto the serpent's path: a centre line that winds left and right and rises and dives, with the rises travelling along the body toward the tail, and the body banking into its turns. Only the stretch round the player is drawn (about 650 m); its far end dissolves away and the rest fades into the haze. The camera rides the same path, computed the same way in TypeScript. The serpent is lit by the sun (a directional light following the setting sun) and by the sky, whose baked air is turned into the scene's environment each time it is baked again, so the scales and the gold follow the sunset too.
+One 8 m segment of body comes from Blender. The game draws it many times in one draw call, each copy standing for the next stretch of the serpent, and the vertex shader bends every vertex onto the serpent's path: a centre line that winds left and right and rises and dives, every wave travelling along the body toward the tail as a swimming serpent's do, and the body banking into its turns. The waves have different lengths and speeds, so the motion never repeats in an obvious rhythm, but it is the same on every run; it grows stronger as the player nears the head. The serpent also flies forward through the world: the sea of clouds and the wisps stream back past it. Only the stretch round the player is drawn (about 650 m); its far end dissolves away and the rest fades into the haze. The camera rides the same path, computed the same way in TypeScript. The serpent is lit by the sun (a directional light following the setting sun) and by the sky, whose baked air is turned into the scene's environment each time it is baked again, so the scales and the gold follow the sunset too.
 
 ### Dev options
 

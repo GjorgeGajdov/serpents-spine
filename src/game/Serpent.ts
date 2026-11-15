@@ -15,15 +15,23 @@ import {
   SERPENT_BANK,
   SERPENT_BANK_MAX,
   SERPENT_BEHIND,
+  SERPENT_CALM,
   SERPENT_FILE,
+  SERPENT_FLY,
   SERPENT_HAZE,
   SERPENT_RISE,
+  SERPENT_RISE2,
+  SERPENT_RISE2_SPEED,
+  SERPENT_RISE2_WAVE,
   SERPENT_RISE_SPEED,
   SERPENT_RISE_WAVE,
   SERPENT_SWAY,
+  SERPENT_SWAY_SPEED,
   SERPENT_SWAY_WAVE,
   SERPENT_WIGGLE,
+  SERPENT_WIGGLE_SPEED,
   SERPENT_WIGGLE_WAVE,
+  SERPENT_WILD,
 } from "../constants";
 import { SerpentHead } from "./SerpentHead";
 import {
@@ -52,6 +60,14 @@ const flatRight = new Vector3();
  */
 export class Serpent {
   readonly settings = {
+    SERPENT_CALM,
+    SERPENT_WILD,
+    SERPENT_FLY,
+    SERPENT_SWAY_SPEED,
+    SERPENT_WIGGLE_SPEED,
+    SERPENT_RISE2,
+    SERPENT_RISE2_WAVE,
+    SERPENT_RISE2_SPEED,
     SERPENT_SWAY,
     SERPENT_SWAY_WAVE,
     SERPENT_WIGGLE,
@@ -75,12 +91,17 @@ export class Serpent {
   private head: SerpentHead;
   private placeAt = (s: number, out: SerpentFrame) => this.place(s, out);
   private time = 0;
+  /** How strongly it moves now: SERPENT_CALM at the tail, SERPENT_WILD at the head. */
+  private motion = SERPENT_CALM;
   private uniforms = {
     serpentFirst: { value: 0 },
     serpentLength: { value: 8 },
     serpentTime: { value: 0 },
     serpentSway: { value: new Vector4() },
     serpentRise: { value: new Vector3() },
+    serpentRise2: { value: new Vector3() },
+    serpentSlither: { value: new Vector2() },
+    serpentMotion: { value: 1 },
     serpentAir: { value: null as Texture | null },
     serpentPlayer: { value: 0 },
     serpentFade: { value: new Vector2() },
@@ -147,14 +168,22 @@ export class Serpent {
    */
   private path(s: number, out: Vector3): Vector3 {
     const k = this.settings;
+    const t = this.time;
+    const m = this.motion;
     const sway = (2 * Math.PI) / k.SERPENT_SWAY_WAVE;
     const wiggle = (2 * Math.PI) / k.SERPENT_WIGGLE_WAVE;
     const rise = (2 * Math.PI) / k.SERPENT_RISE_WAVE;
-    const speed = k.SERPENT_RISE_SPEED * rise;
+    const rise2 = (2 * Math.PI) / k.SERPENT_RISE2_WAVE;
     return out.set(
-      k.SERPENT_SWAY * Math.sin(s * sway + 1.3) +
-        k.SERPENT_WIGGLE * Math.sin(s * wiggle + 0.4),
-      k.SERPENT_RISE * Math.sin(s * rise + this.time * speed),
+      m *
+        (k.SERPENT_SWAY *
+          Math.sin(s * sway + t * k.SERPENT_SWAY_SPEED * sway + 1.3) +
+          k.SERPENT_WIGGLE *
+            Math.sin(s * wiggle + t * k.SERPENT_WIGGLE_SPEED * wiggle + 0.4)),
+      m *
+        (k.SERPENT_RISE * Math.sin(s * rise + t * k.SERPENT_RISE_SPEED * rise) +
+          k.SERPENT_RISE2 *
+            Math.sin(s * rise2 + t * k.SERPENT_RISE2_SPEED * rise2 + 2.0)),
       -s,
     );
   }
@@ -171,9 +200,17 @@ export class Serpent {
     const k = this.settings;
     const a = (2 * Math.PI) / k.SERPENT_SWAY_WAVE;
     const b = (2 * Math.PI) / k.SERPENT_WIGGLE_WAVE;
+    const t = this.time;
     const bend =
-      -k.SERPENT_SWAY * a * a * Math.sin(s * a + 1.3) -
-      k.SERPENT_WIGGLE * b * b * Math.sin(s * b + 0.4);
+      -this.motion *
+      (k.SERPENT_SWAY *
+        a *
+        a *
+        Math.sin(s * a + t * k.SERPENT_SWAY_SPEED * a + 1.3) +
+        k.SERPENT_WIGGLE *
+          b *
+          b *
+          Math.sin(s * b + t * k.SERPENT_WIGGLE_SPEED * b + 0.4));
     const roll = Math.max(
       -k.SERPENT_BANK_MAX,
       Math.min(k.SERPENT_BANK_MAX, k.SERPENT_BANK * bend),
@@ -190,7 +227,18 @@ export class Serpent {
    * Each frame: draw the stretch round the player, `player` metres along, up to the head at `headAt` metres;
    * `seconds` moves the waves.
    */
-  update(player: number, seconds: number, wantHeadAt: number) {
+  update(
+    player: number,
+    seconds: number,
+    wantHeadAt: number,
+    progress: number,
+  ) {
+    // Calm at first, wilder toward the head; most of it in the second half of the run.
+    const p = Math.min(1, Math.max(0, progress));
+    const grow = p * p * (3 - 2 * p);
+    this.motion =
+      this.settings.SERPENT_CALM +
+      (this.settings.SERPENT_WILD - this.settings.SERPENT_CALM) * grow * grow;
     // The head joins the body where a segment ends, so there is no gap between them.
     const headAt = Math.floor(wantHeadAt / this.length) * this.length;
     const k = this.settings;
@@ -219,6 +267,17 @@ export class Serpent {
     );
     const rise = (2 * Math.PI) / k.SERPENT_RISE_WAVE;
     u.serpentRise.value.set(k.SERPENT_RISE, rise, k.SERPENT_RISE_SPEED * rise);
+    const rise2 = (2 * Math.PI) / k.SERPENT_RISE2_WAVE;
+    u.serpentRise2.value.set(
+      k.SERPENT_RISE2,
+      rise2,
+      k.SERPENT_RISE2_SPEED * rise2,
+    );
+    u.serpentSlither.value.set(
+      (k.SERPENT_SWAY_SPEED * 2 * Math.PI) / k.SERPENT_SWAY_WAVE,
+      (k.SERPENT_WIGGLE_SPEED * 2 * Math.PI) / k.SERPENT_WIGGLE_WAVE,
+    );
+    u.serpentMotion.value = this.motion;
     u.serpentBank.value.set(k.SERPENT_BANK, k.SERPENT_BANK_MAX);
   }
 
