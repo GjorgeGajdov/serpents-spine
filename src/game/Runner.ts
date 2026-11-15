@@ -197,7 +197,8 @@ export class Runner {
     this.fallForward = 0;
     this.fallSpeed = this.speed;
     this.fallDrop = 0;
-    this.fallDropRate = 0;
+    // A little hop up off the back, bigger the faster the run.
+    this.fallDropRate = -(1.2 + 0.25 * this.speed);
     this.fallRoll = 0;
     // The view was rolling with the balance as it tipped: keep rolling at that rate.
     this.fallRollRate =
@@ -210,18 +211,17 @@ export class Runner {
   private fall(dt: number) {
     const s = this.settings;
     this.falling += dt;
-    // On forward, slowing as the body leaves its footing.
+    // On forward with the run's momentum: the air hardly slows it, so a fast fall goes far ahead.
     this.fallForward += this.fallSpeed * dt;
-    this.fallSpeed *= Math.exp(-dt / 1.4);
-    // Gravity pulls them on over the side, faster and faster.
-    this.acrossRate += this.fallSide * 7 * dt;
+    this.fallSpeed *= Math.exp(-dt / 5);
+    // Gravity pulls them on over the side: with the forward speed, the path runs diagonally.
+    this.acrossRate += this.fallSide * 4.5 * dt;
     this.across += this.acrossRate * dt;
-    // Once past the flank (the back curves away under them), they drop.
-    if (Math.abs(this.across) > this.radius * 0.95) {
-      this.fallDropRate +=
-        ((2 * s.FALL_DROP) / (s.FALL_TIME * s.FALL_TIME)) * dt * 1.6;
-      this.fallDrop += this.fallDropRate * dt;
-    }
+    // Up off the back with the hop, then down; faster once clear of the flank.
+    const pull = (2 * s.FALL_DROP) / (s.FALL_TIME * s.FALL_TIME);
+    const clear = Math.abs(this.across) > this.radius * 0.95 ? 1.6 : 0.8;
+    this.fallDropRate += pull * clear * dt;
+    this.fallDrop += this.fallDropRate * dt;
     // The tumble carries on the lean's roll, and speeds up.
     this.fallRollRate += this.fallSide * 1.6 * dt;
     this.fallRoll += this.fallRollRate * dt;
@@ -287,6 +287,12 @@ export class Runner {
       camera.position.y -= this.fallDrop;
       camera.rotation.z -= this.fallRoll;
       camera.rotation.x -= 0.9 * smooth(0.4, 1.8, this.falling);
+      // Look the way the body is going: forward and over to the side, a diagonal.
+      const heading = Math.atan2(
+        Math.abs(this.acrossRate),
+        Math.max(0.5, this.fallSpeed),
+      );
+      camera.rotation.y -= this.fallSide * heading * 0.6;
     }
 
     const fov =
