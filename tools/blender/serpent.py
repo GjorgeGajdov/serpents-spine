@@ -430,19 +430,25 @@ def u_of(theta):
     return 0.5 + math.copysign(half + rest * (0.5 - half), theta)
 
 
+def body_thetas():
+    """
+    The angles of the body's columns of vertices, round from under the belly (-pi) to under it again (pi), with a
+    column at exactly ±VERGE, so the texture's split (u_of) falls on an edge. Anything that must meet the body's
+    edge exactly (the broken faces of a gap, obstacles.py) uses these.
+    """
+    thetas = [(i / SIDES - 0.5) * 2 * math.pi for i in range(SIDES + 1)]
+    for sgn in (-1, 1):
+        best = min(range(len(thetas)), key=lambda i: abs(thetas[i] - sgn * VERGE))
+        thetas[best] = sgn * VERGE
+    return thetas
+
+
 def body(rings=RINGS, colours=True):
     bm = bmesh.new()
     uv = bm.loops.layers.uv.new("UVMap")
     colour = bm.loops.layers.float_color.new("colour")
     rough = bm.loops.layers.float.new("rough")
-    # A column of vertices at exactly ±VERGE, so the texture's split (u_of) falls on an edge.
-    thetas = []
-    for i in range(SIDES + 1):
-        thetas.append((i / SIDES - 0.5) * 2 * math.pi)
-    # Pull the nearest columns onto ±VERGE.
-    for sgn in (-1, 1):
-        best = min(range(len(thetas)), key=lambda i: abs(thetas[i] - sgn * VERGE))
-        thetas[best] = sgn * VERGE
+    thetas = body_thetas()
     grid, kinds = [], []
     for j in range(rings + 1):
         y = LENGTH * j / rings
@@ -620,4 +626,6 @@ def main():
         preview([stones, rock], args[1])
 
 
-main()
+# Run by Blender, build the segment; imported (by obstacles.py), only lend its shapes.
+if __name__ == "__main__":
+    main()

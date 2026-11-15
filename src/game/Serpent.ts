@@ -11,6 +11,8 @@ import {
 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import {
+  GAP_SLOTS,
+  OBSTACLE_GAP_LENGTH,
   SERPENT_AHEAD,
   SERPENT_ANISOTROPY,
   SERPENT_BEHIND,
@@ -31,6 +33,7 @@ import { SerpentHead } from "./SerpentHead";
 import {
   SERPENT_FRAG_HEAD,
   SERPENT_FRAME,
+  SERPENT_GAP_FRAG,
   SERPENT_HAZE_FRAG,
   SERPENT_PLACE,
   SERPENT_VERT_HEAD,
@@ -97,6 +100,9 @@ export class Serpent {
     serpentHaze: { value: SERPENT_HAZE },
     serpentMask: { value: 0 },
     serpentHeadAt: { value: 0 },
+    /** Where the gaps in the drawn stretch start (unused slots far behind), and their length. */
+    serpentGaps: { value: new Array<number>(GAP_SLOTS).fill(-1e6) },
+    serpentGapLength: { value: OBSTACLE_GAP_LENGTH },
   };
 
   /** `air` is the sky's baked air, the colour the body fades to with distance. */
@@ -159,6 +165,7 @@ export class Serpent {
         .replace("#include <begin_vertex>", SERPENT_PLACE);
       shader.fragmentShader = shader.fragmentShader
         .replace("#include <common>", `#include <common>\n${SERPENT_FRAG_HEAD}`)
+        .replace("void main() {", SERPENT_GAP_FRAG(GAP_SLOTS))
         .replace(
           "#include <opaque_fragment>",
           `#include <opaque_fragment>\n${SERPENT_HAZE_FRAG}`,
@@ -224,6 +231,17 @@ export class Serpent {
     for (const mesh of this.far)
       mesh.count = Math.min(CAPACITY, Math.max(0, end - split));
     this.head.update(headAt, this.placeAt);
+    // The gaps from just behind the player on, for the shader to cut.
+    const gaps = this.obstacles.gaps;
+    const slots = u.serpentGaps.value;
+    let g = 0;
+    while (
+      g < gaps.length &&
+      gaps[g] + OBSTACLE_GAP_LENGTH < player - k.SERPENT_BEHIND
+    )
+      g++;
+    for (let i = 0; i < GAP_SLOTS; i++, g++)
+      slots[i] = g < gaps.length ? gaps[g] : -1e6;
     this.obstacles.update(Math.min(headAt, player + k.SERPENT_AHEAD * 0.98));
     u.serpentHeadAt.value = headAt;
     u.serpentPlayer.value = player;

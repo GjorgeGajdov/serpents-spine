@@ -12,8 +12,10 @@ import {
   OBSTACLE_END_CLEAR,
   OBSTACLE_FIRST,
   OBSTACLE_GAP_END,
+  OBSTACLE_GAP_LENGTH,
   OBSTACLE_GAP_START,
   RUN_LENGTH,
+  SERPENT_SEGMENT,
 } from "../constants";
 import {
   OBSTACLE_PLACE,
@@ -23,10 +25,10 @@ import {
 } from "./shaders/serpent";
 import type { SerpentFrame } from "./types";
 
-/** The kinds of obstacle, named as their meshes are in the model. (The gaps to jump are still to come.) */
-export type ObstacleKind = "rib_ring";
+/** The kinds of obstacle: a ring to slide under, a gap in the body to jump. */
+export type ObstacleKind = "ring" | "gap";
 
-/** One obstacle: what it is, and where it stands (metres from the tail). */
+/** One obstacle: what it is, and where it stands (metres from the tail; for a gap, where it starts). */
 export interface Obstacle {
   kind: ObstacleKind;
   at: number;
@@ -39,15 +41,23 @@ function pick(i: number): number {
 }
 
 /**
- * Where the obstacles stand: from OBSTACLE_FIRST to just before the head, the gaps closing from OBSTACLE_GAP_START
- * to OBSTACLE_GAP_END, each a little uneven.
+ * Where the obstacles stand: from OBSTACLE_FIRST to just before the head, the spaces between them closing from
+ * OBSTACLE_GAP_START to OBSTACLE_GAP_END, each a little uneven. Rings and gaps come in a shuffled order, never more
+ * than two of a kind in a row. A gap starts where two segments of the body meet (its broken faces are made to fit
+ * there).
  */
 export function layOut(): Obstacle[] {
   const list: Obstacle[] = [];
   const end = RUN_LENGTH - OBSTACLE_END_CLEAR;
   let at = OBSTACLE_FIRST;
   for (let i = 0; at < end; i++) {
-    list.push({ kind: "rib_ring", at });
+    let kind: ObstacleKind = pick(i + 500) < 0.5 ? "ring" : "gap";
+    const n = list.length;
+    if (n >= 2 && list[n - 1].kind === kind && list[n - 2].kind === kind)
+      kind = kind === "ring" ? "gap" : "ring";
+    const place =
+      kind === "gap" ? Math.round(at / SERPENT_SEGMENT) * SERPENT_SEGMENT : at;
+    list.push({ kind, at: place });
     const p = at / RUN_LENGTH;
     at +=
       OBSTACLE_GAP_START +
@@ -76,6 +86,8 @@ export class Obstacles {
   readonly object = new Group();
   readonly ready: Promise<void>;
   readonly list = layOut();
+  /** Where each gap starts, in order: the body's shader cuts these away (Serpent). */
+  readonly gaps = this.list.filter((o) => o.kind === "gap").map((o) => o.at);
   private meshes: { mesh: InstancedMesh; at: number[] }[] = [];
 
   /** `uniforms` are the body's (Serpent): the same haze, fade and mask. */
@@ -93,7 +105,7 @@ export class Obstacles {
       if ((o as Mesh).isMesh) parts.push(o as Mesh);
     });
     for (const part of parts) {
-      const at = this.list.filter((o) => o.kind === part.name).map((o) => o.at);
+      const at = this.placesOf(part.name);
       if (at.length === 0) continue;
       const material = (part.material as MeshStandardMaterial).clone();
       this.haze(material);
@@ -111,6 +123,19 @@ export class Obstacles {
       this.meshes.push({ mesh, at });
       this.object.add(mesh);
     }
+  }
+
+  /**
+   * Where each of the model's parts stands: a ring at each ring; a gap's near broken face where the gap starts and
+   * its far one where it ends.
+   */
+  private placesOf(name: string): number[] {
+    const rings = this.list.filter((o) => o.kind === "ring").map((o) => o.at);
+    if (name === "rib_ring") return rings;
+    if (name === "gap_edge_near") return this.gaps;
+    if (name === "gap_edge_far")
+      return this.gaps.map((g) => g + OBSTACLE_GAP_LENGTH);
+    return [];
   }
 
   /** The body's haze and fade, for instances placed by their own matrices. */

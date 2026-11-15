@@ -4,6 +4,12 @@
   (voussoirs, as in an arch), each with worn, rounded edges and its own shade, with joints between them, the
   keystone at the crown a little proud. It rests on the belly underneath and arches over the road on top, high
   enough to slide under and too low to run under.
+- gap_edge_near, gap_edge_far: the two broken faces of a gap in the body, a stretch GAP_LENGTH long where the statue
+  has broken away and the player must jump. The game cuts the body away there (its shader); these fill the cut. Each
+  one's outline is the body's own cross-section at that point (serpent.py's body_radius, on its own columns), with
+  the road's setts and kerbs on top, so it meets the body without a seam; inside the outline, fresh broken rock bulges
+  out into the gap, and a few broken setts lie on the lip, so the road does not end in a straight line. The near edge
+  is where the body breaks off (its face looks toward the head), the far edge where it starts again.
 
 The stone is coloured on its corners here (shades, moss on what faces the sky, darker in the joints and underneath)
 and baked with a fine grain and relief into textures (stone_bake.py), as the body is (serpent.py), so it matches.
@@ -27,10 +33,18 @@ import bpy
 from mathutils import Vector, noise
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import serpent  # noqa: E402
 from stone_bake import bake, baking_material, smart_unwrap  # noqa: E402
 
-# Must match serpent.py.
-RADIUS = 5.5
+RADIUS = serpent.RADIUS
+
+# A gap's length, in metres (must match OBSTACLE_GAP_LENGTH in the game). Gaps start where two segments meet, and
+# this is a whole number of the near and far bodies' rings, so both cut faces fall exactly on a ring of the body.
+GAP_LENGTH = 4.0
+assert abs(GAP_LENGTH / (serpent.LENGTH / serpent.RINGS) - round(GAP_LENGTH / (serpent.LENGTH / serpent.RINGS))) < 1e-6
+assert abs(GAP_LENGTH / (serpent.LENGTH / serpent.FAR_RINGS) - round(GAP_LENGTH / (serpent.LENGTH / serpent.FAR_RINGS))) < 1e-6
+# How far the broken rock bulges out into the gap, at most, in metres.
+BULGE = 0.4
 
 # The ring: the gap under its crown over the road, its thickness (out from the body) and its width (along it).
 RING_CLEARANCE = 1.2
@@ -161,19 +175,121 @@ def rib_ring(rng):
     return obj
 
 
+FRESH = (0.3, 0.285, 0.26)
+
+
+def gap_edge(name, y_cut, facing, rng):
+    """
+    One broken face of a gap: the body's cross-section at `y_cut` along a segment, filled with broken rock bulging
+    out `facing` (+1 toward the head, -1 toward the tail), placed with its cut at y = 0.
+    """
+    bm = bmesh.new()
+    colour = bm.loops.layers.float_color.new("colour")
+    rough = bm.loops.layers.float.new("rough")
+    top_edge = serpent.ROAD + math.radians(6)
+    # The outline: the body's own columns where it meets the body's surface, finer across the road, raised there to
+    # the setts' tops and the kerbs'.
+    thetas = [t for t in serpent.body_thetas()[:-1] if abs(t) > top_edge]
+    steps = 60
+    thetas += [-top_edge + 2 * top_edge * i / steps for i in range(steps + 1)]
+    thetas.sort()
+    kerb_mid = serpent.ROAD + (serpent.KERB_WIDTH / 2 + 0.05) / RADIUS
+    kerb_half = serpent.KERB_WIDTH / 2 / RADIUS
+
+    def outline_r(theta):
+        r, _ = serpent.body_radius(theta, y_cut)
+        if abs(theta) <= serpent.ROAD:
+            r = max(r, RADIUS + 0.01)
+        elif abs(abs(theta) - kerb_mid) < kerb_half:
+            r = max(r, RADIUS + serpent.KERB_HEIGHT * (1 - (abs(abs(theta) - kerb_mid) / kerb_half) ** 4))
+        return r
+
+    fractions = (1.0, 0.9, 0.75, 0.55, 0.32, 0.1)
+    rings = []
+    for f in fractions:
+        ring = []
+        for theta in thetas:
+            r = outline_r(theta) * f
+            # Rock broken out of the face: none at the outline (it meets the body), more toward the middle.
+            depth = 0.0 if f == 1.0 else BULGE * (0.35 + 0.65 * (noise.noise(Vector((theta * 3.1, f * 4.0, y_cut))) * 0.5 + 0.5))
+            depth *= smoothstep(1.0, 0.85, f)
+            ring.append(bm.verts.new(Vector((r * math.sin(theta), facing * depth, r * math.cos(theta)))))
+        rings.append(ring)
+    n = len(thetas)
+    faces = []
+    for k in range(len(rings) - 1):
+        for i in range(n):
+            j = (i + 1) % n
+            quad = (rings[k][i], rings[k][j], rings[k + 1][j], rings[k + 1][i])
+            faces.append(bm.faces.new(quad if facing > 0 else tuple(reversed(quad))))
+    middle = bm.verts.new(Vector((0, facing * BULGE * 0.6, 0.4)))
+    for i in range(n):
+        j = (i + 1) % n
+        tri = (rings[-1][i], rings[-1][j], middle)
+        faces.append(bm.faces.new(tri if facing > 0 else tuple(reversed(tri))))
+    # Broken setts on the lip, some hanging over the edge.
+    for _ in range(9):
+        theta = rng.uniform(-serpent.ROAD * 0.95, serpent.ROAD * 0.95)
+        size = rng.uniform(0.18, 0.34)
+        p = Vector((RADIUS * math.sin(theta), facing * rng.uniform(-0.05, 0.25), RADIUS * math.cos(theta) + size * 0.2))
+        made = bmesh.ops.create_icosphere(bm, subdivisions=1, radius=size)
+        stretch = Vector((rng.uniform(0.9, 1.3), rng.uniform(0.8, 1.2), 0.55))
+        # Broken flat on a few sides, like the stones in Unwielded's rocks.py: whatever sticks out past a plane is
+        # pushed back onto it.
+        cuts = [Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-0.3, 1))).normalized() for _ in range(3)]
+        for v in made["verts"]:
+            v.co = Vector((v.co.x * stretch.x, v.co.y * stretch.y, v.co.z * stretch.z))
+        for d in cuts:
+            cut = max(v.co.dot(d) for v in made["verts"]) * rng.uniform(0.55, 0.8)
+            for v in made["verts"]:
+                over = v.co.dot(d) - cut
+                if over > 0:
+                    v.co -= d * over
+        for v in made["verts"]:
+            v.co += p
+    bm.normal_update()
+    for f in bm.faces:
+        f.smooth = False
+        c = f.calc_center_median()
+        out = Vector((c.x, 0, c.z)).normalized()
+        up = f.normal.dot(out)
+        shade = mix(FRESH, SHADES[int(rng.random() * len(SHADES))], 0.5)
+        col = mix(shade, STONE_DARK, smoothstep(0.1, -0.9, f.normal.z) * 0.5 + rng.random() * 0.15)
+        # Moss only where the old surface was (the lip), not on the fresh break.
+        lip = smoothstep(RADIUS - 0.4, RADIUS, c.length) * smoothstep(0.3, 0.9, up)
+        col = mix(col, MOSS, lip * 0.7)
+        for loop in f.loops:
+            loop[colour] = (*col, 1.0)
+            loop[rough] = 0.9
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    return obj
+
+
 def main():
     out_path = sys.argv[sys.argv.index("--") + 1 :][0]
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.object.delete()
-    ring = rib_ring(random.Random(5))
-    mat = baking_material("obstacle_stone", 0.22, 14.0, (0.9, 1.08))
-    ring.data.materials.append(mat)
-    smart_unwrap(ring)
-    bake(ring, mat, (TEXTURE_SIZE, TEXTURE_SIZE), "ring")
-    print(ring.name, sum(len(p.vertices) - 2 for p in ring.data.polygons), "triangles", flush=True)
+    rng = random.Random(5)
+    parts = [
+        rib_ring(rng),
+        # The body breaks off at a segment's end (y = LENGTH, which is its y = 0) and starts again GAP_LENGTH on.
+        gap_edge("gap_edge_near", 0.0, 1, rng),
+        gap_edge("gap_edge_far", GAP_LENGTH, -1, rng),
+    ]
+    for obj in parts:
+        mat = baking_material(f"{obj.name}_stone", 0.22, 14.0, (0.9, 1.08))
+        obj.data.materials.append(mat)
+        smart_unwrap(obj)
+        bake(obj, mat, (TEXTURE_SIZE, TEXTURE_SIZE), obj.name)
+        print(obj.name, sum(len(p.vertices) - 2 for p in obj.data.polygons), "triangles", flush=True)
     for o in bpy.context.selected_objects:
         o.select_set(False)
-    ring.select_set(True)
+    for obj in parts:
+        obj.select_set(True)
     bpy.ops.export_scene.gltf(
         filepath=out_path,
         export_format="GLB",

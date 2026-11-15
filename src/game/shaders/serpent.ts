@@ -62,6 +62,20 @@ vSerpentWorld = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
 vSerpentS = -vSerpentWorld.z;
 `;
 
+/**
+ * At the start of the body's fragment shader: cut it away in the gaps (each a start along the path, and one length
+ * for all), where the statue has broken. The broken faces are models of their own (Obstacles).
+ */
+export const SERPENT_GAP_FRAG = (slots: number) => /* glsl */ `
+uniform float serpentGaps[${slots}];
+uniform float serpentGapLength;
+void main() {
+  for (int i = 0; i < ${slots}; i++) {
+    float g = serpentGaps[i];
+    if (vSerpentS > g && vSerpentS < g + serpentGapLength) discard;
+  }
+`;
+
 export const SERPENT_FRAG_HEAD = /* glsl */ `
 ${COMMON}
 uniform samplerCube serpentAir;
