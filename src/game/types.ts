@@ -11,3 +11,10 @@ export interface RunState {
   /** Balance, -1 (falling left) to 1 (falling right); 0 is centred. */
   balance: number;
 }
+
+/** Where the cursor is over the game: -1 (left, top) to 1 (right, bottom), and whether it is over it at all. */
+export interface Pointer {
+  x: number;
+  y: number;
+  inside: boolean;
+}

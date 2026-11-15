@@ -1,6 +1,6 @@
 import GUI from "three/examples/jsm/libs/lil-gui.module.min.js";
-import { FOLDERS, type Group } from "./controls";
-import type { DevTarget, Settings } from "./types";
+import { FOLDERS } from "./controls";
+import type { DevTarget, Group, Settings } from "./types";
 
 /** Where the tuned values are kept between reloads, in this browser only. */
 const STORE = "serpents-spine.dev-tools";
@@ -11,7 +11,7 @@ interface Stored {
   open: boolean;
 }
 
-const GROUPS: Group[] = ["game", "run", "sky", "hud"];
+const GROUPS: Group[] = ["game", "run", "head", "sky", "hud"];
 const TITLE = "Dev tools  ( ` to hide )";
 
 /** A deep copy of a group of settings (colours are arrays). */
@@ -67,14 +67,14 @@ export class DevTools {
     private onClose: () => void,
   ) {
     this.defaults = {
-      game: copy(target.game),
-      run: copy(target.run),
-      sky: copy(target.sky),
-      hud: copy(target.hud),
+      game: copy(target.settings.game),
+      run: copy(target.settings.run),
+      head: copy(target.settings.head),
+      sky: copy(target.settings.sky),
+      hud: copy(target.settings.hud),
     };
     const stored = this.load();
-    target.applySky();
-    target.applyHud();
+    for (const group of GROUPS) target.apply(group);
     if (stored) setTimeout(() => this.save());
 
     // Below the HUD's top wing, scrolling if it is taller than the window.
@@ -137,11 +137,10 @@ export class DevTools {
         folder.close();
         folders.set(spec.title, folder);
       }
-      const settings = this.target[spec.group];
+      const settings = this.target.settings[spec.group];
       const changed = () => {
         this.save();
-        if (spec.group === "sky") this.target.applySky();
-        if (spec.group === "hud") this.target.applyHud();
+        this.target.apply(spec.group);
       };
       for (const c of spec.controls) {
         const value = settings[c.key];
@@ -183,9 +182,8 @@ export class DevTools {
   /** Put every setting back to the code's value, and forget what was kept. */
   private resetAll() {
     for (const group of GROUPS)
-      this.assign(this.target[group], this.defaults[group]);
-    this.target.applySky();
-    this.target.applyHud();
+      this.assign(this.target.settings[group], this.defaults[group]);
+    for (const group of GROUPS) this.target.apply(group);
     for (const c of this.gui.controllersRecursive()) c.updateDisplay();
     this.save();
   }
@@ -194,7 +192,7 @@ export class DevTools {
   private changedLines(): string[] {
     const byFile = new Map<string, string[]>();
     for (const spec of FOLDERS) {
-      const settings = this.target[spec.group];
+      const settings = this.target.settings[spec.group];
       for (const c of spec.controls) {
         const value = settings[c.key];
         if (same(value, this.defaults[spec.group][c.key])) continue;
@@ -263,7 +261,7 @@ export class DevTools {
       const stored = JSON.parse(raw) as Stored;
       for (const group of GROUPS) {
         const values = stored.values?.[group];
-        if (values) this.assign(this.target[group], values);
+        if (values) this.assign(this.target.settings[group], values);
       }
       return stored;
     } catch {
@@ -275,7 +273,7 @@ export class DevTools {
     const values: Partial<Record<Group, Settings>> = {};
     for (const group of GROUPS) {
       const changed: Settings = {};
-      for (const [key, value] of Object.entries(this.target[group])) {
+      for (const [key, value] of Object.entries(this.target.settings[group])) {
         if (!same(value, this.defaults[group][key]))
           changed[key] = Array.isArray(value) ? [...value] : value;
       }

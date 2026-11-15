@@ -15,6 +15,7 @@ Built with three.js, TypeScript and Vite, with no UI framework: the HUD is drawn
 | A / D | Balance | Yes |
 | Space | Jump | Not yet |
 | Shift | Grab / hold | Not yet |
+| Mouse | Look around (the head turns toward the cursor, as far as a head turns) | Yes |
 
 ## Development
 
@@ -41,8 +42,9 @@ src/
   game/             The game itself
     Game.ts           Owns the renderer and the frame loop; ties the parts together
     Runner.ts         The player's run and the camera (placeholder movement)
+    Head.ts           The head, turned by the cursor
     TestRoom.ts       The world, for now: a walkway with posts
-    Input.ts          Which keys are held
+    Input.ts          Which keys are held, and where the cursor is
     run.ts            The run's state (distance, speed, balance)
     types.ts
   sky/              The sky: a dawn over a sea of clouds
@@ -92,6 +94,6 @@ The world is tone mapped like a camera (ACES); the HUD is not.
 
 ### Dev options
 
-In a dev build (`npm start` or `npm run dev`), a **dev tools** panel sits at the top right, folded. The ` key (above Tab) shows and hides it; **Close** removes it altogether, to play with nothing in the way, and a reload brings it back. Its sliders change the game while it runs: the HUD's curve, the sun, the exposure, the sun's beams, the drift of the far clouds, the sea of clouds, the wisps, the run's speeds and the camera. What you change is kept in your browser across reloads (the title says how many values differ from the code); **Copy changed values** puts them on the clipboard as `export const` lines to paste into `src/constants/`, and **Reset all** goes back to the code. It also holds the run still and shows the frame rate, draw calls and triangles. A production build does not contain it.
+In a dev build (`npm start` or `npm run dev`), a **dev tools** panel sits at the top right, folded. The ` key (above Tab) shows and hides it; **Close** removes it altogether, to play with nothing in the way, and a reload brings it back. Its sliders change the game while it runs: the HUD's curve, the head's look, the sun, the exposure, the sun's beams, the drift of the far clouds, the sea of clouds, the wisps, the run's speeds and the camera. What you change is kept in your browser across reloads (the title says how many values differ from the code); **Copy changed values** puts them on the clipboard as `export const` lines to paste into `src/constants/`, and **Reset all** goes back to the code. It also holds the run still and shows the frame rate, draw calls and triangles. A production build does not contain it.
 
 The address bar can also hold the run still: `?d=0.34&v=12&b=0.2` shows 34% distance, 12 m/s and a slight lean, with time stopped, so the picture is the same on every load. `?look=70,10` turns the camera 70 degrees right and 10 up, to look round the sky.

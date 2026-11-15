@@ -4,8 +4,7 @@
  * t(): no player ever sees them.
  */
 
-/** Which of the game's settings a control changes (see types.ts, DevTarget). */
-export type Group = "game" | "run" | "sky" | "hud";
+import type { Group } from "./types";
 
 export interface Control {
   key: string;
@@ -213,6 +212,30 @@ export const FOLDERS: Folder[] = [
         step: 1,
       },
       { key: "WISP_SIZE_MAX", label: "Largest (m)", min: 2, max: 300, step: 1 },
+    ],
+  },
+  {
+    title: "Head (cursor look)",
+    group: "head",
+    file: "src/constants/world.ts",
+    controls: [
+      {
+        key: "LOOK_YAW",
+        label: "Left / right (deg)",
+        min: 0,
+        max: 90,
+        step: 1,
+      },
+      { key: "LOOK_UP", label: "Up (deg)", min: 0, max: 60, step: 1 },
+      { key: "LOOK_DOWN", label: "Down (deg)", min: 0, max: 60, step: 1 },
+      {
+        key: "LOOK_DEADZONE",
+        label: "Still middle",
+        min: 0,
+        max: 0.5,
+        step: 0.01,
+      },
+      { key: "LOOK_RESPONSE", label: "Response", min: 0.5, max: 20, step: 0.1 },
     ],
   },
   {

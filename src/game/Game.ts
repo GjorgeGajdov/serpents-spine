@@ -15,6 +15,7 @@ import { Hud } from "../hud/Hud";
 import type { HudTexts } from "../hud/types";
 import { t } from "../i18n";
 import { Sky } from "../sky/Sky";
+import { Head } from "./Head";
 import { Input } from "./Input";
 import { Runner } from "./Runner";
 import { TestRoom } from "./TestRoom";
@@ -37,7 +38,7 @@ function hudTexts(): HudTexts {
 /**
  * The game: it owns the renderer and the frame loop, and ties the parts together.
  *
- * Each frame: the runner moves (`Runner`), the world follows the camera (`TestRoom`), the world is drawn under
+ * Each frame: the runner moves (`Runner`), the head turns with the cursor (`Head`), the world follows the camera (`TestRoom`), the world is drawn under
  * its sky (`Sky`), and the HUD is drawn over it (`Hud`). The page opens on the loading screen, which stays up while
  * the HUD's fonts load and the far sky is baked, then goes straight into the run; there is no title or menu.
  */
@@ -50,7 +51,11 @@ export class Game {
   private sky = new Sky();
   private runner = new Runner();
   private hud = new Hud(hudTexts());
-  private input = new Input((key, down) => this.hud.setKey(key, down));
+  private head = new Head();
+  private input = new Input(
+    (key, down) => this.hud.setKey(key, down),
+    this.renderer.domElement,
+  );
   private raf = 0;
   private last = 0;
   /** Dev only: the run is held still (see debug/options.ts). */
@@ -142,12 +147,17 @@ export class Game {
     const game = this;
     return {
       renderer: this.renderer,
-      game: this.settings,
-      run: this.runner.settings,
-      sky: this.sky.settings,
-      applySky: () => this.sky.apply(),
-      hud: this.hud.settings,
-      applyHud: () => this.hud.apply(),
+      settings: {
+        game: this.settings,
+        run: this.runner.settings,
+        head: this.head.settings,
+        sky: this.sky.settings,
+        hud: this.hud.settings,
+      },
+      apply: (group) => {
+        if (group === "sky") this.sky.apply();
+        if (group === "hud") this.hud.apply();
+      },
       rebakeSky: () => this.sky.rebake(),
       get held() {
         return game.held;
@@ -178,7 +188,8 @@ export class Game {
 
   private frame = (now: number) => {
     // A held run stands still in time as well.
-    const dt = this.held ? 0 : Math.min((now - this.last) / 1000, 0.1);
+    const frameDt = Math.min((now - this.last) / 1000, 0.1);
+    const dt = this.held ? 0 : frameDt;
     const time = this.held ? 0 : now;
     this.last = now;
     const playing = run.screen === "playing";
@@ -190,6 +201,9 @@ export class Game {
 
     this.runner.update(dt, time, this.input, playing && !this.held);
     this.runner.applyTo(this.camera);
+    // The head turns on the frame's real time, so it can look round while a dev option holds the run still.
+    this.head.update(frameDt, this.input.pointer);
+    this.head.applyTo(this.camera);
     if (__DEBUG__ && this.look) {
       this.camera.rotation.y = (-this.look.yaw * Math.PI) / 180;
       this.camera.rotation.x += (this.look.pitch * Math.PI) / 180;
