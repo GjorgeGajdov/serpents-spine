@@ -11,7 +11,15 @@ interface Stored {
   open: boolean;
 }
 
-const GROUPS: Group[] = ["game", "run", "head", "serpent", "sky", "hud"];
+const GROUPS: Group[] = [
+  "game",
+  "run",
+  "head",
+  "hands",
+  "serpent",
+  "sky",
+  "hud",
+];
 const TITLE = "Dev tools  ( ` to hide )";
 
 /** A deep copy of a group of settings (colours are arrays). */
@@ -70,6 +78,7 @@ export class DevTools {
       game: copy(target.settings.game),
       run: copy(target.settings.run),
       head: copy(target.settings.head),
+      hands: copy(target.settings.hands),
       serpent: copy(target.settings.serpent),
       sky: copy(target.settings.sky),
       hud: copy(target.settings.hud),

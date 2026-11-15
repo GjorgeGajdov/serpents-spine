@@ -20,6 +20,7 @@ import { Hud } from "../hud/Hud";
 import type { HudTexts } from "../hud/types";
 import { t } from "../i18n";
 import { Sky } from "../sky/Sky";
+import { Hands } from "./Hands";
 import { Head } from "./Head";
 import { Input } from "./Input";
 import { Runner } from "./Runner";
@@ -59,6 +60,7 @@ export class Game {
   private runner = new Runner();
   private hud = new Hud(hudTexts());
   private head = new Head();
+  private hands = new Hands();
   private input = new Input(
     (key, down) => this.hud.setKey(key, down),
     this.renderer.domElement,
@@ -108,7 +110,10 @@ export class Game {
     this.hud.ready.then(() => {
       this.hudReady = true;
     });
-    this.world.ready.then(() => {
+    // The hands ride with the camera, so the camera is part of the world.
+    this.world.scene.add(this.camera);
+    this.camera.add(this.hands.object);
+    Promise.all([this.world.ready, this.hands.ready]).then(() => {
       this.worldReady = true;
     });
   }
@@ -163,6 +168,7 @@ export class Game {
         game: this.settings,
         run: this.runner.settings,
         head: this.head.settings,
+        hands: this.hands.settings,
         serpent: this.world.serpent.settings,
         sky: this.sky.settings,
         hud: this.hud.settings,
@@ -229,6 +235,7 @@ export class Game {
     // The head turns on the frame's real time, so it can look round while a dev option holds the run still.
     this.head.update(frameDt, this.input.pointer);
     this.head.applyTo(this.camera);
+    this.hands.update(this.runner.handsState, now / 1000);
     if (__DEBUG__ && this.look) {
       this.camera.rotation.y -= (this.look.yaw * Math.PI) / 180;
       this.camera.rotation.x += (this.look.pitch * Math.PI) / 180;
@@ -249,9 +256,10 @@ export class Game {
 
     this.renderer.clear();
     this.renderer.render(this.world.scene, this.camera);
-    this.sky.drawShafts(this.renderer, this.world.scene, this.camera, (on) =>
-      this.world.mask(on),
-    );
+    this.sky.drawShafts(this.renderer, this.world.scene, this.camera, (on) => {
+      this.world.mask(on);
+      this.hands.setMask(on);
+    });
     this.hud.setVisible(playing);
     this.hud.update(
       run.distance,
@@ -270,6 +278,7 @@ export class Game {
     window.removeEventListener("resize", this.resize);
     this.input.dispose();
     this.world.dispose();
+    this.hands.dispose();
     this.sky.dispose();
     this.hud.dispose();
     this.renderer.dispose();
