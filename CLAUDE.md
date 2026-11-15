@@ -30,8 +30,8 @@ Setup, scripts and the map of the code are in [README.md](README.md).
 - **The HUD is a simple, open-world HUD, no mask** (owner's decision, 2026-11-16: the helmet mask went with the move
   to an open-world feel):
   - No glass, frame or panels: the pieces float over the world. One soft shade darkens the whole top of the screen
-    (not ovals behind single pieces: those looked odd, owner 2026-11-16), so the top's read-outs read against
-    a bright sky.
+    (not ovals behind the top's single pieces: those looked odd, owner 2026-11-16), so its read-outs read against
+    a bright sky; a soft oval shade sits behind the key hints in the bottom-left corner (owner liked it there).
   - Speed top left, distance (to the head) top right, balance in the middle at the top, key hints bottom left (one
     row a move, so longer translations just run on). No time read-out.
   - The instruments are our own design in the game's Chinese dress: jade for what is well, pale gold lettering,

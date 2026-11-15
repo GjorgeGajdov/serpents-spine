@@ -79,8 +79,26 @@ function fretEnd(ctx: Ctx, x: number, y: number, dir: 1 | -1) {
   hair(ctx, `rgba(${GOLD},0.8)`, 1);
 }
 
-/** The bottom-left corner: the bracket, the key caps and the moves' names. */
+/** A soft, round shade behind the hints: dark in the middle, fading to nothing at its edge. */
+function shade(ctx: Ctx, x: number, y: number, rx: number, ry: number) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(rx, ry);
+  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+  g.addColorStop(0, "rgba(6,6,12,0.38)");
+  g.addColorStop(0.55, "rgba(6,6,12,0.23)");
+  g.addColorStop(1, "rgba(6,6,12,0)");
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(0, 0, 1, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/** The bottom-left corner: a soft shade, the bracket, the key caps and the moves' names. */
 export function paintBottomLeft(ctx: Ctx, tx: HudTexts) {
+  shade(ctx, 150, ROW[1] + 14, 220, 105);
+
   // The bracket: a gold line down the left of the rows, a key-fret at each end.
   const top = ROW[0] - 16;
   const bottom = ROW[3] + 16;

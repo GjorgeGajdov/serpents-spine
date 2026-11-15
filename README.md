@@ -99,7 +99,7 @@ src/
 
 The HUD's artwork is designed for a 1672 x 941 screen and scaled to the real one. It is painted into textures with the 2D canvas API when the screen is laid out, and three.js draws each texture as one quad in a second pass over the world. Nothing is repainted per frame: a value is repainted only when the number it shows changes, and the needle is one quad that turns.
 
-There is no mask or frame: the read-outs float over the world, and one soft shade darkens the top of the screen from edge to edge so the dial and the read-outs there stay readable against a bright sky. One scale fits the design to the screen: the top is centred, and the key hints hug the bottom-left corner (`src/hud/layout.ts`).
+There is no mask or frame: the read-outs float over the world, and one soft shade darkens the top of the screen from edge to edge so the dial and the read-outs there stay readable against a bright sky; a soft oval shade sits behind the key hints. One scale fits the design to the screen: the top is centred, and the key hints hug the bottom-left corner (`src/hud/layout.ts`).
 
 ### How the sky works
 
