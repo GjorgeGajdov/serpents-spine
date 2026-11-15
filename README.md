@@ -4,17 +4,18 @@ A first-person run along the spine of a colossal stone serpent hanging in the sk
 
 Built with three.js, TypeScript and Vite, with no UI framework: the HUD is drawn by three.js too. Open source under the MIT license.
 
-**Status: early.** The HUD, the loading screen and the sky are in place: a low sun over a sea of clouds, which sets as you near the serpent's head. The serpent is in: an ancient statue of a serpent-dragon, weathered stone overgrown with moss and grass, hanging in the sky by no means anyone can see. It never moves. You run along its back, paved like an old mountain road, as it winds, rises and dips, and the run ends behind its head. You run forward on your own, speed up and slow down, and must keep your balance: the faster you run, the shakier it gets, and if you lose it you fall off and start again from the tail. Jump, slide and grab are still to come.
+**Status: early.** The HUD, the loading screen and the sky are in place: a low sun over a sea of clouds, which sets as you near the serpent's head. The serpent is in: an ancient statue of a serpent-dragon, weathered stone overgrown with moss and grass, hanging in the sky by no means anyone can see. It never moves. You run along its back, paved like an old mountain road, as it winds, rises and dips, and the run ends behind its head. You run forward on your own and can speed up (nothing slows you down), jump and slide, and must keep your balance: the faster you run, the shakier it gets, and if you lose it you fall off and start again from the tail. There is nothing to jump over or slide under yet.
 
 ## Controls
 
+The arrow keys work the same as W, A, S and D.
+
 | Key | Action | Works yet? |
 | --- | --- | --- |
-| W | Accelerate | Yes |
-| S | Slow / slide | Slows; no slide yet |
-| A / D | Balance: keep the needle in the middle. As you lean you drift toward that side of the serpent's round back, which tips you further; the faster you run, the harder it is; at either end you fall | Yes |
-| Space | Jump | Not yet |
-| Shift | Grab / hold | Not yet |
+| W / ↑ | Accelerate | Yes |
+| S / ↓ | Slide: drop low for a moment, at full speed | Yes |
+| A / D, ← / → | Balance: keep the needle in the middle. As you lean you drift toward that side of the serpent's round back, which tips you further; the faster you run, the harder it is; at either end you fall | Yes |
+| Space | Jump | Yes |
 | Mouse | Look around (the head turns toward the cursor, as far as a head turns; the cursor is hidden in the built game) | Yes |
 
 ## Development

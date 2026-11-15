@@ -22,11 +22,14 @@ import {
   FALL_TIME,
   FOV_BASE,
   FOV_PER_SPEED,
+  JUMP_HEIGHT,
+  JUMP_TIME,
   RUN_LENGTH,
+  SLIDE_DROP,
+  SLIDE_TIME,
   SPEED_FAST,
   SPEED_RESPONSE,
   SPEED_RUN,
-  SPEED_SLOW,
   STEP_BOB,
   STEP_RATE,
 } from "../constants";
@@ -61,11 +64,11 @@ function smooth(a: number, b: number, x: number): number {
 /**
  * The player's run along the serpent's back, and the camera that shows it.
  *
- * The player runs forward on their own; W speeds them up and S slows them. They must keep their balance with A
- * and D (Balance): the faster they run, the harder it is. If the balance reaches either end, they slide off that
- * side and fall toward the clouds; the view darkens and they are put back on the serpent's back where they fell,
- * slowed down, having lost no ground. (How falls and the end of the run work in the finished game is still open;
- * jump, slide and grab are still to come.)
+ * The player runs forward on their own; W speeds them up, and nothing slows them down. Space jumps and S slides
+ * (low, under things), each only from the ground. They must keep their balance with A and D (Balance): the faster
+ * they run, the harder it is. If the balance reaches either end, they slide off that side and fall toward the
+ * clouds; the view darkens and the run starts again from the tail. (How falls and the end of the run work in the
+ * finished game is still open.)
  */
 export class Runner {
   /**
@@ -75,8 +78,11 @@ export class Runner {
   readonly settings = {
     SPEED_RUN,
     SPEED_FAST,
-    SPEED_SLOW,
     SPEED_RESPONSE,
+    JUMP_HEIGHT,
+    JUMP_TIME,
+    SLIDE_TIME,
+    SLIDE_DROP,
     BALANCE_TIP,
     BALANCE_GUST,
     BALANCE_SLOPE,
@@ -111,6 +117,16 @@ export class Runner {
    * exposure by it.
    */
   darkness = 0;
+  /** How high the player is off the back in a jump, in metres (0 on the ground). */
+  height = 0;
+  /** How far down into a slide the player is, 0 (standing) to 1 (all the way down). */
+  low = 0;
+  /** Seconds into a jump and into a slide, or -1 when not in one. */
+  private jumping = -1;
+  private sliding = -1;
+  /** Whether Space and S were held last frame: a jump or slide starts when its key goes down, not while held. */
+  private jumpHeld = false;
+  private slideHeld = false;
   private balance = new Balance(this.settings);
   private stride = 0;
   private fov = 0;
@@ -156,13 +172,14 @@ export class Runner {
     if (this.falling >= 0) {
       this.fall(dt);
     } else {
-      let target = s.SPEED_RUN;
-      if (input.has("w")) target = s.SPEED_FAST;
-      else if (input.has("s")) target = s.SPEED_SLOW;
+      const target = input.has("w") ? s.SPEED_FAST : s.SPEED_RUN;
       this.speed += (target - this.speed) * Math.min(1, dt * s.SPEED_RESPONSE);
       // The run ends behind the serpent's head (what happens there is still to come).
       this.travelled = Math.min(s.RUN_LENGTH, this.travelled + this.speed * dt);
-      this.stride += dt * this.speed * s.STEP_RATE;
+      this.moves(dt, input);
+      // Feet only fall on the ground.
+      if (this.jumping < 0 && this.sliding < 0)
+        this.stride += dt * this.speed * s.STEP_RATE;
 
       // Drift across the back with the lean, and back toward the spine once upright.
       const b = this.balance.value;
@@ -192,9 +209,52 @@ export class Runner {
     h.falling = this.falling;
   }
 
+  /** Jumping and sliding: each starts when its key goes down, from the ground, and runs its course. */
+  private moves(dt: number, input: Input) {
+    const s = this.settings;
+    const jump = input.has(" ");
+    const slide = input.has("s");
+    const grounded = this.jumping < 0 && this.sliding < 0;
+    if (jump && !this.jumpHeld && grounded) this.jumping = 0;
+    else if (slide && !this.slideHeld && grounded) this.sliding = 0;
+    this.jumpHeld = jump;
+    this.slideHeld = slide;
+
+    if (this.jumping >= 0) {
+      this.jumping += dt;
+      // A thrown body's arc: up and down again over JUMP_TIME, peaking at JUMP_HEIGHT.
+      const t = Math.min(1, this.jumping / s.JUMP_TIME);
+      this.height = 4 * s.JUMP_HEIGHT * t * (1 - t);
+      if (t >= 1) {
+        this.jumping = -1;
+        this.height = 0;
+      }
+    }
+    if (this.sliding >= 0) {
+      this.sliding += dt;
+      // Down quickly, held low, and up again at the end.
+      const t = this.sliding;
+      this.low =
+        smooth(0, 0.15, t) * (1 - smooth(s.SLIDE_TIME - 0.25, s.SLIDE_TIME, t));
+      if (t >= s.SLIDE_TIME) {
+        this.sliding = -1;
+        this.low = 0;
+      }
+    }
+  }
+
+  /** Stop any jump or slide (a fall, or the run starting over). */
+  private settle() {
+    this.jumping = -1;
+    this.sliding = -1;
+    this.height = 0;
+    this.low = 0;
+  }
+
   /** Go over the side, carrying on the motion the player had: their speed, their drift and their lean. */
   private startFall() {
     const s = this.settings;
+    this.settle();
     this.falling = 0;
     this.fallSide = Math.sign(this.balance.value) || 1;
     this.fallForward = 0;
@@ -245,9 +305,9 @@ export class Runner {
     const s = this.settings;
     track.place(this.travelled, under);
     this.radius = track.radius;
-    // Footfalls: the faster the run, the deeper the bob.
+    // Footfalls: the faster the run, the deeper the bob (none in the air or in a slide).
     const bob =
-      this.falling >= 0
+      this.falling >= 0 || this.jumping >= 0 || this.sliding >= 0
         ? 0
         : Math.abs(Math.sin(this.stride)) *
           s.STEP_BOB *
@@ -265,12 +325,21 @@ export class Runner {
       .copy(under.centre)
       .addScaledVector(under.up, track.radius * Math.cos(angle))
       .addScaledVector(under.right, track.radius * Math.sin(angle) + beyond)
-      .addScaledVector(under.up, s.EYE_HEIGHT + bob - s.BALANCE_SINK * b * b)
+      .addScaledVector(
+        under.up,
+        s.EYE_HEIGHT +
+          bob +
+          this.height -
+          s.SLIDE_DROP * this.low -
+          s.BALANCE_SINK * b * b,
+      )
       .addScaledVector(under.right, s.BALANCE_SHIFT * lean);
     // Face the way the back runs, climbing and diving with it; look a little down the way ahead, lean into the
     // balance, and widen the view with speed.
     camera.rotation.y = Math.atan2(-under.forward.x, -under.forward.z);
-    camera.rotation.x = Math.asin(under.forward.y) - s.CAMERA_PITCH * DEG;
+    // In a slide the body leans back, so the view tips up a little.
+    camera.rotation.x =
+      Math.asin(under.forward.y) - s.CAMERA_PITCH * DEG + 0.07 * this.low;
     // Lean with the balance.
     camera.rotation.z = -lean * s.BALANCE_ROLL;
     // Near the end of the dial, a tremble: the warning before a fall.

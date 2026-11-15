@@ -7,7 +7,7 @@ import type { Ctx, HudTexts, KeyCap } from "../types";
 import { LIP_PTS, cornerGlass } from "./corners";
 import { along, hair, scaleOf, text, textAlong } from "./draw";
 
-const ROW = [20, 42, 64] as const;
+const ROW = [20, 42] as const;
 const CAP_H = 17;
 
 /** The key caps. Their places are fixed (not measured from the text), so the lit overlays always line up. */
@@ -17,7 +17,6 @@ export const KEYS = {
   a: { label: "A", s: 42, row: 1, w: 21 },
   d: { label: "D", s: 67, row: 1, w: 21 },
   " ": { label: "SPACE", s: 178, row: 1, w: 52 },
-  shift: { label: "SHIFT", s: 58, row: 2, w: 48 },
 } as const satisfies Record<string, KeyCap>;
 export type KeyName = keyof typeof KEYS;
 
@@ -88,10 +87,9 @@ export function paintBottomLeft(ctx: Ctx, tx: HudTexts) {
       },
     );
   label(tx.accelerate, KEYS.w);
-  label(tx.slow, KEYS.s);
+  label(tx.slide, KEYS.s);
   label(tx.balanceKeys, KEYS.d);
   label(tx.jump, KEYS[" "]);
-  label(tx.grab, KEYS.shift);
 }
 
 /** A key cap's lit state, laid over the cap while its key is held. */

@@ -5,10 +5,9 @@
 /** How far it is from the serpent's tail to its head, in metres: about five minutes at an easy run. */
 export const RUN_LENGTH = 2400;
 
-/** Metres a second: the default run, holding W (flat out), holding S. */
+/** Metres a second: the default run, and holding W (flat out). Nothing slows the run down. */
 export const SPEED_RUN = 8;
 export const SPEED_FAST = 16;
-export const SPEED_SLOW = 3.5;
 /** How quickly the speed settles on a new target (larger is snappier). */
 export const SPEED_RESPONSE = 3;
 
@@ -17,9 +16,9 @@ export const SPEED_RESPONSE = 3;
  * are scaled by speed: at an easy run as given, gentler when slow, much harder flat out (by speed / SPEED_RUN to
  * the power BALANCE_SPEED_POWER).
  * - TIP: once off-centre, how hard the player tips further (like standing on a ball).
- * - GUST: how hard the serpent's movement shoves the player about. It grows with the serpent's motion (calm at
- *   the tail, wild at the head), so the run starts forgiving and the serpent brings the challenge.
- * - SLOPE: how hard the serpent's back, banked into a turn, pulls the player toward its low side (not scaled).
+ * - GUST: how hard the wind shoves the player about.
+ * - SLOPE: how hard the back's curve, once the player has drifted off the spine, pulls them further that way (not
+ *   scaled).
  * - PUSH: how hard A and D push back (not scaled).
  * - DAMP: how quickly a lean settles.
  */
@@ -37,3 +36,17 @@ export const BALANCE_SPEED_POWER = 1.5;
 export const FALL_TIME = 2.4;
 export const FALL_DROP = 70;
 export const FALL_RESTART_SPEED = 3.5;
+
+/**
+ * Jumping (Space): how high the hop goes, in metres, and how long it lasts from leaving the ground to landing, in
+ * seconds. Only from the ground; holding Space does not hop again.
+ */
+export const JUMP_HEIGHT = 1.1;
+export const JUMP_TIME = 0.7;
+
+/**
+ * Sliding (S): how long a slide lasts, in seconds, and how far the eye drops for it, in metres (from EYE_HEIGHT).
+ * The run keeps its speed. Only from the ground, and not again until it is over.
+ */
+export const SLIDE_TIME = 0.9;
+export const SLIDE_DROP = 0.95;

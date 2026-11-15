@@ -16,8 +16,8 @@ export interface BalanceSettings {
  * - the wind shoves it about, in an uneven rhythm that never quite repeats;
  * - off the spine, the back's curve pulls the player further toward that side;
  * - A and D push back.
- * The faster the run, the stronger the tipping and the gusts: slowing down steadies it. At either end, the player
- * falls (see Runner).
+ * The faster the run, the stronger the tipping and the gusts: an easy run is steadier than flat out. At either
+ * end, the player falls (see Runner).
  */
 export class Balance {
   /** Where the balance is (-1 to 1) and how fast it is moving (a second). */

@@ -35,9 +35,8 @@ function hudTexts(): HudTexts {
     balance: t("hud.balance"),
     accelerate: t("control.accelerate"),
     balanceKeys: t("control.balance"),
-    slow: t("control.slow"),
+    slide: t("control.slide"),
     jump: t("control.jump"),
-    grab: t("control.grab"),
   };
 }
 

@@ -6,7 +6,6 @@ export const en = {
   "hud.speed": "Speed",
   "control.accelerate": "Accelerate",
   "control.balance": "Balance",
-  "control.slow": "Slow / Slide",
+  "control.slide": "Slide",
   "control.jump": "Jump",
-  "control.grab": "Grab / Hold",
 } as const;

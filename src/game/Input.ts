@@ -1,24 +1,41 @@
 import type { Pointer } from "./types";
 
+/** The arrow keys play the same as W, A, S and D: each is another key for the same move. */
+const SAME_AS: Record<string, string> = {
+  arrowup: "w",
+  arrowleft: "a",
+  arrowdown: "s",
+  arrowright: "d",
+};
+
+/** Keys whose browser default (scrolling the page, pressing a focused button) would get in the way of playing. */
+const OWN = new Set([" ", "arrowup", "arrowdown", "arrowleft", "arrowright"]);
+
 /**
- * The keyboard and the cursor: which keys are held right now, and where the cursor is over the game. Keys are
- * named as the browser names them, in lower case ("w", " ", "shift").
+ * The keyboard and the cursor: which moves are held right now, and where the cursor is over the game. Moves are
+ * named for their WASD key, in lower case ("w", "a", "s", "d", " "); the arrow keys count as W, A, S and D.
  */
 export class Input {
   /** Where the cursor is over `surface`; not `inside` when it is off it (off the window, or over a panel). */
   readonly pointer: Pointer = { x: 0, y: 0, inside: false };
-  private held = new Set<string>();
+  /** The keys held, as the browser names them (so W and the up arrow are held apart). */
+  private keys = new Set<string>();
+  /** How many keys hold each move (W and the up arrow both hold "w"). */
+  private holding = new Map<string, number>();
 
-  /** `onChange` is told each time a key goes down or comes up. `surface` is what the game is drawn on. */
+  /**
+   * `onChange` is told each time a move starts or stops (when the first of its keys goes down or the last comes
+   * up). `surface` is what the game is drawn on.
+   */
   constructor(
-    private onChange: (key: string, down: boolean) => void,
+    private onChange: (move: string, down: boolean) => void,
     private surface: HTMLElement,
   ) {
     window.addEventListener("keydown", this.onKey);
     window.addEventListener("keyup", this.onKey);
     surface.addEventListener("pointermove", this.onMove);
     surface.addEventListener("pointerleave", this.onLeave);
-    window.addEventListener("blur", this.onLeave);
+    window.addEventListener("blur", this.onBlur);
   }
 
   private onMove = (e: PointerEvent) => {
@@ -32,19 +49,41 @@ export class Input {
     this.pointer.inside = false;
   };
 
+  /** The window lost focus: its key-ups will not come, so let go of everything. */
+  private onBlur = () => {
+    this.pointer.inside = false;
+    for (const key of [...this.keys]) this.release(key);
+  };
+
   private onKey = (e: KeyboardEvent) => {
     // Typing into a field (the dev tools' numbers) is not playing.
     const target = e.target as HTMLElement | null;
     if (target?.closest("input, textarea, select")) return;
     const key = e.key.toLowerCase();
-    const down = e.type === "keydown";
-    if (down) this.held.add(key);
-    else this.held.delete(key);
-    this.onChange(key, down);
+    if (OWN.has(key)) e.preventDefault();
+    if (e.type === "keydown") {
+      if (this.keys.has(key)) return;
+      const move = SAME_AS[key] ?? key;
+      const count = this.holding.get(move) ?? 0;
+      this.keys.add(key);
+      this.holding.set(move, count + 1);
+      if (count === 0) this.onChange(move, true);
+    } else {
+      this.release(key);
+    }
   };
 
-  has(key: string): boolean {
-    return this.held.has(key);
+  private release(key: string) {
+    if (!this.keys.delete(key)) return;
+    const move = SAME_AS[key] ?? key;
+    const count = Math.max(0, (this.holding.get(move) ?? 0) - 1);
+    this.holding.set(move, count);
+    if (count === 0) this.onChange(move, false);
+  }
+
+  /** Whether a move is held: its WASD key or its arrow. */
+  has(move: string): boolean {
+    return (this.holding.get(move) ?? 0) > 0;
   }
 
   dispose() {
@@ -52,6 +91,6 @@ export class Input {
     window.removeEventListener("keyup", this.onKey);
     this.surface.removeEventListener("pointermove", this.onMove);
     this.surface.removeEventListener("pointerleave", this.onLeave);
-    window.removeEventListener("blur", this.onLeave);
+    window.removeEventListener("blur", this.onBlur);
   }
 }

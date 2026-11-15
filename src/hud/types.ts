@@ -17,9 +17,8 @@ export interface HudTexts {
   balance: string;
   accelerate: string;
   balanceKeys: string;
-  slow: string;
+  slide: string;
   jump: string;
-  grab: string;
 }
 
 /** A key cap in the key hints. */
