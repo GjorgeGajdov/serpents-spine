@@ -41,7 +41,7 @@ export const SERPENT_ANISOTROPY = 8;
 export const SERPENT_AHEAD = 640;
 export const SERPENT_BEHIND = 8;
 /**
- * How far ahead of the player the body is drawn in full, in metres: every flagstone and kerb a block of its own. Past
+ * How far ahead of the player the body is drawn in full, in metres: every sett and kerb a block of its own. Past
  * this the far version is drawn instead (the road a flat strip with the paving baked onto it, the rock with fewer
  * rings), which is a tenth of the triangles. A segment changes from far to near as the player comes within this.
  */

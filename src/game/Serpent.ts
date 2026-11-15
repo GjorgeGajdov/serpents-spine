@@ -48,7 +48,7 @@ const behind = new Vector3();
  *
  * One segment from Blender (tools/blender/serpent.py), repeated along a winding path that rises and dips, in one
  * draw per material, bent to the path on the GPU (shaders/serpent.ts). Only the stretch round the player is drawn;
- * its far end fades into the haze. The segment comes in two versions: near (each flagstone a block of its own),
+ * its far end fades into the haze. The segment comes in two versions: near (each sett a block of its own),
  * drawn from just behind the player to SERPENT_NEAR ahead, and far (the road flat, the paving baked onto it), drawn
  * from there on. Each version is its own set of instances, starting at its own segment.
  *

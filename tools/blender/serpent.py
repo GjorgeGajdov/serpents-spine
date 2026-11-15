@@ -5,8 +5,9 @@ paved road. The game repeats this segment along the serpent's path and bends it 
 (src/game/Serpent.ts), so the segment is built straight and made to tile: its two ends match exactly.
 
 Everything is real geometry, in the way of the stone in the owner's other game (Unwielded's tools/blender):
-- serpent_paving: the road's flagstones, each its own block with worn, rounded edges and corners, a little uneven,
-  laid in rows with joints between them; and rough kerb stones along both edges of the road.
+- serpent_paving: the road's setts, small, roughly squared stones (30 to 60 cm) like an old cobbled road's, each its
+  own block with a flat top, a worn, rounded edge and knocked-off corners, a little tilted, in rows that wander, with
+  the joints filled nearly to the top; and rough kerb stones along both edges of the road.
 - serpent_body: what the stones are laid on and what hangs below: a bed of earth and moss under the road (showing in
   the joints), a mossy verge each side, then broken rock down the flanks and a rough underside like a floating
   island's, with rocks hanging from it. The rock is flat shaded, so its broken faces show.
@@ -44,16 +45,19 @@ CIRCUMFERENCE = 2 * math.pi * RADIUS
 # and a mossy verge out to VERGE. Past that, rock.
 ROAD = math.radians(46)
 VERGE = math.radians(64)
-# The bed the flagstones are sunk into, below the road's top.
-BED = 0.1
+# The bed the setts are sunk into, below the road's top.
+BED = 0.015
 
-# Flagstones: rows along the road (their lengths), stones across each row (their widths), the joint between them.
-ROW_LENGTH = (0.95, 1.45)
-STONE_WIDTH = (0.85, 1.6)
-JOINT = 0.07
-STONE_THICK = 0.24
+# Setts: small, roughly squared stones like an old road's, in rows across the road. Rows along the road (their
+# lengths), stones across each row (their widths), the joint between them, how deep they go into the bed, and how
+# much their corners are knocked off. Each stone's sides lean a little, and the rows wander, so no two are alike.
+ROW_LENGTH = (0.3, 0.46)
+STONE_WIDTH = (0.32, 0.6)
+JOINT = 0.03
+STONE_THICK = 0.16
+CHIP = (0.01, 0.07)
 # Kerb stones along both edges.
-KERB_LENGTH = (0.7, 1.15)
+KERB_LENGTH = (0.45, 0.8)
 KERB_WIDTH = 0.42
 KERB_HEIGHT = 0.3
 
@@ -130,6 +134,16 @@ def fbm(a, y, cell, seed, octaves=4):
 
 # ---------- Colours (linear) ----------
 
+# The setts' shades: each stone picks one.
+SETT_SHADES = (
+    (0.27, 0.25, 0.22),
+    (0.21, 0.205, 0.195),
+    (0.32, 0.27, 0.2),
+    (0.17, 0.18, 0.19),
+    (0.13, 0.12, 0.105),
+    (0.36, 0.34, 0.3),
+    (0.24, 0.2, 0.16),
+)
 STONE = (0.27, 0.25, 0.22)
 STONE_COOL = (0.21, 0.205, 0.195)
 STONE_WARM = (0.32, 0.27, 0.2)
@@ -242,59 +256,112 @@ class Stones:
                 loop[self.rough] = rough
 
 
-# ---------- The road's flagstones and kerbs ----------
+    def sett(self, outline, centre, top, shade, rng, half):
+        """
+        One sett: its outline (2D points across and along the back, counter-clockwise) lofted from a flat top with a
+        worn, rounded edge down into the bed. The top and its edge are smooth shaded together, so the edge rounds off
+        softly while the middle stays flat; the sides are their own faces, so they do not bend the top's shading.
+        Worn paler in the middle, darker at the edge, moss creeping in from the joints (more toward the road's edges,
+        where fewer feet pass).
+        """
+        round_off = rng.uniform(0.01, 0.018)
+        tilt_a, tilt_y = rng.uniform(-0.012, 0.012), rng.uniform(-0.012, 0.012)
+
+        def lift(p, h):
+            return h + tilt_a * (p[0] - centre[0]) + tilt_y * (p[1] - centre[1])
+
+        def ring(points, h):
+            return [self.bm.verts.new(on_back(p[0], p[1], lift(p, h))) for p in points]
+
+        flat = ring([toward(p, centre, round_off + 0.03) for p in outline], top)
+        brow = ring([toward(p, centre, round_off * 0.45) for p in outline], top - round_off * 0.25)
+        rim = ring(outline, top - round_off)
+        side_top = ring(outline, top - round_off)
+        bottom = [self.bm.verts.new(on_back(p[0], p[1], -STONE_THICK)) for p in outline]
+        middle = self.bm.verts.new(on_back(centre[0], centre[1], lift(centre, top)))
+        n = len(outline)
+        toward_edge = smoothstep(half * 0.5, half, abs(centre[0]))
+        moss_here = smoothstep(0.5, 0.75, fbm(centre[0], centre[1], 1.3, 8) + 0.3 * toward_edge)
+        worn = mix(shade, (0.42, 0.4, 0.36), 0.12)
+        edge_col = mix(shade, STONE_DARK, 0.2)
+        edge_col = mix(edge_col, moss_colour(centre[0], centre[1]), moss_here * 0.8)
+        side_col = mix(shade, STONE_DARK, 0.45)
+
+        def paint(face, colours, rough, smooth):
+            face.smooth = smooth
+            for loop, col in zip(face.loops, colours):
+                loop[self.colour] = (*col, 1.0)
+                loop[self.rough] = rough
+
+        for i in range(n):
+            j = (i + 1) % n
+            paint(self.bm.faces.new((middle, flat[i], flat[j])), (worn, shade, shade), 0.86, True)
+            paint(self.bm.faces.new((flat[i], brow[i], brow[j], flat[j])), (shade, shade, shade, shade), 0.87, True)
+            paint(self.bm.faces.new((brow[i], rim[i], rim[j], brow[j])), (shade, edge_col, edge_col, shade), 0.88, True)
+            paint(self.bm.faces.new((side_top[i], bottom[i], bottom[j], side_top[j])), (side_col, EARTH, EARTH, side_col), 0.92, False)
+
+
+# ---------- The road's setts and kerbs ----------
+
+
+def wobble(row, a):
+    """How far the joint at the start of row `row` strays from straight at `a` across, in metres."""
+    i = math.floor(a / 0.35)
+    t = a / 0.35 - i
+    t = t * t * (3 - 2 * t)
+    return 0.03 * (mix(hash01(row, i, 41), hash01(row, i + 1, 41), t) - 0.5) * 2
+
+
+def toward(p, centre, d):
+    """`p` moved `d` metres toward `centre` (2D points)."""
+    dx, dy = centre[0] - p[0], centre[1] - p[1]
+    n = math.hypot(dx, dy) or 1.0
+    return (p[0] + dx / n * d, p[1] + dy / n * d)
 
 
 def paving(rng):
     stones = Stones()
     half = ROAD * RADIUS
-    # Rows whose lengths add up to the segment exactly, so the paving tiles.
+    # Rows whose lengths add up to the segment exactly, so the paving tiles (the first and last joint are the same
+    # line, wandering the same way).
     rows = []
     while sum(rows) < LENGTH:
         rows.append(rng.uniform(*ROW_LENGTH))
     rows = [r * LENGTH / sum(rows) for r in rows]
-    y0 = 0.0
-    for ri, length in enumerate(rows):
-        # Stones across this row: each its own width, from edge to edge of the road.
-        edges = [-half - rng.uniform(0, STONE_WIDTH[1] * 0.5)]
-        while edges[-1] < half:
+    starts = [sum(rows[:i]) for i in range(len(rows) + 1)]
+    n_rows = len(rows)
+    count = 0
+    for ri in range(n_rows):
+        y0, y1 = starts[ri], starts[ri + 1]
+        # Where the stones in this row meet: each joint a little slanted (its two ends placed apart).
+        edges = [-half]
+        while edges[-1] < half - 0.2:
             edges.append(edges[-1] + rng.uniform(*STONE_WIDTH))
-        edges = [max(-half, min(half, e)) for e in edges]
-        edges = [e for i, e in enumerate(edges) if i == 0 or e - edges[i - 1] > 0.001]
-        # Slivers at the edges join their neighbour.
-        if len(edges) > 2 and edges[1] - edges[0] < 0.45:
-            edges.pop(1)
-        if len(edges) > 2 and edges[-1] - edges[-2] < 0.45:
-            edges.pop(-2)
+        edges[-1] = half
+        slant = [(0.0, 0.0)] + [(rng.uniform(-0.04, 0.04), rng.uniform(-0.04, 0.04)) for _ in edges[1:-1]] + [(0.0, 0.0)]
         for si in range(len(edges) - 1):
-            a0, a1 = edges[si], edges[si + 1]
-            hx = (a1 - a0 - JOINT) / 2
-            hy = (length - JOINT) / 2
-            a, y = (a0 + a1) / 2, y0 + length / 2
-            pick = rng.random()
-            shade = mix(STONE_COOL, STONE, pick)
-            shade = mix(shade, STONE_WARM, smoothstep(0.55, 0.9, rng.random()) * 0.8)
-            # Worn: some sit a little proud, some sunk.
-            top = rng.uniform(-0.03, 0.025)
-            wear = rng.uniform(0.045, 0.085)
-
-            def top_colour(pa, py, shade=shade, a=a, y=y, hx=hx, hy=hy):
-                # Paler where feet wore it, darker toward the edge, grain over it, moss creeping in from the joints
-                # (more near the road's edges, where fewer feet pass).
-                edge = 1.0 - min(1.0, min(hx - abs(pa - a), hy - abs(py - y)) / 0.25)
-                col = mix(shade, STONE_PALE, (1.0 - edge) * 0.25)
-                col = mix(col, STONE_DARK, edge * 0.35 + smoothstep(0.55, 0.9, fbm(pa, py, 0.4, 7, 3)) * 0.3)
-                toward_edge = smoothstep(half * 0.4, half, abs(pa))
-                moss = smoothstep(0.62, 0.78, fbm(pa, py, 1.4, 8) + 0.25 * toward_edge + 0.2 * edge)
-                return mix(col, moss_colour(pa, py), moss)
-
-            stones.stone(
-                a, y, hx, hy,
-                [(top, 0.0 + wear, wear), (top - wear * 0.35, wear * 0.3, wear * 0.9), (top - wear, 0.0, wear * 0.7),
-                 (-STONE_THICK, 0.0, wear * 0.7)],
-                rng, top_colour, mix(shade, STONE_DARK, 0.4), 0.86,
-            )
-        y0 += length
+            a0b, a0t = edges[si] + slant[si][0], edges[si] + slant[si][1]
+            a1b, a1t = edges[si + 1] + slant[si + 1][0], edges[si + 1] + slant[si + 1][1]
+            corners = [
+                (a0b, y0 + wobble(ri, a0b)),
+                (a1b, y0 + wobble(ri, a1b)),
+                (a1t, y1 + wobble((ri + 1) % n_rows, a1t)),
+                (a0t, y1 + wobble((ri + 1) % n_rows, a0t)),
+            ]
+            centre = (sum(c[0] for c in corners) / 4, sum(c[1] for c in corners) / 4)
+            corners = [toward(c, centre, JOINT * 0.71) for c in corners]
+            # Knock the corners off: each corner becomes two points along its sides.
+            outline = []
+            for k in range(4):
+                p, prev, nxt = corners[k], corners[k - 1], corners[(k + 1) % 4]
+                chip = rng.uniform(*CHIP)
+                outline.append(toward(p, prev, chip))
+                outline.append(toward(p, nxt, chip))
+            shade = SETT_SHADES[int(rng.random() * len(SETT_SHADES))]
+            shade = mix(shade, SETT_SHADES[int(rng.random() * len(SETT_SHADES))], rng.random() * 0.3)
+            stones.sett(outline, centre, rng.uniform(-0.005, 0.004), shade, rng, half)
+            count += 1
+    print(f"{count} setts", flush=True)
 
     # Kerb stones: a row along each edge of the road, rougher, taller, rounder.
     for side in (-1, 1):
@@ -400,7 +467,8 @@ def body(rings=RINGS, colours=True):
         side = abs(theta)
         if f.smooth and side <= ROAD + math.radians(4):
             # The bed: earth and moss, seen in the joints.
-            col = mix(EARTH, moss_colour(a, y), smoothstep(0.35, 0.65, fbm(a, y, 0.8, 31)))
+            # Earth, grit and moss, not much darker than the stones, so the joints do not outline every one.
+            col = mix(mix(EARTH, STONE_COOL, 0.45), moss_colour(a, y), smoothstep(0.35, 0.65, fbm(a, y, 0.8, 31)))
             rgh = 0.97
         elif f.smooth:
             col = moss_colour(a, y)
@@ -445,8 +513,11 @@ def strip():
 # ---------- Materials and baking ----------
 
 
-def baking_material(name, bump):
-    """The look before baking: the stored colours and roughness, a fine grain over the colour, and a noise bump."""
+def baking_material(name, bump, grain_scale=6.0, grain_range=(0.82, 1.15)):
+    """
+    The look before baking: the stored colours and roughness, a grain over the colour (`grain_scale` cells a metre,
+    darkening and lightening it over `grain_range`), and a bump of that grain and of pitting.
+    """
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     nodes, links = mat.node_tree.nodes, mat.node_tree.links
@@ -459,15 +530,15 @@ def baking_material(name, bump):
     col = nodes.new("ShaderNodeAttribute")
     col.attribute_name = "colour"
     grain = nodes.new("ShaderNodeTexNoise")
-    grain.inputs["Scale"].default_value = 6.0
+    grain.inputs["Scale"].default_value = grain_scale
     grain.inputs["Detail"].default_value = 10.0
     links.new(coord.outputs["Object"], grain.inputs["Vector"])
     grain_amount = nodes.new("ShaderNodeMapRange")
     links.new(grain.outputs["Fac"], grain_amount.inputs["Value"])
     grain_amount.inputs["From Min"].default_value = 0.3
     grain_amount.inputs["From Max"].default_value = 0.7
-    grain_amount.inputs["To Min"].default_value = 0.82
-    grain_amount.inputs["To Max"].default_value = 1.15
+    grain_amount.inputs["To Min"].default_value = grain_range[0]
+    grain_amount.inputs["To Max"].default_value = grain_range[1]
     tint = nodes.new("ShaderNodeVectorMath")
     tint.operation = "SCALE"
     links.new(col.outputs["Color"], tint.inputs[0])
@@ -480,7 +551,7 @@ def baking_material(name, bump):
 
     # Relief: pitted, chipped stone.
     pits = nodes.new("ShaderNodeTexVoronoi")
-    pits.inputs["Scale"].default_value = 9.0
+    pits.inputs["Scale"].default_value = grain_scale * 1.5
     links.new(coord.outputs["Object"], pits.inputs["Vector"])
     relief = nodes.new("ShaderNodeMath")
     relief.operation = "MULTIPLY_ADD"
@@ -627,7 +698,8 @@ def main():
     print("building the body…", flush=True)
     rock = to_object(body(), "serpent_body")
 
-    paving_mat = baking_material("serpent_paving", 0.35)
+    # The setts: a fine, gentle grain; their look is in their own shapes and shades.
+    paving_mat = baking_material("serpent_paving", 0.12, 22.0, (0.93, 1.06))
     stones.data.materials.append(paving_mat)
     smart_unwrap(stones)
     bake(stones, paving_mat, (PAVING_SIZE, PAVING_SIZE), "paving")
