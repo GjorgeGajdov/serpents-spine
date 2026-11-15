@@ -5,6 +5,7 @@
  * - `?d=0.34&v=12&b=0.2` holds the run still at that distance (0 to 1), speed (metres a second) and balance
  *   (-1 to 1). Time stops too, so the picture is identical from one load to the next and two builds can be
  *   compared pixel for pixel.
+ * - `?look=-30,5` turns the camera that many degrees right and up, to look round the sky.
  * - `?ref` shows the design mockup behind the HUD instead of the world. The mockup is not part of the repository
  *   (`specs/` is local only), so this does nothing without it.
  */
@@ -21,6 +22,8 @@ export interface DebugOptions {
   hold: HeldRun | null;
   /** Show the design mockup behind the HUD. */
   reference: boolean;
+  /** Turn the camera this many degrees right (yaw) and up (pitch), or null to leave it. */
+  look: { yaw: number; pitch: number } | null;
 }
 
 /** Where the dev server finds the mockup. */
@@ -39,5 +42,11 @@ export function debugOptions(defaultSpeed: number): DebugOptions {
         }
       : null,
     reference: q.has("ref"),
+    look: q.has("look")
+      ? {
+          yaw: Number(q.get("look")?.split(",")[0] ?? 0),
+          pitch: Number(q.get("look")?.split(",")[1] ?? 0),
+        }
+      : null,
   };
 }

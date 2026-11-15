@@ -1,0 +1,179 @@
+/**
+ * The sky dome, drawn behind everything each frame. Above the horizon it shows the baked sky: the air, with the
+ * baked clouds over it turned slowly round the player (the drift), and the sun drawn here so it stays sharp. Below,
+ * it marches each
+ * view ray into the sea of clouds (a field of billows, as a height field in a slab under the run), lights the first
+ * billow it meets with the low sun, and fades it into the baked haze with distance.
+ *
+ * Units are metres in world space; the camera's position comes from three.js (cameraPosition).
+ */
+export const DOME_VERT = /* glsl */ `
+varying vec3 vDir;
+void main() {
+  vDir = position;
+  vec4 world = vec4(cameraPosition + position, 1.0);
+  gl_Position = projectionMatrix * viewMatrix * world;
+}`;
+
+export const DOME_FRAG = /* glsl */ `
+uniform samplerCube airMap;
+uniform samplerCube cloudMap;
+uniform sampler2D seaNoise;
+uniform vec3 sunDir;
+/** The bare sunlight (for the disc and its glare). */
+uniform vec3 sunRadiance;
+/** The far clouds' drift: the cosine and sine of how far they have turned. */
+uniform vec2 cloudTurn;
+uniform vec2 wind;
+uniform float pixelAngle;
+uniform vec3 sunLight;
+uniform vec3 skyLight;
+uniform vec3 shadeLight;
+varying vec3 vDir;
+
+const float PI = 3.14159265;
+/** The sun's apparent radius, in radians (larger than the real sun, as a camera sees it at dawn). */
+const float SUN_RADIUS = 0.011;
+
+/** The far sky along dir: the air, the drifting clouds over it, and the sun with its glare. */
+vec3 skyColor(vec3 dir) {
+  vec3 turned = vec3(dir.x * cloudTurn.x + dir.z * cloudTurn.y, dir.y, -dir.x * cloudTurn.y + dir.z * cloudTurn.x);
+  vec4 clouds = textureCube(cloudMap, turned);
+  vec3 color = textureCube(airMap, dir).rgb * clouds.a + clouds.rgb;
+  float ang = acos(clamp(dot(dir, sunDir), -1.0, 1.0));
+  // The disc, dimmed toward its edge and hidden by cloud.
+  float disc = smoothstep(SUN_RADIUS, SUN_RADIUS * 0.8, ang);
+  float limb = 0.55 + 0.45 * sqrt(max(0.0, 1.0 - ang / SUN_RADIUS));
+  color += sunRadiance * disc * limb * 60.0 * clouds.a;
+  // Glare: the sun's light spread by the air and the lens, partly over the clouds too.
+  float glare = 2.5 * exp(-ang * 55.0) + 0.3 * exp(-ang * 11.0) + 0.04 * exp(-ang * 3.0);
+  return color + sunRadiance * glare * (0.35 + 0.65 * clouds.a);
+}
+
+float phaseHG(float mu, float g) {
+  float g2 = g * g;
+  return (1.0 - g2) / (4.0 * PI * pow(max(1.0 + g2 - 2.0 * g * mu, 1e-4), 1.5));
+}
+
+/** One channel of the sea's noise at this scale (metres a tile), blurred to suit the size of a pixel there. */
+float layer(vec2 p, float scale, float footprint, int channel) {
+  float lod = max(0.0, log2(footprint * 256.0 / scale));
+  vec4 n = textureLod(seaNoise, p / scale, lod);
+  return channel == 0 ? n.r : channel == 1 ? n.g : channel == 2 ? n.b : n.a;
+}
+
+/** The height of the billows at p, 0 (the bottom of the slab) to 1 (its top). */
+float seaHeight(vec2 p, float footprint) {
+  p += wind;
+  float bank = layer(p, SEA_BANK, footprint, 0);
+  float billow = layer(p, SEA_BILLOW, footprint, 1);
+  float small = layer(p, SEA_BILLOW * 0.29, footprint, 2);
+  float fine = layer(p, SEA_BILLOW * 0.083, footprint, 3);
+  float cover = smoothstep(0.28, 0.72, bank);
+  float h = cover * 0.42 + billow * 0.5 + small * 0.2 + fine * 0.03 - 0.17;
+  return clamp(h, 0.0, 1.0);
+}
+
+void main() {
+  vec3 dir = normalize(vDir);
+  vec3 color = skyColor(dir);
+
+  if (dir.y < -1e-4) {
+    float top = SEA_TOP;
+    float bottom = SEA_TOP - SEA_THICKNESS;
+    float t0 = (top - cameraPosition.y) / dir.y;
+    float t1 = min((bottom - cameraPosition.y) / dir.y, t0 + SEA_REACH);
+    if (t0 < SEA_FAR) {
+      // A pixel spans more of the sea the farther it is and the more it grazes.
+      float grazing = 1.0 / max(sqrt(-dir.y), 0.12);
+      float dt = (t1 - t0) / float(SEA_STEPS);
+      float t = t0;
+      float prevT = t0;
+      float prevGap = top - cameraPosition.y;
+      bool hit = false;
+      float h = 0.0;
+      for (int i = 0; i < SEA_STEPS; i++) {
+        vec3 p = cameraPosition + dir * t;
+        h = seaHeight(p.xz, t * pixelAngle * grazing);
+        float gap = p.y - (bottom + h * SEA_THICKNESS);
+        if (gap < 0.0) {
+          // Between the last step above the billow and this one inside it: home in on the surface.
+          float lo = prevT;
+          float hi = t;
+          float gLo = prevGap;
+          float gHi = gap;
+          for (int k = 0; k < 4; k++) {
+            float mid = lo + (hi - lo) * gLo / (gLo - gHi);
+            vec3 q = cameraPosition + dir * mid;
+            float g = q.y - (bottom + seaHeight(q.xz, mid * pixelAngle * grazing) * SEA_THICKNESS);
+            if (g < 0.0) {
+              hi = mid;
+              gHi = g;
+            } else {
+              lo = mid;
+              gLo = g;
+            }
+          }
+          t = lo + (hi - lo) * gLo / (gLo - gHi);
+          hit = true;
+          break;
+        }
+        prevT = t;
+        prevGap = gap;
+        t += dt;
+      }
+
+      vec3 sea;
+      if (hit) {
+        vec3 p = cameraPosition + dir * t;
+        float footprint = t * pixelAngle * grazing;
+        h = seaHeight(p.xz, footprint);
+        // The billow's slope, from a softened copy of the field and over a width that grows with distance, so
+        // the light on it stays smooth instead of fizzing at every pixel.
+        float soft = footprint * 3.0 + 4.0;
+        float e = max(10.0, footprint * 3.0);
+        float hc = seaHeight(p.xz, soft);
+        float hx = seaHeight(p.xz + vec2(e, 0.0), soft);
+        float hz = seaHeight(p.xz + vec2(0.0, e), soft);
+        vec3 n = normalize(vec3(-(hx - hc) * SEA_THICKNESS / e, 1.0, -(hz - hc) * SEA_THICKNESS / e));
+
+        // Shadow: does the sea rise between here and the sun?
+        float occluded = 0.0;
+        float s = 50.0;
+        for (int i = 0; i < 5; i++) {
+          vec3 q = p + sunDir * s;
+          float above = (bottom + seaHeight(q.xz, footprint + s * 0.02) * SEA_THICKNESS) - q.y;
+          occluded += max(0.0, above) / SEA_THICKNESS;
+          s *= 2.0;
+        }
+        float shadow = exp(-occluded * 5.0);
+
+        float wrap = clamp((dot(n, sunDir) + 0.12) / 1.12, 0.0, 1.0);
+        float mu = dot(dir, sunDir);
+        // Light through the thin edges of billows when looking toward the sun.
+        float rim = pow(1.0 - clamp(dot(n, -dir), 0.0, 1.0), 3.0) * 0.5;
+        vec3 ambient = mix(shadeLight, skyLight, n.y * 0.5 + 0.5) * mix(0.45, 1.0, h);
+        sea = sunLight * (wrap * 1.6 + rim * phaseHG(mu, 0.55) * 3.0) * shadow + ambient;
+        // Deep in the valleys the cloud is dim and blue.
+        sea = mix(sea, shadeLight, (1.0 - h) * 0.35);
+      } else {
+        // A gap in the sea: only the dim depths below.
+        t = t1;
+        sea = shadeLight * 0.7;
+      }
+
+      // Haze: far billows fade into the baked air (sampled no lower than the horizon's band).
+      vec3 hazeDir = normalize(vec3(dir.x, max(dir.y, -0.03), dir.z));
+      vec3 haze = skyColor(hazeDir);
+      float fade = 1.0 - exp(-t / SEA_HAZE);
+      color = mix(sea, haze, fade);
+    }
+  }
+
+  gl_FragColor = vec4(color, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  // A touch of noise so the long dawn gradients do not band.
+  float grain = fract(sin(dot(gl_FragCoord.xy, vec2(41.31, 289.71))) * 13758.5453);
+  gl_FragColor.rgb += (grain - 0.5) / 255.0;
+}`;

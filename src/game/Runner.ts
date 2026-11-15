@@ -4,6 +4,7 @@ import {
   BALANCE_RESPONSE,
   BALANCE_ROLL,
   BALANCE_SWAY,
+  CAMERA_PITCH,
   EYE_HEIGHT,
   FOV_BASE,
   FOV_PER_SPEED,
@@ -17,6 +18,8 @@ import {
 } from "../constants";
 import type { Input } from "./Input";
 import { run } from "./run";
+
+const DEG = Math.PI / 180;
 
 /**
  * The player's run, and the camera that shows it.
@@ -62,7 +65,8 @@ export class Runner {
       STEP_BOB *
       Math.min(1, this.speed / SPEED_RUN);
     camera.position.set(0, EYE_HEIGHT + bob, -this.travelled);
-    // Lean into the balance, and widen the view with speed.
+    // Look a little down the way ahead, lean into the balance, and widen the view with speed.
+    camera.rotation.x = -CAMERA_PITCH * DEG;
     camera.rotation.z = -run.balance * BALANCE_ROLL;
     const fov = FOV_BASE + Math.min(this.speed, SPEED_FAST) * FOV_PER_SPEED;
     if (Math.abs(fov - this.fov) > 0.02) {

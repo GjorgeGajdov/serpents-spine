@@ -1,15 +1,18 @@
 import {
+  ACESFilmicToneMapping,
+  NoToneMapping,
   PerspectiveCamera,
   SRGBColorSpace,
   TextureLoader,
   WebGLRenderer,
 } from "three";
 import { bootDone, bootProgress } from "../boot";
-import { SPEED_FAST, SPEED_RUN } from "../constants";
+import { EXPOSURE, SPEED_FAST, SPEED_RUN } from "../constants";
 import { REFERENCE_URL, debugOptions } from "../debug/options";
 import { Hud } from "../hud/Hud";
 import type { HudTexts } from "../hud/types";
 import { t } from "../i18n";
+import { Sky } from "../sky/Sky";
 import { Input } from "./Input";
 import { Runner } from "./Runner";
 import { TestRoom } from "./TestRoom";
@@ -32,14 +35,15 @@ function hudTexts(): HudTexts {
 /**
  * The game: it owns the renderer and the frame loop, and ties the parts together.
  *
- * Each frame: the runner moves (`Runner`), the world follows the camera (`TestRoom`), the world is drawn, and the
- * HUD is drawn over it (`Hud`). The page opens on the loading screen and goes straight into the run once the HUD
- * is ready; there is no title or menu.
+ * Each frame: the runner moves (`Runner`), the world follows the camera (`TestRoom`), the world is drawn under
+ * its sky (`Sky`), and the HUD is drawn over it (`Hud`). The page opens on the loading screen, which stays up while
+ * the HUD's fonts load and the far sky is baked, then goes straight into the run; there is no title or menu.
  */
 export class Game {
   private renderer = new WebGLRenderer({ antialias: true });
   private camera = new PerspectiveCamera(70, 1, 0.1, 400);
   private room = new TestRoom();
+  private sky = new Sky();
   private runner = new Runner();
   private hud = new Hud(hudTexts());
   private input = new Input((key, down) => this.hud.setKey(key, down));
@@ -47,10 +51,22 @@ export class Game {
   private last = 0;
   /** Dev only: the run is held still (see debug/options.ts). */
   private held = false;
+  /** Dev only: degrees the camera is turned right and up (see debug/options.ts). */
+  private look: { yaw: number; pitch: number } | null = null;
+  private hudReady = false;
+  private started = false;
+  /** The drawing buffer's height in pixels, for the sky's sense of how much a pixel covers. */
+  private heightPx = 1;
 
   constructor(private host: HTMLElement) {
     // The HUD is a second pass over the same frame, so the frame is cleared by hand.
     this.renderer.autoClear = false;
+    // Turn, then look up or down, then lean: the order a head moves in.
+    this.camera.rotation.order = "YXZ";
+    // The world and the sky are drawn in units of light and tone mapped like a camera; the HUD's shaders opt out.
+    this.renderer.toneMapping = ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = EXPOSURE;
+    this.room.scene.add(this.sky.object);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     host.appendChild(this.renderer.domElement);
     window.addEventListener("resize", this.resize);
@@ -58,17 +74,30 @@ export class Game {
     this.resize();
     this.raf = requestAnimationFrame(this.frame);
 
-    // Loading: the HUD needs its fonts before it can be painted for real. Once it is, the loading screen fades
-    // and the run starts.
+    // Loading: the HUD needs its fonts before it can be painted for real, and the far sky is baked a strip a frame
+    // (see load). Once both are done, the loading screen fades and the run starts.
     this.hud.ready.then(() => {
-      bootProgress(0.8);
-      // One frame with everything in place, so the run never appears half drawn.
-      requestAnimationFrame(() =>
-        bootDone(() => {
-          run.screen = "playing";
-        }),
-      );
+      this.hudReady = true;
     });
+  }
+
+  /** While loading, each frame: bake the next piece of the sky, and start the run once everything is ready. */
+  private load() {
+    if (!this.sky.baked) {
+      this.sky.bake(this.renderer);
+      bootProgress(0.3 + 0.6 * this.sky.progress);
+      if (__DEBUG__ && this.sky.baked)
+        console.info(`Sky baked by ${Math.round(performance.now())} ms`);
+      return;
+    }
+    if (!this.hudReady) return;
+    this.started = true;
+    // One frame with everything in place, so the run never appears half drawn.
+    requestAnimationFrame(() =>
+      bootDone(() => {
+        run.screen = "playing";
+      }),
+    );
   }
 
   private applyDebugOptions() {
@@ -80,9 +109,13 @@ export class Game {
       run.speed = options.hold.speed;
       run.balance = options.hold.balance;
     }
+    this.look = options.look;
     if (options.reference) {
       new TextureLoader().load(REFERENCE_URL, (picture) => {
         picture.colorSpace = SRGBColorSpace;
+        // The design is shown as painted: no sky, and no tone mapping to shift its colours.
+        this.sky.object.visible = false;
+        this.renderer.toneMapping = NoToneMapping;
         this.room.showPicture(picture);
       });
     }
@@ -94,6 +127,8 @@ export class Game {
     this.renderer.setSize(w, h);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    this.heightPx = h * this.renderer.getPixelRatio();
+    this.sky.setSize(w * this.renderer.getPixelRatio(), this.heightPx);
     this.hud.resize(w, h, this.renderer.getPixelRatio());
   };
 
@@ -103,13 +138,20 @@ export class Game {
     const time = this.held ? 0 : now;
     this.last = now;
     const playing = run.screen === "playing";
+    if (!this.started) this.load();
 
     this.runner.update(dt, time, this.input, playing && !this.held);
     this.runner.applyTo(this.camera);
+    if (__DEBUG__ && this.look) {
+      this.camera.rotation.y = (-this.look.yaw * Math.PI) / 180;
+      this.camera.rotation.x += (this.look.pitch * Math.PI) / 180;
+    }
     this.room.update(this.camera.position.z);
+    this.sky.update(this.camera, this.heightPx, time / 1000);
 
     this.renderer.clear();
     this.renderer.render(this.room.scene, this.camera);
+    this.sky.drawShafts(this.renderer, this.room.scene, this.camera);
     this.hud.setVisible(playing);
     this.hud.update(run.distance, run.speed, SPEED_FAST, run.balance, time);
     this.hud.render(this.renderer);
@@ -121,6 +163,7 @@ export class Game {
     window.removeEventListener("resize", this.resize);
     this.input.dispose();
     this.room.dispose();
+    this.sky.dispose();
     this.hud.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();

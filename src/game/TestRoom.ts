@@ -1,64 +1,66 @@
 import {
   BoxGeometry,
-  CanvasTexture,
+  BufferGeometry,
   Color,
+  Float32BufferAttribute,
   Fog,
-  GridHelper,
+  Group,
   InstancedMesh,
-  type Material,
+  LineBasicMaterial,
+  LineSegments,
+  Mesh,
   MeshBasicMaterial,
   Object3D,
-  SRGBColorSpace,
+  PlaneGeometry,
   Scene,
   type Texture,
 } from "three";
 import {
+  FOG_COLOR,
   FOG_FAR,
   FOG_NEAR,
   GRID_CELL,
-  GRID_DIVISIONS,
-  GRID_SIZE,
   PYLON_GAP,
   PYLON_HEIGHT,
   PYLON_OFFSET,
   PYLON_PAIRS,
   PYLON_WIDTH,
+  WALK_LENGTH,
+  WALK_WIDTH,
 } from "../constants";
 
-/** A sunrise sky as a small vertical gradient: enough behind the glass to judge the HUD against. */
-function skyTexture(): CanvasTexture {
-  const c = document.createElement("canvas");
-  c.width = 4;
-  c.height = 512;
-  const ctx = c.getContext("2d");
-  if (ctx) {
-    const g = ctx.createLinearGradient(0, 0, 0, 512);
-    g.addColorStop(0, "#3f5596");
-    g.addColorStop(0.22, "#6f7fbe");
-    g.addColorStop(0.42, "#a99ccc");
-    g.addColorStop(0.56, "#e0b0c4");
-    g.addColorStop(0.66, "#f8cfa6");
-    g.addColorStop(0.72, "#c9a0b4");
-    g.addColorStop(1, "#3a3050");
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 4, 512);
-  }
-  const tex = new CanvasTexture(c);
-  tex.colorSpace = SRGBColorSpace;
-  return tex;
+/** The walkway's grid: lines along it and across it, centred on the origin. */
+function walkwayLines(): BufferGeometry {
+  const points: number[] = [];
+  const half = WALK_WIDTH / 2;
+  const len = WALK_LENGTH / 2;
+  for (let x = -half; x <= half + 1e-6; x += GRID_CELL)
+    points.push(x, 0, -len, x, 0, len);
+  for (let z = -len; z <= len + 1e-6; z += GRID_CELL)
+    points.push(-half, 0, z, half, 0, z);
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(points, 3));
+  return geometry;
 }
 
 /**
- * The world, for now: a test room. A grid floor under a sunrise sky that scrolls past as the player runs, with
- * pylons on both sides for a sense of speed. The serpent replaces it.
+ * The world, for now: a test room. A narrow walkway hung over the sea of clouds, with posts along both edges for a
+ * sense of speed. The serpent replaces it. The sky is not part of it (see sky/Sky.ts).
  *
- * Nothing is created per frame: the grid hops along with the camera and the pylons are one instanced mesh whose
+ * Nothing is created per frame: the walkway hops along with the camera and the posts are one instanced mesh whose
  * instances are moved ahead as they fall behind.
  */
 export class TestRoom {
   readonly scene = new Scene();
-  private sky: Texture = skyTexture();
-  private grid = new GridHelper(GRID_SIZE, GRID_DIVISIONS, 0x8a7a9a, 0x5a5078);
+  private walkway = new Group();
+  private deck = new Mesh(
+    new PlaneGeometry(WALK_WIDTH, WALK_LENGTH),
+    new MeshBasicMaterial({ color: 0x6a5f7c }),
+  );
+  private lines = new LineSegments(
+    walkwayLines(),
+    new LineBasicMaterial({ color: 0x9a86b0 }),
+  );
   private pylons = new InstancedMesh(
     new BoxGeometry(PYLON_WIDTH, PYLON_HEIGHT, PYLON_WIDTH),
     new MeshBasicMaterial({ color: 0x8f7d68 }),
@@ -67,16 +69,18 @@ export class TestRoom {
   private scratch = new Object3D();
 
   constructor() {
-    this.scene.background = this.sky;
-    this.scene.fog = new Fog(new Color(0xc9a0b4), FOG_NEAR, FOG_FAR);
-    this.scene.add(this.grid, this.pylons);
+    this.scene.fog = new Fog(new Color(FOG_COLOR), FOG_NEAR, FOG_FAR);
+    this.deck.rotation.x = -Math.PI / 2;
+    this.lines.position.y = 0.005;
+    this.walkway.add(this.deck, this.lines);
+    this.scene.add(this.walkway, this.pylons);
   }
 
   /** Keep the room around the camera, which is at `z` along the run (it runs toward negative z). */
   update(z: number) {
-    // The grid hops one cell at a time, so its lines look fixed in the world.
-    this.grid.position.z = Math.round(z / GRID_CELL) * GRID_CELL;
-    // Pylons are recycled: always the nearest ones ahead of and just behind the camera.
+    // The walkway hops one cell at a time, so its lines look fixed in the world.
+    this.walkway.position.z = Math.round(z / GRID_CELL) * GRID_CELL;
+    // Posts are recycled: always the nearest ones ahead of and just behind the camera.
     const first = Math.ceil(z / PYLON_GAP) * PYLON_GAP + PYLON_GAP;
     const o = this.scratch;
     for (let i = 0; i < PYLON_PAIRS; i++) {
@@ -95,15 +99,16 @@ export class TestRoom {
   showPicture(picture: Texture) {
     this.scene.background = picture;
     this.scene.fog = null;
-    this.grid.visible = false;
+    this.walkway.visible = false;
     this.pylons.visible = false;
   }
 
   dispose() {
     this.pylons.geometry.dispose();
-    (this.pylons.material as Material).dispose();
-    this.grid.geometry.dispose();
-    (this.grid.material as Material).dispose();
-    this.sky.dispose();
+    this.pylons.material.dispose();
+    this.deck.geometry.dispose();
+    this.deck.material.dispose();
+    this.lines.geometry.dispose();
+    this.lines.material.dispose();
   }
 }
