@@ -6,7 +6,6 @@
 import { DESIGN_H, GOLD, JADE } from "../../constants";
 import type { Ctx, HudTexts, KeyCap } from "../types";
 import { hair, scaleOf, text } from "./draw";
-import { shade } from "./top";
 
 /** The rows, from the top: the middle of each, in design pixels from the top of the screen. */
 const ROW = [DESIGN_H - 138, DESIGN_H - 110, DESIGN_H - 82, DESIGN_H - 54];
@@ -80,10 +79,8 @@ function fretEnd(ctx: Ctx, x: number, y: number, dir: 1 | -1) {
   hair(ctx, `rgba(${GOLD},0.8)`, 1);
 }
 
-/** The bottom-left corner: a shade, the bracket, the key caps and the moves' names. */
+/** The bottom-left corner: the bracket, the key caps and the moves' names. */
 export function paintBottomLeft(ctx: Ctx, tx: HudTexts) {
-  shade(ctx, 150, ROW[1] + 14, 220, 105, 0.38);
-
   // The bracket: a gold line down the left of the rows, a key-fret at each end.
   const top = ROW[0] - 16;
   const bottom = ROW[3] + 16;

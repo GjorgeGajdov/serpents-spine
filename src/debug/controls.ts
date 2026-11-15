@@ -30,22 +30,6 @@ export interface Folder {
 
 export const FOLDERS: Folder[] = [
   {
-    title: "HUD",
-    group: "hud",
-    file: "src/constants/hud.ts",
-    controls: [
-      // Each change repaints the mask's artwork, so it is applied when the slider is let go.
-      {
-        key: "HUD_CURVE",
-        label: "Curve (edges larger by)",
-        min: 0,
-        max: 1,
-        step: 0.01,
-        heavy: true,
-      },
-    ],
-  },
-  {
     title: "Sun and camera",
     group: "sky",
     file: "src/constants/sky.ts",

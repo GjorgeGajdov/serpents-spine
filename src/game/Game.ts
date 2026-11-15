@@ -170,11 +170,9 @@ export class Game {
         hands: this.hands.settings,
         serpent: this.world.serpent.settings,
         sky: this.sky.settings,
-        hud: this.hud.settings,
       },
       apply: (group) => {
         if (group === "sky") this.sky.apply();
-        if (group === "hud") this.hud.apply();
       },
       rebakeSky: () => this.sky.rebake(),
       get held() {

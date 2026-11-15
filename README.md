@@ -77,17 +77,17 @@ src/
     air.ts            The air's physics, shared by the shaders and the game
     seaNoise.ts       The tiling noise the sea of clouds and the wisps are shaped from
     shaders/          The GLSL for all of the above
-  hud/              The HUD, drawn by three.js: floating read-outs, bent like a curved screen
+  hud/              The HUD, drawn by three.js: floating read-outs
     Hud.ts            Builds the HUD and updates it each frame
-    Layer.ts          One painted texture on a strip bent to the HUD's curve
+    Layer.ts          One painted texture, shown as one quad
     Needle.ts         The balance dial's needle
-    layout.ts         Fits the design to the real screen and bends it
+    layout.ts         Fits the design to the real screen
     gl.ts             Shared shaders, materials, textures
     types.ts
     art/              The artwork, painted with the 2D canvas API
       draw.ts           Drawing helpers (hairlines, gradients, lettering, the dial's arc)
       marks.ts          Icons, the red diamond, the chevron bar
-      top.ts            The top: the dial and the read-outs' labels, each over a soft shade
+      top.ts            The top: a soft shade across it, the dial and the read-outs' labels
       dial.ts           The balance dial and its needle
       readouts.ts       Speed and distance
       hints.ts          The key hints in the bottom-left corner
@@ -99,7 +99,7 @@ src/
 
 The HUD's artwork is designed for a 1672 x 941 screen and scaled to the real one. It is painted into textures with the 2D canvas API when the screen is laid out, and three.js draws each texture as one quad in a second pass over the world. Nothing is repainted per frame: a value is repainted only when the number it shows changes, and the needle is one quad that turns.
 
-There is no mask or frame: the read-outs float over the world, each with a soft shade behind it. The whole HUD is bent as if on a curved screen round the player: the middle of the screen keeps the design's size and everything grows toward the left and right edges. Each texture is drawn on a strip of columns that follows the bend (`src/hud/layout.ts`; the strength is `HUD_CURVE` in `src/constants/hud.ts`).
+There is no mask or frame: the read-outs float over the world, and one soft shade darkens the top of the screen from edge to edge so the dial and the read-outs there stay readable against a bright sky. One scale fits the design to the screen: the top is centred, and the key hints hug the bottom-left corner (`src/hud/layout.ts`).
 
 ### How the sky works
 
@@ -119,6 +119,6 @@ One 16 m segment of body comes from Blender, in two versions: near, with every s
 
 ### Dev options
 
-In a dev build (`npm start` or `npm run dev`), a **dev tools** panel sits at the top right, folded. The ` key (above Tab) shows and hides it; **Close** removes it altogether, to play with nothing in the way, and a reload brings it back. Its sliders change the game while it runs: the distance along the run (and so the sunset), the HUD's curve, the head's look, the sun, the exposure, the sun's beams, the drift of the far clouds, the sea of clouds, the wisps, the run's speeds and the camera. What you change is kept in your browser across reloads (the title says how many values differ from the code); **Copy changed values** puts them on the clipboard as `export const` lines to paste into `src/constants/`, and **Reset all** goes back to the code. It also holds the run still and shows the frame rate, draw calls and triangles. A production build does not contain it.
+In a dev build (`npm start` or `npm run dev`), a **dev tools** panel sits at the top right, folded. The ` key (above Tab) shows and hides it; **Close** removes it altogether, to play with nothing in the way, and a reload brings it back. Its sliders change the game while it runs: the distance along the run (and so the sunset), the head's look, the sun, the exposure, the sun's beams, the drift of the far clouds, the sea of clouds, the wisps, the run's speeds and the camera. What you change is kept in your browser across reloads (the title says how many values differ from the code); **Copy changed values** puts them on the clipboard as `export const` lines to paste into `src/constants/`, and **Reset all** goes back to the code. It also holds the run still and shows the frame rate, draw calls and triangles. A production build does not contain it.
 
 The address bar can also hold the run still: `?d=0.34&v=12&b=0.2` shows 34% distance, 12 m/s and a slight lean, with time stopped, so the picture is the same on every load (`?d=0.65` shows the sun on the horizon, `?d=1` the afterglow; the dusk clouds finish baking a few seconds after load). `?look=70,10` turns the camera 70 degrees right and 10 up, to look round the sky.

@@ -6,21 +6,17 @@ import {
   type ShaderMaterial,
 } from "three";
 import { LAYER_FRAG, canvasTexture, hudMaterial } from "./gl";
-import { anchorX, bend, bendMax } from "./layout";
+import { anchorX, toScreen } from "./layout";
 import type { Anchor, Box, Painter, View } from "./types";
-
-/** A layer is cut into columns about this wide (design pixels), so it can follow the mask's bend. */
-const COLUMN = 24;
 
 const point = { x: 0, y: 0 };
 
 /**
- * One painted texture on a strip of the mask.
+ * One painted texture on a strip of the HUD.
  *
  * `box` is its area of the design; `wide` stretches it to the full width of the screen instead. The texture is
- * painted when the layer is laid out, and again whenever `repaint` is called, never per frame. Its mesh is a row
- * of columns bent to the mask's curve (`layout.ts`); the bend only changes with x, so one row is enough. It is
- * painted at the size of the mask's largest part, so it stays sharp where the bend enlarges it.
+ * painted when the layer is laid out, and again whenever `repaint` is called, never per frame, at the screen's own
+ * resolution; its mesh is one quad placed on the screen (`layout.ts`).
  */
 export class Layer {
   readonly canvas = document.createElement("canvas");
@@ -58,7 +54,7 @@ export class Layer {
     this.left = this.wide ? this.screenLeft : this.box[0];
     this.top = this.box[1];
     const right = this.wide ? this.screenLeft + v.wd : this.box[2];
-    this.scale = v.k * bendMax(v);
+    this.scale = v.k;
     canvas.width = Math.max(1, Math.ceil((right - this.left) * this.scale));
     canvas.height = Math.max(
       1,
@@ -67,31 +63,28 @@ export class Layer {
     // A resized canvas needs a fresh GPU texture.
     this.texture.dispose();
 
-    // The mesh covers exactly what the canvas holds, cut into columns and bent.
+    // The mesh covers exactly what the canvas holds: one quad, its corners placed on the screen.
     const width = canvas.width / this.scale;
     const height = canvas.height / this.scale;
-    const columns = Math.max(1, Math.ceil(width / COLUMN));
-    const positions = new Float32Array((columns + 1) * 2 * 3);
-    const uvs = new Float32Array((columns + 1) * 2 * 2);
-    const index: number[] = [];
-    for (let i = 0; i <= columns; i++) {
-      const f = i / columns;
-      const x = this.left + width * f;
-      bend(v, this.anchor, x, this.top, point);
-      positions.set([point.x, point.y, 0], i * 6);
-      bend(v, this.anchor, x, this.top + height, point);
-      positions.set([point.x, point.y, 0], i * 6 + 3);
-      // The texture's top row is v = 1.
-      uvs.set([f, 1, f, 0], i * 4);
-      if (i < columns) {
-        const a = i * 2;
-        index.push(a, a + 2, a + 3, a, a + 3, a + 1);
-      }
-    }
+    const positions = new Float32Array(12);
+    const corners = [
+      [this.left, this.top],
+      [this.left + width, this.top],
+      [this.left, this.top + height],
+      [this.left + width, this.top + height],
+    ];
+    corners.forEach(([x, y], i) => {
+      toScreen(v, this.anchor, x, y, point);
+      positions.set([point.x, point.y, 0], i * 3);
+    });
     const geometry = new BufferGeometry();
     geometry.setAttribute("position", new BufferAttribute(positions, 3));
-    geometry.setAttribute("uv", new BufferAttribute(uvs, 2));
-    geometry.setIndex(index);
+    // The texture's top row is v = 1.
+    geometry.setAttribute(
+      "uv",
+      new BufferAttribute(new Float32Array([0, 1, 1, 1, 0, 0, 1, 0]), 2),
+    );
+    geometry.setIndex([0, 2, 3, 0, 3, 1]);
     this.mesh.geometry.dispose();
     this.mesh.geometry = geometry;
 

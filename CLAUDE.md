@@ -29,7 +29,8 @@ Setup, scripts and the map of the code are in [README.md](README.md).
   render pass and owns what changes (speed, distance, needle, lit key caps).
 - **The HUD is a simple, open-world HUD, no mask** (owner's decision, 2026-11-16: the helmet mask went with the move
   to an open-world feel):
-  - No glass, frame or panels: each piece floats over the world with only a soft shade behind it, to read against
+  - No glass, frame or panels: the pieces float over the world. One soft shade darkens the whole top of the screen
+    (not ovals behind single pieces: those looked odd, owner 2026-11-16), so the top's read-outs read against
     a bright sky.
   - Speed top left, distance (to the head) top right, balance in the middle at the top, key hints bottom left (one
     row a move, so longer translations just run on). No time read-out.
@@ -39,9 +40,8 @@ Setup, scripts and the map of the code are in [README.md](README.md).
   - No box-like marks that read as a missing icon (a red seal square was mistaken for one): draw a small icon that
     says what it is (a cloud scroll for speed, a serpent for distance).
   - Not brass, lacquer or heavy ornament (tried once, rejected).
-  - Curved, as some game HUDs are (the owner pointed at Cyberpunk 2077's, for the curve, not its style): bent as
-    if on a curved screen round the player (`hud/layout.ts`, strength `HUD_CURVE`, also a slider in the dev
-    tools). The middle keeps the design's size and the sides grow. Every piece is placed through the same bend.
+  - Flat: no curve. A bend like a curved screen was tried (Cyberpunk 2077's HUD as the reference) and dropped by
+    the owner (2026-11-16) as not worth it.
   - Not built yet, on purpose: a pause button and dragon figures on the dial.
 
 ### How the code is organised

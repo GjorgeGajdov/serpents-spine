@@ -2,8 +2,8 @@
  * The run: how far it is and how fast the player goes. Placeholder numbers until the real movement is built.
  */
 
-/** How far it is from the serpent's tail to its head, in metres: about five minutes at an easy run. */
-export const RUN_LENGTH = 2400;
+/** How far it is from the serpent's tail to its head, in metres: about two minutes at an easy run (less flat out). */
+export const RUN_LENGTH = 1000;
 
 /** Metres a second: the default run, and holding W (flat out). Nothing slows the run down. */
 export const SPEED_RUN = 8;

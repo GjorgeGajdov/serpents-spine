@@ -2,7 +2,7 @@ import { type CanvasTexture, Group, Mesh, type ShaderMaterial } from "three";
 import { DIAL_CX, DIAL_CY, DIAL_HALF, NEEDLE_MARGIN } from "../constants";
 import { NEEDLE_BOX, paintNeedle } from "./art/dial";
 import { LAYER_FRAG, canvasTexture, hudMaterial, quad } from "./gl";
-import { bend, bendScale } from "./layout";
+import { toScreen } from "./layout";
 import type { View } from "./types";
 
 const point = { x: 0, y: 0 };
@@ -10,9 +10,7 @@ const point = { x: 0, y: 0 };
 /**
  * The balance dial's needle: one painted quad hanging from a pivot at the dial's centre, turned each frame.
  *
- * It is painted at twice the screen's resolution, because turning it resamples the texture anyway. The dial sits
- * in the middle of the screen, where the mask's bend is nearly even, so the needle keeps to the dial's arc by
- * turning rigidly about the pivot.
+ * It is painted at twice the screen's resolution, because turning it resamples the texture anyway.
  */
 export class Needle {
   /** Add this to the HUD's root. */
@@ -46,9 +44,9 @@ export class Needle {
     this.texture.needsUpdate = true;
 
     // The pivot sits at the dial's centre; the quad is placed relative to it, in screen pixels.
-    bend(v, "top", DIAL_CX, DIAL_CY, point);
+    toScreen(v, "top", DIAL_CX, DIAL_CY, point);
     this.pivot.position.set(point.x, point.y, 0);
-    const size = (v.k / v.dpr) * bendScale(v, "top", DIAL_CX);
+    const size = v.k / v.dpr;
     this.mesh.position.set((x0 - DIAL_CX) * size, (y0 - DIAL_CY) * size, 0);
     this.mesh.scale.set((x1 - x0) * size, (y1 - y0) * size, 1);
   }

@@ -4,19 +4,12 @@ import type { WebGLRenderer } from "three";
 export type Settings = Record<string, number | number[]>;
 
 /** The parts of the game whose settings the dev tools change. */
-export type Group =
-  | "game"
-  | "run"
-  | "head"
-  | "hands"
-  | "serpent"
-  | "sky"
-  | "hud";
+export type Group = "game" | "run" | "head" | "hands" | "serpent" | "sky";
 
 /** What the dev tools can reach in the running game. */
 export interface DevTarget {
   renderer: WebGLRenderer;
-  /** Each part's settings (Game, Runner, Head, Serpent, Sky, Hud). */
+  /** Each part's settings (Game, Runner, Head, Serpent, Sky). */
   settings: Record<Group, Settings>;
   /** Put a group's changed settings to work (some parts read theirs every frame and need nothing). */
   apply(group: Group): void;

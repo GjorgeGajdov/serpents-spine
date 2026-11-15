@@ -1,13 +1,9 @@
 /**
  * The HUD's design: the screen it is drawn for, the balance dial's geometry, the colours and the type.
  *
- * The HUD is a mask the player looks through: dark, slightly see-through glass round the edges of the view,
- * with instruments projected on it. The rules of the design:
- * - The mask is symmetrical: the right half mirrors the left, top and bottom.
- * - Its edges are clean curves.
- * - Between the brow and the two wings there is nothing: fully see-through.
- * - The instruments are a visor read-out in the game's Chinese dress: jade for what is well, pale gold for the
- *   lettering, cinnabar red for accents and danger, a key-fret border, chevrons like scales for the bars.
+ * The HUD is a simple one, with no mask or frame: the read-outs float over the world, each with a soft shade behind
+ * it. They are dressed in the game's Chinese style: jade for what is well, pale gold for the lettering, cinnabar red
+ * for accents and danger, a key-fret border, chevrons like scales for the bars.
  */
 
 /**
@@ -16,12 +12,6 @@
  */
 export const DESIGN_W = 1672;
 export const DESIGN_H = 941;
-
-/**
- * How strongly the mask is bent round the player's face, like a curved monitor: things at the left and right
- * edges of the screen are drawn this much larger than things in the middle (0.32 is 32%). 0 is flat.
- */
-export const HUD_CURVE = 0.32;
 
 /** The balance dial is a ring around this centre, far below the top of the design's screen. */
 export const DIAL_CX = 836;

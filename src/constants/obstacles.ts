@@ -8,10 +8,10 @@
 export const OBSTACLES_FILE = "models/obstacles.glb";
 
 /** Where the first obstacle stands, in metres from the tail. */
-export const OBSTACLE_FIRST = 150;
+export const OBSTACLE_FIRST = 80;
 /** The gap between obstacles, in metres: at the tail, and at the head (it closes steadily between). */
-export const OBSTACLE_GAP_START = 110;
-export const OBSTACLE_GAP_END = 40;
+export const OBSTACLE_GAP_START = 75;
+export const OBSTACLE_GAP_END = 35;
 /** How far before the end of the run the last obstacle may stand, in metres. */
 export const OBSTACLE_END_CLEAR = 60;
 
