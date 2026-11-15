@@ -12,8 +12,8 @@ export const HANDS_FILE = "models/hands.glb";
  * below the eyes, and how far ahead. The forearms come up into view from the bottom corners.
  */
 export const HANDS_X = 0.21;
-export const HANDS_Y = -0.17;
-export const HANDS_Z = 0.27;
+export const HANDS_Y = -0.2;
+export const HANDS_Z = 0.235;
 /**
  * The arm swing, a calm jog: how far each hand swings forward and back, and how far it rises as it comes forward
  * (metres), and how many swings a second at an easy run. Faster running swings only a little faster and wider.
