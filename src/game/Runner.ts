@@ -194,7 +194,7 @@ export class Runner {
     run.speed = this.falling >= 0 ? this.fallSpeed : this.speed;
     run.balance = this.balance.value;
     const h = this.handsState;
-    h.stride = this.stride * 0.5;
+    h.stride = this.stride;
     h.pace = this.speed / s.SPEED_RUN;
     h.balance = this.balance.value;
     h.falling = this.falling;

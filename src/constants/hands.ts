@@ -1,25 +1,32 @@
 /**
- * The player's hands: armoured gauntlets built in Blender (tools/blender/hands.py), held in front of the eyes and
- * posed from code (game/Hands.ts).
+ * The player's hands: bare hands with leather bracers and red sleeves, built in Blender (tools/blender/hands.py) and
+ * posed from code (game/Hands.ts). Distances are metres in the camera's space: x right, y up, z back (so ahead is
+ * negative z).
  */
 
 /** The hands, built by tools/blender/hands.py. */
 export const HANDS_FILE = "models/hands.glb";
 
 /**
- * Where the hands are held, in metres from the eyes: how far below, how far ahead, and how far apart each wrist is
- * from the middle; and how far the forearms are tilted up from level (radians), so the elbows fall away below the
- * view and only the hands and the ends of the forearms show.
+ * Where the wrists are held while running, at the middle of the arm swing: how far out from the middle, how far
+ * below the eyes, and how far ahead. The forearms come up into view from the bottom corners.
  */
-export const HANDS_DOWN = 0.175;
-export const HANDS_AHEAD = 0.36;
-export const HANDS_APART = 0.15;
-export const HANDS_TILT = 0.3;
-/** How far the wrists bend back down (radians), so the hands are held about level. */
-export const HANDS_WRIST = 0.12;
-/** How far the fingers curl at rest, a joint (radians): a loose, ready hand. */
-export const HANDS_CURL = 0.3;
-/** How far the arms pump as the player runs (radians at an easy run). */
-export const HANDS_SWING = 0.14;
-/** How far the arms go out against a lean (radians at the end of the dial). */
-export const HANDS_BRACE = 0.5;
+export const HANDS_X = 0.21;
+export const HANDS_Y = -0.17;
+export const HANDS_Z = 0.27;
+/**
+ * The runner's arm swing, at an easy run (it grows with speed): how far each hand swings forward and back, and how
+ * far it rises as it comes forward (metres).
+ */
+export const HANDS_SWING = 0.075;
+export const HANDS_LIFT = 0.055;
+/** How far the hands are turned palms-in (radians; 0 is palms down; negative turns the thumbs up), as a runner holds them. */
+export const HANDS_ROLL = -1.15;
+/** How closed the hands are while running: a loose fist (radians a finger joint). */
+export const HANDS_FIST = 0.95;
+/**
+ * Balancing: from this much of the way to the end of the dial, the arms go out to the sides and up, palms down,
+ * fingers open; this far (metres) at the end.
+ */
+export const HANDS_BRACE_FROM = 0.5;
+export const HANDS_BRACE = 0.14;

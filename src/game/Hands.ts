@@ -2,29 +2,31 @@ import {
   type Bone,
   Group,
   type Material,
+  Matrix4,
   type Mesh,
-  type MeshStandardMaterial,
+  Object3D,
   Quaternion,
   Vector3,
 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import {
-  HANDS_AHEAD,
-  HANDS_APART,
   HANDS_BRACE,
-  HANDS_CURL,
-  HANDS_DOWN,
+  HANDS_BRACE_FROM,
   HANDS_FILE,
+  HANDS_FIST,
+  HANDS_LIFT,
+  HANDS_ROLL,
   HANDS_SWING,
-  HANDS_TILT,
-  HANDS_WRIST,
+  HANDS_X,
+  HANDS_Y,
+  HANDS_Z,
 } from "../constants";
 
 /** What the hands show, each frame (the runner's state). */
 export interface HandsState {
-  /** The stride's phase, in radians: the arms pump with it. */
+  /** The stride's phase, in radians: one arm swing a full turn (two steps). */
   stride: number;
-  /** Running speed over an easy run's: the pump grows with it. */
+  /** Running speed over an easy run's: the swing grows with it. */
   pace: number;
   /** The balance, -1 (falling left) to 1 (falling right). */
   balance: number;
@@ -33,43 +35,80 @@ export interface HandsState {
 }
 
 const FINGERS = ["index", "middle", "ring", "little"] as const;
-const SIDES = ["R", "L"] as const;
-/** A bone turned about this axis (its own -x, as exported) by a positive angle bends down, toward the palm. */
-const DOWN = new Vector3(-1, 0, 0);
-const Z = new Vector3(0, 0, 1);
+/** How far each finger closes in a fist, relative to the others: the little finger curls most. */
+const FINGER_CLOSE = { index: 0.85, middle: 1.0, ring: 1.05, little: 1.12 };
+/** How much of a finger's curl each of its joints takes. */
+const JOINT_SHARE = [0.75, 1.15, 0.7];
+const SIDES = [
+  { name: "R", sign: 1 },
+  { name: "L", sign: -1 },
+] as const;
+/** The forearm's length, as built. */
+const FOREARM = 0.3;
+const Z_AXIS = new Vector3(0, 0, 1);
 
-/** Scratch values, so nothing is allocated per frame. */
-const turn = new Quaternion();
-const spin = new Quaternion();
-
-/** One posed bone: the bone, and its pose as built (the code's turns are applied on top). */
+/** One posed bone: the bone, its pose as built, and the axes it bends about, in its own space. */
 interface Posed {
   bone: Bone;
   rest: Quaternion;
+  /** Curling toward the palm. */
+  curl: Vector3;
+  /** Spreading away from the middle finger (zero for the middle finger and the thumb). */
+  spread: Vector3;
+}
+
+/** Scratch values, so nothing is allocated per frame. */
+const turn = new Quaternion();
+const turn2 = new Quaternion();
+const rollTurn = new Quaternion();
+const forward = new Vector3();
+const wrist = new Vector3();
+const elbow = new Vector3();
+const axisX = new Vector3();
+const axisY = new Vector3();
+const axisZ = new Vector3();
+const UP = new Vector3(0, 1, 0);
+const matrix = new Matrix4();
+
+function smooth(a: number, b: number, x: number): number {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
 }
 
 /**
- * The player's hands: two armoured gauntlets from Blender (tools/blender/hands.py), held in front of the eyes,
- * riding with the camera, and posed from code each frame: loose and ready while running, the arms pumping with
- * the stride, going out against a lean, flailing open in a fall.
+ * The player's hands, from Blender (tools/blender/hands.py): bare hands, leather bracers, red sleeves. They ride
+ * with the camera and are posed from code each frame:
+ * - running: a runner's arm swing, the arms alternating forward and back with the stride, hands in a loose fist
+ *   held palms-in, coming up into view from the bottom corners;
+ * - near a fall: the arms go out to the sides, palms down, fingers opening, to balance;
+ * - falling: the arms fly up and out, hands open, flailing.
+ *
+ * Each arm hangs from a pivot at its elbow, placed in the camera's space; the fingers bend about axes worked out
+ * from the model itself, so the pose does not depend on how the bones were rolled.
  *
  * Add `object` to the camera. Its tunable numbers are in `settings`, read every frame.
  */
 export class Hands {
   readonly settings = {
-    HANDS_DOWN,
-    HANDS_AHEAD,
-    HANDS_APART,
-    HANDS_TILT,
-    HANDS_WRIST,
-    HANDS_CURL,
+    HANDS_X,
+    HANDS_Y,
+    HANDS_Z,
     HANDS_SWING,
+    HANDS_LIFT,
+    HANDS_ROLL,
+    HANDS_FIST,
+    HANDS_BRACE_FROM,
     HANDS_BRACE,
   };
   readonly object = new Group();
   readonly ready: Promise<void>;
   private bones = new Map<string, Posed>();
+  private pivots: Object3D[] = [];
   private materials: Material[] = [];
+  /** Eased values, so the pose never jumps. */
+  private brace = 0;
+  private flail = 0;
+  private last = -1;
 
   constructor() {
     this.ready = this.load();
@@ -77,89 +116,198 @@ export class Hands {
 
   private async load() {
     const gltf = await new GLTFLoader().loadAsync(HANDS_FILE);
+    this.object.add(gltf.scene);
+    this.object.updateMatrixWorld(true);
     gltf.scene.traverse((o) => {
-      if ((o as Bone).isBone) {
-        this.bones.set(o.name, { bone: o as Bone, rest: o.quaternion.clone() });
-      }
-      if ((o as Mesh).isMesh) {
-        const mesh = o as Mesh;
-        // Close to the eyes and always in view: never culled, and drawn over the world's far parts.
+      const mesh = o as Mesh;
+      if (mesh.isMesh) {
+        // Close to the eyes and always in view.
         mesh.frustumCulled = false;
-        this.materials.push(mesh.material as MeshStandardMaterial);
+        this.materials.push(mesh.material as Material);
       }
     });
-    this.object.add(gltf.scene);
-  }
 
-  /** Turn a bone from its built pose by `angle` radians about its own `axis`. */
-  private pose(name: string, axis: Vector3, angle: number, extra?: Quaternion) {
-    const posed = this.bones.get(name);
-    if (!posed) return;
-    turn.setFromAxisAngle(axis, angle);
-    posed.bone.quaternion.copy(posed.rest).multiply(turn);
-    if (extra) posed.bone.quaternion.multiply(extra);
-  }
-
-  /** Each frame: hold and pose the hands for the runner's state, `seconds` being the clock. */
-  update(state: HandsState, seconds: number) {
-    const s = this.settings;
-    // Held in front of the eyes, the forearms tilted up so the elbows fall away below the view.
-    this.object.position.set(0, -s.HANDS_DOWN, -s.HANDS_AHEAD);
-    this.object.rotation.set(s.HANDS_TILT, 0, 0);
-
-    const falling = state.falling >= 0;
-    const flail = falling ? Math.min(1, state.falling / 0.35) : 0;
+    // The axes each joint bends about, found from the model as built: the palm faces -y, the fingers point -z.
+    const palm = new Vector3(0, -1, 0);
+    const world = new Quaternion();
+    const head = new Vector3();
+    const tail = new Vector3();
     for (const side of SIDES) {
-      const sign = side === "R" ? 1 : -1;
-      // The arm on the side the player leans toward drops; the other lifts and goes out: bracing.
-      const brace = state.balance * sign * s.HANDS_BRACE;
-      // The arms pump with the stride, opposite each other, more the faster the run.
-      const pump =
-        Math.sin(state.stride + (side === "R" ? 0 : Math.PI)) *
-        s.HANDS_SWING *
-        Math.min(1.6, state.pace);
-      // In a fall, the arms fly up and out, waving.
-      const wave = flail * (0.9 + 0.25 * Math.sin(seconds * 9 + sign));
-      spin.setFromAxisAngle(Z, sign * (-0.25 * brace - 0.6 * flail));
-      this.pose(`forearm_${side}`, DOWN, pump + 0.2 * brace - wave, spin);
-      this.pose(
-        `hand_${side}`,
-        DOWN,
-        s.HANDS_WRIST - 0.15 * Math.abs(brace) - 0.5 * flail,
-      );
+      const middle = gltf.scene.getObjectByName(
+        `middle_${side.name}_1`,
+      ) as Bone;
+      const middleX = middle.getWorldPosition(new Vector3()).x;
+      const names = [`hand_${side.name}`];
+      for (const f of FINGERS)
+        for (let j = 1; j <= 3; j++) names.push(`${f}_${side.name}_${j}`);
+      for (let j = 1; j <= 3; j++) names.push(`thumb_${side.name}_${j}`);
+      for (const name of names) {
+        const bone = gltf.scene.getObjectByName(name) as Bone;
+        bone.getWorldPosition(head);
+        const child = bone.children.find((c) => (c as Bone).isBone);
+        if (child) child.getWorldPosition(tail);
+        else bone.localToWorld(tail.set(0, 0.02, 0));
+        const along = tail.clone().sub(head).normalize();
+        // Curl: about the axis across the finger, the way that brings its tip toward the palm.
+        const toward = palm.clone();
+        // The thumb folds in across the palm, toward the fingers.
+        if (name.startsWith("thumb"))
+          toward.add(new Vector3(side.sign, 0, 0)).normalize();
+        const curl = new Vector3().crossVectors(along, toward).normalize();
+        if (
+          along.clone().applyAxisAngle(curl, 0.1).dot(toward) <
+          along.dot(toward)
+        )
+          curl.negate();
+        // Spread: about the palm's normal, away from the middle finger.
+        const out =
+          name.startsWith("thumb") || name.startsWith("hand")
+            ? 0
+            : Math.sign(head.x - middleX);
+        const spread = palm.clone();
+        if (
+          out !== 0 &&
+          along.clone().applyAxisAngle(spread, 0.1).x * out < along.x * out
+        )
+          spread.negate();
+        bone.getWorldQuaternion(world);
+        const inverse = world.invert();
+        this.bones.set(name, {
+          bone,
+          rest: bone.quaternion.clone(),
+          curl: curl.applyQuaternion(inverse).normalize(),
+          spread:
+            out === 0
+              ? new Vector3()
+              : spread.applyQuaternion(inverse).normalize(),
+        });
+      }
+    }
 
-      // Fingers: loose and ready; spread open in a fall.
-      const curl =
-        s.HANDS_CURL * (1 - 0.85 * flail) +
-        0.06 * Math.sin(seconds * 1.3 + sign);
-      for (const finger of FINGERS) {
-        for (let joint = 1; joint <= 3; joint++) {
-          this.pose(
-            `${finger}_${side}_${joint}`,
-            DOWN,
-            curl * (joint === 1 ? 0.8 : 1),
+    // Each arm hangs from a pivot at its elbow, in the hands' (the camera's) space.
+    for (const side of SIDES) {
+      const forearm = gltf.scene.getObjectByName(
+        `forearm_${side.name}`,
+      ) as Bone;
+      const pivot = new Object3D();
+      forearm.getWorldPosition(pivot.position);
+      this.object.worldToLocal(pivot.position);
+      this.object.add(pivot);
+      pivot.updateMatrixWorld(true);
+      pivot.attach(forearm);
+      this.pivots.push(pivot);
+    }
+  }
+
+  /** Bend a bone from its built pose: `curl` toward the palm, `spread` away from the middle finger (radians). */
+  private bend(name: string, curl: number, spread = 0) {
+    const p = this.bones.get(name);
+    if (!p) return;
+    turn.setFromAxisAngle(p.curl, curl);
+    turn2.setFromAxisAngle(p.spread, spread);
+    p.bone.quaternion.copy(p.rest).multiply(turn2).multiply(turn);
+  }
+
+  /** Stand an arm's pivot at `at`, its forearm pointing along `dir`, turned `roll` radians about it. */
+  private place(pivot: Object3D, at: Vector3, dir: Vector3, roll: number) {
+    // As built, a forearm points along -z with the back of the hand up (+y).
+    axisZ.copy(dir).negate();
+    axisX.crossVectors(UP, axisZ).normalize();
+    axisY.crossVectors(axisZ, axisX);
+    pivot.quaternion.setFromRotationMatrix(
+      matrix.makeBasis(axisX, axisY, axisZ),
+    );
+    rollTurn.setFromAxisAngle(Z_AXIS, roll);
+    pivot.quaternion.multiply(rollTurn);
+    pivot.position.copy(at);
+  }
+
+  /** Each frame: hold and pose the hands for the runner's state; `seconds` is the clock. */
+  update(state: HandsState, seconds: number) {
+    if (this.pivots.length === 0) return;
+    const s = this.settings;
+    const dt =
+      this.last < 0 ? 0 : Math.min(0.1, Math.max(0, seconds - this.last));
+    this.last = seconds;
+    const falling = state.falling >= 0;
+    const danger = smooth(s.HANDS_BRACE_FROM, 1, Math.abs(state.balance));
+    this.brace +=
+      ((falling ? 0 : danger) - this.brace) * (1 - Math.exp(-dt * 8));
+    this.flail += ((falling ? 1 : 0) - this.flail) * (1 - Math.exp(-dt * 5));
+    const pace = Math.min(1.6, Math.max(0, state.pace));
+
+    for (let i = 0; i < SIDES.length; i++) {
+      const { name, sign } = SIDES[i];
+      // The swing: the right arm forward as the left goes back. Forward is up into view.
+      const swing = Math.sin(state.stride + (sign > 0 ? 0 : Math.PI));
+      const calm = Math.max(0, 1 - 0.7 * this.brace - this.flail);
+      const fwd = swing * s.HANDS_SWING * pace * calm;
+      const rise = Math.max(0, swing) * s.HANDS_LIFT * pace * calm;
+      // Bracing: out to the sides and up, more on the side away from the lean (the arm that counters it).
+      const counter = 1 + 0.6 * Math.sign(state.balance) * -sign;
+      const out = this.brace * s.HANDS_BRACE * counter;
+      // Flailing: up and out into view, waving.
+      const wave = Math.sin(seconds * 8 + sign * 1.3);
+      wrist.set(
+        sign *
+          (s.HANDS_X +
+            out +
+            this.flail * (0.1 + 0.03 * wave) -
+            0.02 * Math.max(0, swing) * pace * calm),
+        s.HANDS_Y + rise + out * 0.5 + this.flail * (0.17 + 0.05 * wave),
+        -s.HANDS_Z - fwd - this.flail * 0.04,
+      );
+      // The forearm comes from the elbow below, outside and behind; steeper as the arm swings forward.
+      forward
+        .set(
+          -sign * (0.32 - 0.25 * this.brace),
+          0.5 + 0.25 * Math.max(0, swing) * calm + 0.3 * this.flail,
+          -0.8,
+        )
+        .normalize();
+      elbow.copy(wrist).addScaledVector(forward, -FOREARM);
+      // Palms in while running (thumbs up); palms down to balance; open toward the front in a fall.
+      const roll =
+        s.HANDS_ROLL * (1 - this.brace) * (1 - this.flail) +
+        this.flail * 0.4 +
+        0.1 * swing * pace * calm;
+      this.place(this.pivots[i], elbow, forward, sign * roll);
+
+      // The wrist flexes a little with the swing.
+      this.bend(
+        `hand_${name}`,
+        0.15 - 0.12 * swing * pace * calm - 0.25 * this.flail,
+      );
+      // Fingers: a loose fist running, opening to balance, spread wide in a fall; each a little different.
+      const fist = s.HANDS_FIST * (1 - 0.75 * this.brace) * (1 - this.flail);
+      const spread = 0.05 + 0.12 * this.brace + 0.22 * this.flail;
+      for (const f of FINGERS) {
+        const own = FINGER_CLOSE[f];
+        const twitch = 0.04 * Math.sin(seconds * (1.7 + own) + own * 5);
+        const open = this.flail * 0.25 * Math.sin(seconds * 11 + own * 3);
+        for (let j = 0; j < 3; j++) {
+          this.bend(
+            `${f}_${name}_${j + 1}`,
+            (fist * own + twitch) * JOINT_SHARE[j] + 0.12 + open,
+            j === 0 ? spread : 0,
           );
         }
       }
-      for (let joint = 1; joint <= 3; joint++) {
-        this.pose(`thumb_${side}_${joint}`, DOWN, curl * 0.45);
-      }
-    }
-    // Each arm this far from the middle (the arms' root bones; the rest follow).
-    const rightArm = this.bones.get("forearm_R");
-    const leftArm = this.bones.get("forearm_L");
-    if (rightArm && leftArm) {
-      rightArm.bone.position.x = s.HANDS_APART;
-      leftArm.bone.position.x = -s.HANDS_APART;
+      // The thumb rests along the curled index finger, or opens out.
+      const thumb =
+        0.35 * (fist / Math.max(0.01, s.HANDS_FIST)) * (1 - this.flail);
+      this.bend(`thumb_${name}_1`, 0.25 * thumb);
+      this.bend(`thumb_${name}_2`, 0.6 * thumb);
+      this.bend(`thumb_${name}_3`, 0.4 * thumb + 0.1);
     }
   }
 
-  /** For the sun's shafts: the hands are left out of the mask (they are too close to cast beams). */
+  /** For the sun's shafts: the hands are left out of the mask (too close to cast beams). */
   setMask(on: boolean) {
     this.object.visible = !on;
   }
 
   dispose() {
-    for (const m of this.materials) m.dispose();
+    for (const mat of this.materials) mat.dispose();
   }
 }

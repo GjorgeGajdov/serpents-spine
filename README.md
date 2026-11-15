@@ -33,7 +33,7 @@ Dependencies are pinned to exact versions, and `.npmrc` refuses any package vers
 
 ## Models
 
-The serpent's body segment is built in Blender by a script (`tools/blender/serpent.py`) and exported to `public/models/serpent-segment.glb`. The script models a light tube, carves real overlapping scales into a heavy copy, bakes the copy's colour, roughness and relief onto the tube as textures (then drops the copy), and adds the golden spikes; the segment tiles, so the game repeats it along the serpent. The head is built by `tools/blender/serpent_head.py` (`public/models/serpent-head.glb`): a long scaled skull with heavy brows, amber eyes, teeth, golden antler horns, a mane, cheek frills and whiskers, and a hinged jaw with a golden beard. Its neck is the body's circle, so it joins the last segment. The player's hands are built by `tools/blender/hands.py` (`public/models/hands.glb`): two armoured gauntlets in the HUD's dress (teal-black lacquer plates with gold rims over a dark leather glove, a jade stone on the back of each hand and on each bracer, cinnabar cord at the wrists, gold claw tips), on a skeleton of 38 bones that the game poses from code. Its optional second argument renders preview images.
+The serpent's body segment is built in Blender by a script (`tools/blender/serpent.py`) and exported to `public/models/serpent-segment.glb`. The script models a light tube, carves real overlapping scales into a heavy copy, bakes the copy's colour, roughness and relief onto the tube as textures (then drops the copy), and adds the golden spikes; the segment tiles, so the game repeats it along the serpent. The head is built by `tools/blender/serpent_head.py` (`public/models/serpent-head.glb`): a long scaled skull with heavy brows, amber eyes, teeth, golden antler horns, a mane, cheek frills and whiskers, and a hinged jaw with a golden beard. Its neck is the body's circle, so it joins the last segment. The player's hands are built by `tools/blender/hands.py` (`public/models/hands.glb`), after the design's mockup: bare hands, a studded leather bracer at each wrist and a red cloth sleeve. Each hand's shape is built from overlapping parts (palm, pads, knuckles, tendons, fingers, fingertip pads), fused into one smooth skin with a voxel remesh, and weighted to its bones with blends across the joints so the fingers bend smoothly; the skin's colour and fine relief (pores, creases, veins) and the leather and cloth are baked into textures. Only the right hand is built; the left is its mirror. The game poses them from code. Its optional second argument renders preview images.
 
 To rebuild any of them (Blender 4.2 or later; a few seconds each):
 
@@ -58,7 +58,7 @@ src/
     Runner.ts         The player's run along the serpent's back, falls, and the camera
     Balance.ts        The balance: tipping, gusts and the serpent's lean against A and D
     Head.ts           The head, turned by the cursor
-    Hands.ts          The player's hands, held in view and posed from code
+    Hands.ts          The player's hands: a runner's arm swing, balancing, flailing in a fall
     World.ts          The world: the serpent under the sky, lit by the sun and the sky
     Serpent.ts        The serpent's body: one segment repeated along its path, bent on the GPU
     SerpentHead.ts    The serpent's head, at the end of the body, its jaw breathing
