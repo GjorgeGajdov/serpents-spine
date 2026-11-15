@@ -2,11 +2,16 @@ import { type PerspectiveCamera, Vector3 } from "three";
 import {
   BALANCE_DAMP,
   BALANCE_GUST,
+  BALANCE_LEAN_CURVE,
   BALANCE_PUSH,
   BALANCE_ROLL,
+  BALANCE_SHIFT,
+  BALANCE_SINK,
   BALANCE_SLOPE,
   BALANCE_SPEED_POWER,
   BALANCE_TIP,
+  BALANCE_TREMBLE,
+  BALANCE_TREMBLE_SIZE,
   CAMERA_PITCH,
   EYE_HEIGHT,
   FALL_DROP,
@@ -87,6 +92,11 @@ export class Runner {
     STEP_BOB,
     STEP_RATE,
     BALANCE_ROLL,
+    BALANCE_LEAN_CURVE,
+    BALANCE_SHIFT,
+    BALANCE_SINK,
+    BALANCE_TREMBLE,
+    BALANCE_TREMBLE_SIZE,
   };
   /** Metres a second, and metres travelled along the serpent since its tail. */
   speed = SPEED_RUN;
@@ -105,6 +115,8 @@ export class Runner {
   private fallSide = 1;
   /** The serpent's lean under the runner last frame, which tips the balance. */
   private roll = 0;
+  /** A clock for the tremble near the end of the dial. */
+  private shake = 0;
 
   /**
    * Advance by `dt` seconds. The run's state (speed, distance, balance) only moves while `live`: not on the
@@ -119,6 +131,7 @@ export class Runner {
       return;
     }
 
+    this.shake += dt * 36;
     if (this.falling >= 0) {
       this.fall(dt);
     } else {
@@ -167,20 +180,42 @@ export class Runner {
         : Math.abs(Math.sin(this.stride)) *
           s.STEP_BOB *
           Math.min(1, this.speed / s.SPEED_RUN);
+    // The lean: it grows with the balance, faster toward the end of the dial, so the view shows the danger the
+    // needle shows. The body shifts out over that side and sinks a little, as a body leaning out does.
+    const b = run.balance;
+    const lean = Math.sign(b) * Math.abs(b) ** s.BALANCE_LEAN_CURVE;
     camera.position
       .copy(under.centre)
-      .addScaledVector(under.up, track.radius + s.EYE_HEIGHT + bob);
+      .addScaledVector(
+        under.up,
+        track.radius + s.EYE_HEIGHT + bob - s.BALANCE_SINK * b * b,
+      )
+      .addScaledVector(under.right, s.BALANCE_SHIFT * lean);
     // Face the way the back runs, climbing and diving with it; look a little down the way ahead, lean into the
     // balance, and widen the view with speed.
     camera.rotation.y = Math.atan2(-under.forward.x, -under.forward.z);
     camera.rotation.x = Math.asin(under.forward.y) - s.CAMERA_PITCH * DEG;
     // Lean with the serpent as it banks into its turns, and with the balance.
-    camera.rotation.z = -under.roll - run.balance * s.BALANCE_ROLL;
+    camera.rotation.z = -under.roll - lean * s.BALANCE_ROLL;
+    // Near the end of the dial, a tremble: the warning before a fall.
+    const danger = Math.max(
+      0,
+      (Math.abs(b) - s.BALANCE_TREMBLE) / (1 - s.BALANCE_TREMBLE),
+    );
+    if (danger > 0 && this.falling < 0) {
+      const size = s.BALANCE_TREMBLE_SIZE * danger * danger;
+      camera.rotation.z += size * Math.sin(this.shake * 1.7);
+      camera.rotation.x += size * 0.6 * Math.sin(this.shake * 2.3 + 1);
+    }
 
     if (this.falling >= 0) {
       // Off the side: out past the flank, then down toward the clouds, tumbling the way of the fall.
       const f = this.falling;
-      const side = this.fallSide * (track.radius * 1.6) * smooth(0, 0.7, f);
+      // From the lean it fell from: already shifted out by BALANCE_SHIFT.
+      const side =
+        this.fallSide *
+        (track.radius * 1.6 - s.BALANCE_SHIFT) *
+        smooth(0, 0.7, f);
       camera.position.addScaledVector(under.right, side);
       camera.position.y -= s.FALL_DROP * (f / s.FALL_TIME) ** 2;
       camera.rotation.z -= this.fallSide * 1.4 * smooth(0, 1.2, f);

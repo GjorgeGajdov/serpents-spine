@@ -22,5 +22,15 @@ export const FOV_PER_SPEED = 0.6;
 /** How high a footfall lifts the camera, in metres, and how many strides a metre. */
 export const STEP_BOB = 0.05;
 export const STEP_RATE = 1.4;
-/** How far the camera rolls at full imbalance, in radians. */
-export const BALANCE_ROLL = 0.12;
+/**
+ * How the player leans as the balance goes: the view rolls up to BALANCE_ROLL radians at either end of the dial
+ * (growing faster toward the end, by the power BALANCE_LEAN_CURVE), the body shifts BALANCE_SHIFT metres out over
+ * that side and sinks BALANCE_SINK metres, and past BALANCE_TREMBLE of the way to the end the view trembles, up to
+ * BALANCE_TREMBLE_SIZE radians, as a warning.
+ */
+export const BALANCE_ROLL = 0.52;
+export const BALANCE_LEAN_CURVE = 1.4;
+export const BALANCE_SHIFT = 1.3;
+export const BALANCE_SINK = 0.45;
+export const BALANCE_TREMBLE = 0.6;
+export const BALANCE_TREMBLE_SIZE = 0.018;
