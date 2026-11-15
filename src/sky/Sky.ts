@@ -383,7 +383,7 @@ export class Sky {
     this.setSun(progress);
     this.seconds = seconds;
     this.wind.set(s.SEA_WIND_X * seconds, s.SEA_WIND_Z * seconds);
-    const turn = MathUtils.degToRad(s.CLOUD_DRIFT * seconds);
+    const turn = MathUtils.degToRad(s.CLOUD_DRIFT * progress);
     this.cloudTurn.set(Math.cos(turn), Math.sin(turn));
     this.wisps.update(seconds, s.SEA_WIND_X, s.SEA_WIND_Z);
     const fov = MathUtils.degToRad(camera.fov);

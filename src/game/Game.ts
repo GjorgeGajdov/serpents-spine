@@ -138,8 +138,6 @@ export class Game {
     if (options.hold) {
       this.held = true;
       run.distance = options.hold.distance;
-      // Stand where that distance is along the serpent.
-      this.runner.travelled = run.distance * this.runner.settings.RUN_LENGTH;
       run.speed = options.hold.speed;
       run.balance = options.hold.balance;
     }
@@ -221,10 +219,12 @@ export class Game {
     if (!this.showingDesign) {
       // The eye adapts as the light fades: the exposure rises toward dusk.
       const { EXPOSURE: start, EXPOSURE_END: end } = this.settings;
-      this.renderer.toneMappingExposure = start + (end - start) * this.sky.dusk;
+      // A fall darkens the view before the player is put back.
+      this.renderer.toneMappingExposure =
+        (start + (end - start) * this.sky.dusk) * (1 - this.runner.darkness);
     }
 
-    this.runner.update(dt, time, this.input, playing && !this.held);
+    this.runner.update(dt, this.input, playing && !this.held);
     this.runner.applyTo(this.camera, this.world.serpent);
     // The head turns on the frame's real time, so it can look round while a dev option holds the run still.
     this.head.update(frameDt, this.input.pointer);

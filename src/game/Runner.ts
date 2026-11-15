@@ -1,11 +1,17 @@
 import { type PerspectiveCamera, Vector3 } from "three";
 import {
+  BALANCE_DAMP,
+  BALANCE_GUST,
   BALANCE_PUSH,
-  BALANCE_RESPONSE,
   BALANCE_ROLL,
-  BALANCE_SWAY,
+  BALANCE_SLOPE,
+  BALANCE_SPEED_POWER,
+  BALANCE_TIP,
   CAMERA_PITCH,
   EYE_HEIGHT,
+  FALL_DROP,
+  FALL_RESTART_SPEED,
+  FALL_TIME,
   FOV_BASE,
   FOV_PER_SPEED,
   RUN_LENGTH,
@@ -16,6 +22,7 @@ import {
   STEP_BOB,
   STEP_RATE,
 } from "../constants";
+import { Balance } from "./Balance";
 import type { Input } from "./Input";
 import { run } from "./run";
 import type { SerpentFrame } from "./types";
@@ -38,12 +45,20 @@ const under: SerpentFrame = {
   roll: 0,
 };
 
+/** 0 below a, 1 above b, smooth between. */
+function smooth(a: number, b: number, x: number): number {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+}
+
 /**
  * The player's run along the serpent's back, and the camera that shows it.
  *
- * A placeholder: the player runs forward on their own, W speeds them up, S slows them, and the balance drifts and
- * is pushed by A and D. It exists so the HUD and the camera have something real to show; the proper movement
- * (jump, slide, grab, falling off) replaces it.
+ * The player runs forward on their own; W speeds them up and S slows them. They must keep their balance with A
+ * and D (Balance): the faster they run, the harder it is. If the balance reaches either end, they slide off that
+ * side and fall toward the clouds; the view darkens and they are put back on the serpent's back where they fell,
+ * slowed down, having lost no ground. (How falls and the end of the run work in the finished game is still open;
+ * jump, slide and grab are still to come.)
  */
 export class Runner {
   /**
@@ -55,9 +70,15 @@ export class Runner {
     SPEED_FAST,
     SPEED_SLOW,
     SPEED_RESPONSE,
-    BALANCE_SWAY,
+    BALANCE_TIP,
+    BALANCE_GUST,
+    BALANCE_SLOPE,
     BALANCE_PUSH,
-    BALANCE_RESPONSE,
+    BALANCE_DAMP,
+    BALANCE_SPEED_POWER,
+    FALL_TIME,
+    FALL_DROP,
+    FALL_RESTART_SPEED,
     RUN_LENGTH,
     CAMERA_PITCH,
     EYE_HEIGHT,
@@ -67,45 +88,85 @@ export class Runner {
     STEP_RATE,
     BALANCE_ROLL,
   };
-  /** Metres a second, and metres travelled since the start. */
+  /** Metres a second, and metres travelled along the serpent since its tail. */
   speed = SPEED_RUN;
   travelled = 0;
+  /**
+   * How dark the view is, 0 to 1, as a fall ends and the player is put back: the game lowers the camera's
+   * exposure by it.
+   */
+  darkness = 0;
+  private balance = new Balance(this.settings);
   private stride = 0;
   private fov = 0;
+  /** Seconds into a fall, or -1 when on the serpent's back. */
+  private falling = -1;
+  /** Which way the fall goes: -1 off the left side, 1 off the right. */
+  private fallSide = 1;
+  /** The serpent's lean under the runner last frame, which tips the balance. */
+  private roll = 0;
 
   /**
-   * Advance by `dt` seconds. `time` is the clock in milliseconds. The run's state (speed, distance, balance) is
-   * only written while `live`: not on the loading screen, and not when a dev option is holding it still.
+   * Advance by `dt` seconds. The run's state (speed, distance, balance) only moves while `live`: not on the
+   * loading screen, and not when a dev option is holding it still.
    */
-  update(dt: number, time: number, input: Input, live: boolean) {
+  update(dt: number, input: Input, live: boolean) {
     const s = this.settings;
-    let target = s.SPEED_RUN;
-    if (input.has("w")) target = s.SPEED_FAST;
-    else if (input.has("s")) target = s.SPEED_SLOW;
-    this.speed += (target - this.speed) * Math.min(1, dt * s.SPEED_RESPONSE);
-    // The run ends at the serpent's head (what happens there is still to come).
-    this.travelled = Math.min(s.RUN_LENGTH, this.travelled + this.speed * dt);
-    this.stride += dt * this.speed * s.STEP_RATE;
-    if (!live) return;
+    if (!live) {
+      // Held still (dev) or loading: show the run as it stands.
+      this.travelled = run.distance * s.RUN_LENGTH;
+      this.balance.value = run.balance;
+      return;
+    }
 
-    run.speed = this.speed;
-    // The faster the run, the sooner the head.
-    run.distance = Math.min(1, run.distance + (this.speed * dt) / s.RUN_LENGTH);
-    const push = (input.has("d") ? 1 : 0) - (input.has("a") ? 1 : 0);
-    const sway = Math.sin(time * 0.0009) * s.BALANCE_SWAY;
-    const aim = Math.max(-1, Math.min(1, sway + push * s.BALANCE_PUSH));
-    run.balance += (aim - run.balance) * Math.min(1, dt * s.BALANCE_RESPONSE);
+    if (this.falling >= 0) {
+      this.fall(dt);
+    } else {
+      let target = s.SPEED_RUN;
+      if (input.has("w")) target = s.SPEED_FAST;
+      else if (input.has("s")) target = s.SPEED_SLOW;
+      this.speed += (target - this.speed) * Math.min(1, dt * s.SPEED_RESPONSE);
+      // The run ends behind the serpent's head (what happens there is still to come).
+      this.travelled = Math.min(s.RUN_LENGTH, this.travelled + this.speed * dt);
+      this.stride += dt * this.speed * s.STEP_RATE;
+
+      const push = (input.has("d") ? 1 : 0) - (input.has("a") ? 1 : 0);
+      if (this.balance.update(dt, this.speed, this.roll, push)) {
+        this.falling = 0;
+        this.fallSide = Math.sign(this.balance.value) || 1;
+      }
+    }
+
+    // The distance is where the player is: the faster the run, the sooner the head (and the sunset).
+    run.distance = this.travelled / s.RUN_LENGTH;
+    run.speed = this.falling >= 0 ? 0 : this.speed;
+    run.balance = this.balance.value;
+  }
+
+  /** A fall in progress: the view darkens toward its end, then the player is put back on the serpent's back. */
+  private fall(dt: number) {
+    const s = this.settings;
+    this.falling += dt;
+    this.darkness = smooth(s.FALL_TIME * 0.55, s.FALL_TIME, this.falling);
+    if (this.falling < s.FALL_TIME) return;
+    this.falling = -1;
+    this.darkness = 0;
+    this.balance.reset();
+    this.speed = s.FALL_RESTART_SPEED;
   }
 
   /** Put the camera where the runner's eyes are: on the serpent's back, `travelled` metres along it. */
   applyTo(camera: PerspectiveCamera, track: Track) {
     const s = this.settings;
     track.place(this.travelled, under);
+    this.roll = under.roll;
     // Footfalls: the faster the run, the deeper the bob.
     const bob =
-      Math.abs(Math.sin(this.stride)) *
-      s.STEP_BOB *
-      Math.min(1, this.speed / s.SPEED_RUN);
+      this.falling >= 0
+        ? 0
+        : Math.abs(Math.sin(this.stride)) *
+          s.STEP_BOB *
+          Math.min(1, this.speed / s.SPEED_RUN);
     camera.position
       .copy(under.centre)
       .addScaledVector(under.up, track.radius + s.EYE_HEIGHT + bob);
@@ -115,6 +176,17 @@ export class Runner {
     camera.rotation.x = Math.asin(under.forward.y) - s.CAMERA_PITCH * DEG;
     // Lean with the serpent as it banks into its turns, and with the balance.
     camera.rotation.z = -under.roll - run.balance * s.BALANCE_ROLL;
+
+    if (this.falling >= 0) {
+      // Off the side: out past the flank, then down toward the clouds, tumbling the way of the fall.
+      const f = this.falling;
+      const side = this.fallSide * (track.radius * 1.6) * smooth(0, 0.7, f);
+      camera.position.addScaledVector(under.right, side);
+      camera.position.y -= s.FALL_DROP * (f / s.FALL_TIME) ** 2;
+      camera.rotation.z -= this.fallSide * 1.4 * smooth(0, 1.2, f);
+      camera.rotation.x -= 0.9 * smooth(0.2, 1.6, f);
+    }
+
     const fov =
       s.FOV_BASE + Math.min(this.speed, s.SPEED_FAST) * s.FOV_PER_SPEED;
     if (Math.abs(fov - this.fov) > 0.02) {

@@ -12,7 +12,27 @@ export const SPEED_SLOW = 3.5;
 /** How quickly the speed settles on a new target (larger is snappier). */
 export const SPEED_RESPONSE = 3;
 
-/** How far the balance drifts on its own (0 to 1), how far A and D push it, and how quickly it follows. */
-export const BALANCE_SWAY = 0.25;
-export const BALANCE_PUSH = 0.7;
-export const BALANCE_RESPONSE = 6;
+/**
+ * Balance (see game/Balance.ts). It is -1 to 1 across the dial; at either end the player falls off. All of these
+ * are scaled by speed: at an easy run as given, gentler when slow, much harder flat out (by speed / SPEED_RUN to
+ * the power BALANCE_SPEED_POWER).
+ * - TIP: once off-centre, how hard the player tips further (like standing on a ball).
+ * - GUST: how hard the serpent's movement and the wind shove the player about.
+ * - SLOPE: how hard the serpent's back, banked into a turn, pulls the player toward its low side (not scaled).
+ * - PUSH: how hard A and D push back (not scaled).
+ * - DAMP: how quickly a lean settles.
+ */
+export const BALANCE_TIP = 1.2;
+export const BALANCE_GUST = 1.1;
+export const BALANCE_SLOPE = 1.6;
+export const BALANCE_PUSH = 3.2;
+export const BALANCE_DAMP = 2.4;
+export const BALANCE_SPEED_POWER = 1.5;
+
+/**
+ * Falling off: how long the fall lasts before the player is put back on the serpent's back (seconds), how far they
+ * drop in that time (metres), and the speed they are put back at (metres a second).
+ */
+export const FALL_TIME = 2.4;
+export const FALL_DROP = 70;
+export const FALL_RESTART_SPEED = 3.5;

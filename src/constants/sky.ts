@@ -32,10 +32,11 @@ export const SKY_BAKE_STRIPS_PLAYING = 128;
 export const SKY_AIR_SIZE = 256;
 
 /**
- * How fast the far clouds drift round the player, in degrees a second (positive: from the sun's side toward the
- * right). Slow, as clouds tens of kilometres away are; the air and the sun stay put.
+ * How far the far clouds turn round the player over the whole run, in degrees (positive: from the sun's side toward
+ * the right). It follows the distance run, like the sunset, so a point of the run always looks the same however
+ * fast it was reached. The air and the sun stay put.
  */
-export const CLOUD_DRIFT = 0.05;
+export const CLOUD_DRIFT = 15;
 
 /** How high above the ground the player is, in kilometres, for the air's colours. */
 export const SKY_ALTITUDE_KM = 2.2;

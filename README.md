@@ -4,7 +4,7 @@ A first-person run along the spine of a colossal flying serpent, in the browser.
 
 Built with three.js, TypeScript and Vite, with no UI framework: the HUD is drawn by three.js too. Open source under the MIT license.
 
-**Status: early.** The HUD, the loading screen and the sky are in place: a low sun over a sea of clouds, which sets as you near the serpent's head. The serpent is in: you run along its scaled back as it winds, banks, rises and dives through the air, and the run ends behind its head. The movement is a placeholder: you run forward on your own, speed up, slow down and lean.
+**Status: early.** The HUD, the loading screen and the sky are in place: a low sun over a sea of clouds, which sets as you near the serpent's head. The serpent is in: you run along its scaled back as it winds, banks, rises and dives through the air, and the run ends behind its head. You run forward on your own, speed up and slow down, and must keep your balance: the faster you run, the shakier it gets, and if you lose it you fall off and are put back where you fell. Jump, slide and grab are still to come.
 
 ## Controls
 
@@ -12,7 +12,7 @@ Built with three.js, TypeScript and Vite, with no UI framework: the HUD is drawn
 | --- | --- | --- |
 | W | Accelerate | Yes |
 | S | Slow / slide | Slows; no slide yet |
-| A / D | Balance | Yes |
+| A / D | Balance: keep the needle in the middle. The faster you run, the harder it is; at either end you fall | Yes |
 | Space | Jump | Not yet |
 | Shift | Grab / hold | Not yet |
 | Mouse | Look around (the head turns toward the cursor, as far as a head turns; the cursor is hidden in the built game) | Yes |
@@ -52,7 +52,8 @@ src/
   constants/        Every tunable number, one file per topic (run, world, sky, hud, boot)
   game/             The game itself
     Game.ts           Owns the renderer and the frame loop; ties the parts together
-    Runner.ts         The player's run and the camera (placeholder movement)
+    Runner.ts         The player's run along the serpent's back, falls, and the camera
+    Balance.ts        The balance: tipping, gusts and the serpent's lean against A and D
     Head.ts           The head, turned by the cursor
     World.ts          The world: the serpent under the sky, lit by the sun and the sky
     Serpent.ts        The serpent's body: one segment repeated along its path, bent on the GPU
