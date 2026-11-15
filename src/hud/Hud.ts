@@ -1,9 +1,7 @@
 import { Group, OrthographicCamera, Scene, type WebGLRenderer } from "three";
 import { DESIGN_H, DESIGN_W, HUD_CURVE, HUD_FONT_WEIGHTS } from "../constants";
-import { Glints } from "./Glints";
 import { Layer } from "./Layer";
 import { Needle } from "./Needle";
-import { paintBottomRight } from "./art/corners";
 import {
   KEYS,
   type KeyName,
@@ -25,20 +23,20 @@ import type { HudTexts, View } from "./types";
 const FONTS = HUD_FONT_WEIGHTS.map((w) => `${w} 20px "Chakra Petch"`);
 
 /**
- * The game's HUD: a mask the player looks through, drawn by three.js as a second pass over the world (its own
- * scene and orthographic camera, in screen pixels).
+ * The game's HUD, drawn by three.js as a second pass over the world (its own scene and orthographic camera, in
+ * screen pixels). There is no mask: the balance dial (top middle), speed (top left), distance (top right) and the
+ * key hints (bottom left) float over the world, each with a soft shade behind it.
  *
  * How it is built, and why:
- * - The mask's artwork is painted into textures at the screen's exact pixel size (`art/`), and each texture is
- *   one quad (`Layer`). That gives per-pixel control of every gradient and edge for a few draw calls, and nothing
- *   is repainted per frame.
+ * - The artwork is painted into textures at the screen's exact pixel size (`art/`), and each texture is one quad
+ *   (`Layer`). That gives per-pixel control of every line and glow for a few draw calls, and nothing is repainted
+ *   per frame.
  * - What changes is its own small layer: the speed and the distance (repainted only when the number shown
  *   changes), a lit overlay per key cap, and the needle (`Needle`, one quad turned about the dial's centre).
- * - The lights that pass along the glass are additive sprites (`Glints`).
- * - The whole mask is bent as if wrapped round the player's face (`layout.ts`): every piece is placed through
- *   the same bend, so they stay together.
+ * - The whole HUD is bent as if on a curved screen round the player (`layout.ts`): the sides grow toward the
+ *   eye, as game HUDs that curve do. Every piece is placed through the same bend, so they stay together.
  *
- * Draw order: the mask (0), the values (1), lit keys (2), the needle (3), the lights (4).
+ * Draw order: the artwork (0), the values (1), lit keys (2), the needle (3).
  */
 export class Hud {
   /**
@@ -57,7 +55,6 @@ export class Hud {
   private distance: Layer;
   private keys = new Map<KeyName, Layer>();
   private needle = new Needle();
-  private glints: Glints;
 
   private shownSpeed = -1;
   private speedMax = 1;
@@ -78,29 +75,13 @@ export class Hud {
       return layer;
     };
 
-    // The mask: the top across the whole width, and the two bottom corners.
-    add(
-      new Layer(
-        "top",
-        [0, 0, DESIGN_W, 160],
-        (c, x0) => paintTop(c, texts, x0),
-        0,
-        true,
-      ),
-    );
+    // The artwork: the top (dial and read-outs' labels), and the key hints in the bottom-left corner.
+    add(new Layer("top", [0, 0, DESIGN_W, 170], (c) => paintTop(c, texts), 0));
     add(
       new Layer(
         "bl",
-        [0, 650, 700, DESIGN_H],
+        [0, DESIGN_H - 260, 560, DESIGN_H],
         (c) => paintBottomLeft(c, texts),
-        0,
-      ),
-    );
-    add(
-      new Layer(
-        "br",
-        [DESIGN_W - 700, 650, DESIGN_W, DESIGN_H],
-        (c) => paintBottomRight(c),
         0,
       ),
     );
@@ -136,7 +117,6 @@ export class Hud {
     }
 
     this.root.add(this.needle.pivot);
-    this.glints = new Glints(this.root);
 
     // The first paint may happen before the fonts arrive: paint again when they do. A font that fails to load
     // must not hold the game on the loading screen, so a failure also counts: the fallback font is used.
@@ -156,7 +136,7 @@ export class Hud {
     this.layout();
   }
 
-  /** Put `settings` to work: the mask is laid out again with the new bend (its artwork is repainted). */
+  /** Put `settings` to work: the HUD is laid out again with the new bend (its artwork is repainted). */
   apply() {
     const { w, h, dpr } = this.view;
     this.resize(w, h, dpr);
@@ -178,16 +158,10 @@ export class Hud {
   }
 
   /**
-   * Once a frame: repaint a value only if the number shown changed, turn the needle, move the lights.
-   * `distance` is 0 to 1, `speed` and `speedMax` in metres a second, `balance` -1 to 1, `now` in milliseconds.
+   * Once a frame: repaint a value only if the number shown changed, and turn the needle.
+   * `distance` is 0 to 1, `speed` and `speedMax` in metres a second, `balance` -1 to 1.
    */
-  update(
-    distance: number,
-    speed: number,
-    speedMax: number,
-    balance: number,
-    now: number,
-  ) {
+  update(distance: number, speed: number, speedMax: number, balance: number) {
     if (!this.visible) return;
     const percent = Math.round(distance * 100);
     if (percent !== this.shownPercent) {
@@ -201,7 +175,6 @@ export class Hud {
       this.speed.repaint();
     }
     this.needle.turn(balance);
-    this.glints.update(this.view, balance, now * 0.001);
   }
 
   /** Draw the HUD over whatever the renderer has drawn this frame. */
@@ -215,6 +188,5 @@ export class Hud {
     this.disposed = true;
     for (const layer of this.layers) layer.dispose();
     this.needle.dispose();
-    this.glints.dispose();
   }
 }

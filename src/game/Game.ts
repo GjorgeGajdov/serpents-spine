@@ -257,7 +257,6 @@ export class Game {
       run.speed,
       this.runner.settings.SPEED_FAST,
       run.balance,
-      time,
     );
     this.hud.render(this.renderer);
     if (__DEBUG__) this.devTools?.frame(now);

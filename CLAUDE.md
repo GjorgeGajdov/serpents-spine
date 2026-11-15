@@ -26,23 +26,22 @@ Setup, scripts and the map of the code are in [README.md](README.md).
   by `src/boot.ts`) and goes straight into the run when the game is ready.
 - **The HUD is drawn by three.js** (`src/hud/`). `art/` paints the artwork with the 2D canvas API into textures, in
   the pixels of the design's screen (1672 x 941, `constants/hud.ts`); `Hud.ts` shows them as quads in a second
-  render pass and owns what changes (speed, distance, needle, lit key caps, the moving glints).
-- **The HUD is a mask the player looks through** (owner's decisions):
-  - Symmetrical: the right half mirrors the left, top and bottom.
-  - Clean curves. The outline began from a mockup whose lines wobbled; that was an artefact, not the design.
-  - Nothing between the brow (balance) and the two wings: fully see-through. The glass itself is slightly
-    see-through.
-  - Speed on the left, distance (to the head) on the right, balance in the middle. No time read-out.
-  - The instruments are our own design, "an Iron Man visor in the game's Chinese dress": jade for what is well,
-    pale gold lettering, cinnabar-red accents and danger, a key-fret border, chevron bars like scales, Chakra Petch
-    type. The key hints are lettered along the left lip's curve. Keep new HUD pieces in this language.
+  render pass and owns what changes (speed, distance, needle, lit key caps).
+- **The HUD is a simple, open-world HUD, no mask** (owner's decision, 2026-11-16: the helmet mask went with the move
+  to an open-world feel):
+  - No glass, frame or panels: each piece floats over the world with only a soft shade behind it, to read against
+    a bright sky.
+  - Speed top left, distance (to the head) top right, balance in the middle at the top, key hints bottom left (one
+    row a move, so longer translations just run on). No time read-out.
+  - The instruments are our own design in the game's Chinese dress: jade for what is well, pale gold lettering,
+    cinnabar-red accents and danger, a key-fret border, chevron bars like scales, Chakra Petch type. Keep new HUD
+    pieces in this language.
   - No box-like marks that read as a missing icon (a red seal square was mistaken for one): draw a small icon that
     says what it is (a cloud scroll for speed, a serpent for distance).
   - Not brass, lacquer or heavy ornament (tried once, rejected).
-  - Bent as if wrapped round the face, like a curved monitor (`hud/layout.ts`, strength `HUD_CURVE`, also a slider
-    in the dev tools): the middle
-    keeps the design's size and the sides grow. Every piece of the HUD is placed through the same bend.
-    This bend is a stretch of a flat picture, not a real 3D mask, and it is hard to notice on a still screen.
+  - Curved, as some game HUDs are (the owner pointed at Cyberpunk 2077's, for the curve, not its style): bent as
+    if on a curved screen round the player (`hud/layout.ts`, strength `HUD_CURVE`, also a slider in the dev
+    tools). The middle keeps the design's size and the sides grow. Every piece is placed through the same bend.
   - Not built yet, on purpose: a pause button and dragon figures on the dial.
 
 ### How the code is organised

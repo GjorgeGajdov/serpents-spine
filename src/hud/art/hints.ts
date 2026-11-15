@@ -1,50 +1,52 @@
 /**
- * The key hints, lettered along the left lip like the markings on an instrument's rim, and the lit state of each
- * key cap.
+ * The key hints in the bottom-left corner: one row a move, its key caps and then its name, behind a thin gold
+ * bracket with a key-fret at each end. The names run on to the right, so a longer translation only makes its row
+ * longer. Each cap also has a lit state, laid over it while its key is held.
  */
-import { GOLD, JADE } from "../../constants";
+import { DESIGN_H, GOLD, JADE } from "../../constants";
 import type { Ctx, HudTexts, KeyCap } from "../types";
-import { LIP_PTS, cornerGlass } from "./corners";
-import { along, hair, scaleOf, text, textAlong } from "./draw";
+import { hair, scaleOf, text } from "./draw";
+import { shade } from "./top";
 
-const ROW = [20, 42] as const;
-const CAP_H = 17;
+/** The rows, from the top: the middle of each, in design pixels from the top of the screen. */
+const ROW = [DESIGN_H - 138, DESIGN_H - 110, DESIGN_H - 82, DESIGN_H - 54];
+/** Where the caps start, and how tall they are. */
+const LEFT = 60;
+const CAP_H = 18;
 
 /** The key caps. Their places are fixed (not measured from the text), so the lit overlays always line up. */
 export const KEYS = {
-  w: { label: "W", s: 64, row: 0, w: 21 },
-  s: { label: "S", s: 196, row: 0, w: 21 },
-  a: { label: "A", s: 42, row: 1, w: 21 },
-  d: { label: "D", s: 67, row: 1, w: 21 },
-  " ": { label: "SPACE", s: 178, row: 1, w: 52 },
+  w: { label: "W", s: LEFT, row: 0, w: 22 },
+  s: { label: "S", s: LEFT, row: 1, w: 22 },
+  a: { label: "A", s: LEFT, row: 2, w: 22 },
+  d: { label: "D", s: LEFT + 27, row: 2, w: 22 },
+  " ": { label: "SPACE", s: LEFT, row: 3, w: 58 },
 } as const satisfies Record<string, KeyCap>;
 export type KeyName = keyof typeof KEYS;
 
-/** A cap's centre and tilt on the screen. */
-function capPlace(cap: KeyCap): [number, number, number] {
-  const [x, y, a] = along(LIP_PTS, cap.s + cap.w / 2);
-  const off = ROW[cap.row];
-  return [x - Math.sin(a) * off, y + Math.cos(a) * off, a];
+/** Where every row's name starts: past the widest row of caps. */
+const NAMES_AT = LEFT + 74;
+
+/** A cap's centre on the screen. */
+function capCentre(cap: KeyCap): [number, number] {
+  return [cap.s + cap.w / 2, ROW[cap.row]];
 }
 
-/** The square of screen a cap's lit overlay needs, in mockup pixels. */
+/** The square of screen a cap's lit overlay needs, in design pixels. */
 export function keyBox(
   name: KeyName,
 ): readonly [number, number, number, number] {
   const cap = KEYS[name];
-  const [x, y] = capPlace(cap);
+  const [x, y] = capCentre(cap);
   const r = cap.w / 2 + 12;
   return [x - r, y - r, x + r, y + r];
 }
 
 function keyCap(ctx: Ctx, cap: KeyCap, lit: boolean) {
-  const [x, y, a] = capPlace(cap);
+  const [x, y] = capCentre(cap);
   const k = scaleOf(ctx);
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(a);
   ctx.beginPath();
-  ctx.roundRect(-cap.w / 2, -CAP_H / 2, cap.w, CAP_H, 3.4);
+  ctx.roundRect(x - cap.w / 2, y - CAP_H / 2, cap.w, CAP_H, 3.4);
   if (lit) {
     ctx.shadowColor = `rgba(${JADE},0.95)`;
     ctx.shadowBlur = 8 * k;
@@ -54,42 +56,55 @@ function keyCap(ctx: Ctx, cap: KeyCap, lit: boolean) {
     ctx.shadowBlur = 0;
     hair(ctx, "rgba(220,255,240,1)", 1.4);
   } else {
-    ctx.fillStyle = "rgba(255,255,255,0.09)";
+    ctx.fillStyle = "rgba(10,10,18,0.45)";
     ctx.fill();
     hair(ctx, `rgba(${GOLD},0.82)`, 1.1);
   }
-  text(ctx, cap.label, 0, 4.4, {
+  text(ctx, cap.label, x, y + 4.4, {
     size: 12,
     weight: 600,
     align: "center",
     spacing: cap.label.length > 1 ? 0.6 : 0,
   });
-  ctx.restore();
 }
 
-/** The left corner: its glass, then the key caps and their labels. */
+/** One unit of key-fret, a small square spiral, at (x, y), curling down (`dir` 1) or up (-1). */
+function fretEnd(ctx: Ctx, x: number, y: number, dir: 1 | -1) {
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x + 7, y);
+  ctx.lineTo(x + 7, y + dir * 6);
+  ctx.lineTo(x + 2.5, y + dir * 6);
+  ctx.lineTo(x + 2.5, y + dir * 3);
+  ctx.lineTo(x + 4.5, y + dir * 3);
+  hair(ctx, `rgba(${GOLD},0.8)`, 1);
+}
+
+/** The bottom-left corner: a shade, the bracket, the key caps and the moves' names. */
 export function paintBottomLeft(ctx: Ctx, tx: HudTexts) {
-  cornerGlass(ctx, false);
+  shade(ctx, 150, ROW[1] + 14, 220, 105, 0.38);
+
+  // The bracket: a gold line down the left of the rows, a key-fret at each end.
+  const top = ROW[0] - 16;
+  const bottom = ROW[3] + 16;
+  ctx.beginPath();
+  ctx.moveTo(LEFT - 16, top);
+  ctx.lineTo(LEFT - 16, bottom);
+  hair(ctx, `rgba(${GOLD},0.7)`, 1.1);
+  fretEnd(ctx, LEFT - 16, top, 1);
+  fretEnd(ctx, LEFT - 16, bottom, -1);
+
   for (const name of Object.keys(KEYS) as KeyName[])
     keyCap(ctx, KEYS[name], false);
-  const label = (str: string, after: KeyCap) =>
-    textAlong(
-      ctx,
-      str.toUpperCase(),
-      LIP_PTS,
-      after.s + after.w + 8,
-      ROW[after.row] + 4.3,
-      {
-        size: 11.5,
-        weight: 500,
-        spacing: 1.3,
-        color: "rgba(255,255,255,0.92)",
-      },
-    );
-  label(tx.accelerate, KEYS.w);
-  label(tx.slide, KEYS.s);
-  label(tx.balanceKeys, KEYS.d);
-  label(tx.jump, KEYS[" "]);
+  const names = [tx.accelerate, tx.slide, tx.balanceKeys, tx.jump];
+  names.forEach((name, row) => {
+    text(ctx, name.toUpperCase(), NAMES_AT, ROW[row] + 4.3, {
+      size: 12,
+      weight: 500,
+      spacing: 1.6,
+      color: "rgba(255,255,255,0.92)",
+    });
+  });
 }
 
 /** A key cap's lit state, laid over the cap while its key is held. */

@@ -77,32 +77,29 @@ src/
     air.ts            The air's physics, shared by the shaders and the game
     seaNoise.ts       The tiling noise the sea of clouds and the wisps are shaped from
     shaders/          The GLSL for all of the above
-  hud/              The HUD: a mask the player looks through, drawn by three.js
+  hud/              The HUD, drawn by three.js: floating read-outs, bent like a curved screen
     Hud.ts            Builds the HUD and updates it each frame
-    Layer.ts          One painted texture on a strip bent to the mask's curve
+    Layer.ts          One painted texture on a strip bent to the HUD's curve
     Needle.ts         The balance dial's needle
-    Glints.ts         The lights that move along the glass
     layout.ts         Fits the design to the real screen and bends it
     gl.ts             Shared shaders, materials, textures
     types.ts
     art/              The artwork, painted with the 2D canvas API
-      draw.ts           Drawing helpers (curves, hairlines, gradients, lettering)
+      draw.ts           Drawing helpers (hairlines, gradients, lettering, the dial's arc)
       marks.ts          Icons, the red diamond, the chevron bar
-      top.ts            The wings and the brow
+      top.ts            The top: the dial and the read-outs' labels, each over a soft shade
       dial.ts           The balance dial and its needle
       readouts.ts       Speed and distance
-      corners.ts        The bottom corners
-      hints.ts          The key hints along the left lip
-      lights.ts         The glint sprite and the edges the glints ride
+      hints.ts          The key hints in the bottom-left corner
   i18n/             Player-visible text: t(), the English source, types
   debug/            Dev only: options from the address bar, and the dev tools panel
 ```
 
 ### How the HUD works
 
-The HUD's artwork is designed for a 1672 x 941 screen and scaled to the real one. It is painted into textures with the 2D canvas API when the screen is laid out, and three.js draws each texture as one quad in a second pass over the world. Nothing is repainted per frame: a value is repainted only when the number it shows changes, the needle is one quad that turns, and the moving lights are sprites.
+The HUD's artwork is designed for a 1672 x 941 screen and scaled to the real one. It is painted into textures with the 2D canvas API when the screen is laid out, and three.js draws each texture as one quad in a second pass over the world. Nothing is repainted per frame: a value is repainted only when the number it shows changes, and the needle is one quad that turns.
 
-The mask is bent as if it were wrapped round the player's face, like a curved monitor: the middle of the screen keeps the design's size and everything grows toward the left and right edges. Each texture is drawn on a strip of columns that follows the bend (`src/hud/layout.ts`; the strength is `HUD_CURVE` in `src/constants/hud.ts`).
+There is no mask or frame: the read-outs float over the world, each with a soft shade behind it. The whole HUD is bent as if on a curved screen round the player: the middle of the screen keeps the design's size and everything grows toward the left and right edges. Each texture is drawn on a strip of columns that follows the bend (`src/hud/layout.ts`; the strength is `HUD_CURVE` in `src/constants/hud.ts`).
 
 ### How the sky works
 
