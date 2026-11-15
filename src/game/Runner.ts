@@ -120,7 +120,7 @@ export class Runner {
   /** Seconds into a fall, or -1 when on the serpent's back. */
   private falling = -1;
   /** What the hands show (see Hands): refilled each frame, never replaced. */
-  readonly handsState = { stride: 0, pace: 1, balance: 0, falling: -1 };
+  readonly handsState = { pace: 1, balance: 0, falling: -1 };
   /** Which way the fall goes: -1 off the left side, 1 off the right. */
   private fallSide = 1;
   /** The serpent's lean under the runner last frame, which tips the balance. */
@@ -194,7 +194,6 @@ export class Runner {
     run.speed = this.falling >= 0 ? this.fallSpeed : this.speed;
     run.balance = this.balance.value;
     const h = this.handsState;
-    h.stride = this.stride;
     h.pace = this.speed / s.SPEED_RUN;
     h.balance = this.balance.value;
     h.falling = this.falling;

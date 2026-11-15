@@ -15,6 +15,7 @@ import {
   HANDS_FILE,
   HANDS_FIST,
   HANDS_LIFT,
+  HANDS_RATE,
   HANDS_ROLL,
   HANDS_SWING,
   HANDS_X,
@@ -24,8 +25,6 @@ import {
 
 /** What the hands show, each frame (the runner's state). */
 export interface HandsState {
-  /** The stride's phase, in radians: one arm swing a full turn (two steps). */
-  stride: number;
   /** Running speed over an easy run's: the swing grows with it. */
   pace: number;
   /** The balance, -1 (falling left) to 1 (falling right). */
@@ -78,7 +77,7 @@ function smooth(a: number, b: number, x: number): number {
 /**
  * The player's hands, from Blender (tools/blender/hands.py): bare hands, leather bracers, red sleeves. They ride
  * with the camera and are posed from code each frame:
- * - running: a runner's arm swing, the arms alternating forward and back with the stride, hands in a loose fist
+ * - running: a calm jogger's arm swing, the arms alternating forward and back, hands in a relaxed fist
  *   held palms-in, coming up into view from the bottom corners;
  * - near a fall: the arms go out to the sides, palms down, fingers opening, to balance;
  * - falling: the arms fly up and out, hands open, flailing.
@@ -95,6 +94,7 @@ export class Hands {
     HANDS_Z,
     HANDS_SWING,
     HANDS_LIFT,
+    HANDS_RATE,
     HANDS_ROLL,
     HANDS_FIST,
     HANDS_BRACE_FROM,
@@ -109,6 +109,8 @@ export class Hands {
   private brace = 0;
   private flail = 0;
   private last = -1;
+  /** The arm swing's phase, in radians: a full turn a swing. */
+  private phase = 0;
 
   constructor() {
     this.ready = this.load();
@@ -235,14 +237,17 @@ export class Hands {
       ((falling ? 0 : danger) - this.brace) * (1 - Math.exp(-dt * 8));
     this.flail += ((falling ? 1 : 0) - this.flail) * (1 - Math.exp(-dt * 5));
     const pace = Math.min(1.6, Math.max(0, state.pace));
+    // The swing keeps its own calm rhythm: a little quicker and wider when running fast, never frantic.
+    this.phase += dt * 2 * Math.PI * s.HANDS_RATE * (0.8 + 0.2 * pace);
+    const reach = Math.min(1.2, 0.5 + 0.5 * pace);
 
     for (let i = 0; i < SIDES.length; i++) {
       const { name, sign } = SIDES[i];
       // The swing: the right arm forward as the left goes back. Forward is up into view.
-      const swing = Math.sin(state.stride + (sign > 0 ? 0 : Math.PI));
+      const swing = Math.sin(this.phase + (sign > 0 ? 0 : Math.PI));
       const calm = Math.max(0, 1 - 0.7 * this.brace - this.flail);
-      const fwd = swing * s.HANDS_SWING * pace * calm;
-      const rise = Math.max(0, swing) * s.HANDS_LIFT * pace * calm;
+      const fwd = swing * s.HANDS_SWING * reach * calm;
+      const rise = Math.max(0, swing) * s.HANDS_LIFT * reach * calm;
       // Bracing: out to the sides and up, more on the side away from the lean (the arm that counters it).
       const counter = 1 + 0.6 * Math.sign(state.balance) * -sign;
       const out = this.brace * s.HANDS_BRACE * counter;
@@ -253,7 +258,7 @@ export class Hands {
           (s.HANDS_X +
             out +
             this.flail * (0.1 + 0.03 * wave) -
-            0.02 * Math.max(0, swing) * pace * calm),
+            0.02 * Math.max(0, swing) * reach * calm),
         s.HANDS_Y + rise + out * 0.5 + this.flail * (0.17 + 0.05 * wave),
         -s.HANDS_Z - fwd - this.flail * 0.04,
       );
@@ -270,13 +275,13 @@ export class Hands {
       const roll =
         s.HANDS_ROLL * (1 - this.brace) * (1 - this.flail) +
         this.flail * 0.4 +
-        0.1 * swing * pace * calm;
+        0.1 * swing * reach * calm;
       this.place(this.pivots[i], elbow, forward, sign * roll);
 
       // The wrist flexes a little with the swing.
       this.bend(
         `hand_${name}`,
-        0.15 - 0.12 * swing * pace * calm - 0.25 * this.flail,
+        0.15 - 0.12 * swing * reach * calm - 0.25 * this.flail,
       );
       // Fingers: a loose fist running, opening to balance, spread wide in a fall; each a little different.
       const fist = s.HANDS_FIST * (1 - 0.75 * this.brace) * (1 - this.flail);
@@ -295,7 +300,7 @@ export class Hands {
       }
       // The thumb rests along the curled index finger, or opens out.
       const thumb =
-        0.35 * (fist / Math.max(0.01, s.HANDS_FIST)) * (1 - this.flail);
+        0.5 * (fist / Math.max(0.01, s.HANDS_FIST)) * (1 - this.flail);
       this.bend(`thumb_${name}_1`, 0.25 * thumb);
       this.bend(`thumb_${name}_2`, 0.6 * thumb);
       this.bend(`thumb_${name}_3`, 0.4 * thumb + 0.1);

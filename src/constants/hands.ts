@@ -15,15 +15,16 @@ export const HANDS_X = 0.21;
 export const HANDS_Y = -0.17;
 export const HANDS_Z = 0.27;
 /**
- * The runner's arm swing, at an easy run (it grows with speed): how far each hand swings forward and back, and how
- * far it rises as it comes forward (metres).
+ * The arm swing, a calm jog: how far each hand swings forward and back, and how far it rises as it comes forward
+ * (metres), and how many swings a second at an easy run. Faster running swings only a little faster and wider.
  */
-export const HANDS_SWING = 0.075;
-export const HANDS_LIFT = 0.055;
+export const HANDS_SWING = 0.045;
+export const HANDS_LIFT = 0.03;
+export const HANDS_RATE = 1.3;
 /** How far the hands are turned palms-in (radians; 0 is palms down; negative turns the thumbs up), as a runner holds them. */
 export const HANDS_ROLL = -1.15;
-/** How closed the hands are while running: a loose fist (radians a finger joint). */
-export const HANDS_FIST = 0.95;
+/** How closed the hands are while running: a relaxed fist (radians a finger joint). */
+export const HANDS_FIST = 1.35;
 /**
  * Balancing: from this much of the way to the end of the dial, the arms go out to the sides and up, palms down,
  * fingers open; this far (metres) at the end.
