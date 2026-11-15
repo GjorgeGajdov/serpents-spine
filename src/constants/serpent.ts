@@ -1,9 +1,10 @@
 /**
- * The serpent: the body the player runs along. One segment of it is built in Blender (tools/blender/serpent.py;
- * its length and radius come with it) and repeated along the serpent's path, bent to it on the GPU.
+ * The serpent: an ancient stone statue of a serpent-dragon, its body a long road through the sky that the player
+ * runs along. One segment of it is built in Blender (tools/blender/serpent.py; its length and radius come with it)
+ * and repeated along the serpent's path, bent to it on the GPU.
  *
- * The path winds left and right and rises and dives. Its rises and dives travel along the body toward the tail,
- * so the back the player runs on climbs and falls under them, like a serpent swimming through the air.
+ * The path winds left and right and rises and dips. It is stone: it never moves, so the same body is there on every
+ * run.
  */
 
 /** The segment, built by tools/blender/serpent.py. */
@@ -14,45 +15,37 @@ export const SERPENT_HEAD_FILE = "models/serpent-head.glb";
 export const SERPENT_HEAD_GAP = 14;
 
 /**
- * The serpent's motion. Every wave runs along the body toward the tail, as a swimming serpent's do, so the back
- * under the player shifts, tilts, climbs and drops. The waves have different lengths and speeds, so the motion
- * never repeats in an obvious rhythm, but it is the same on every run: players can learn it.
+ * The body's shape: waves of different lengths laid over each other, so its winding never repeats in an obvious
+ * rhythm. Its back stays level across (a road, not a banked track).
  *
- * Sway: left and right, in metres, over what stretch (metres for a full sway), and how fast it runs (m/s).
+ * Sway: left and right, in metres, over what stretch (metres for a full sway).
  */
 export const SERPENT_SWAY = 34;
 export const SERPENT_SWAY_WAVE = 950;
-export const SERPENT_SWAY_SPEED = 5;
-/** A smaller, quicker wiggle on top of the sway. */
+/** A smaller wiggle on top of the sway. */
 export const SERPENT_WIGGLE = 4;
 export const SERPENT_WIGGLE_WAVE = 260;
-export const SERPENT_WIGGLE_SPEED = 9;
-/** Rises and dives: a long one, and a shorter one on top. */
+/** Rises and dips: a long one, and a shorter one on top. */
 export const SERPENT_RISE = 14;
 export const SERPENT_RISE_WAVE = 360;
-export const SERPENT_RISE_SPEED = 6;
 export const SERPENT_RISE2 = 7;
 export const SERPENT_RISE2_WAVE = 150;
-export const SERPENT_RISE2_SPEED = 10;
-/**
- * How strongly it all moves, from calm at the tail to wild at the head: the waves above are scaled from
- * SERPENT_CALM to SERPENT_WILD with the distance run, most of the growth in the second half.
- */
-export const SERPENT_CALM = 0.7;
-export const SERPENT_WILD = 1.7;
-/** How fast the serpent flies through the sky, in metres a second: the sea of clouds streams past below. */
-export const SERPENT_FLY = 22;
 
 /**
- * How far the body leans into its turns, like a flying creature banking: radians of lean for each unit of the
- * path's bend (1/metres), up to a most of SERPENT_BANK_MAX radians. The player leans with it.
+ * How sharply the body's textures are filtered when seen at a low angle (anisotropic filtering, clamped to what the
+ * GPU allows): the road ahead is always seen almost edge-on, and blurs into a smear without it.
  */
-export const SERPENT_BANK = 70;
-export const SERPENT_BANK_MAX = 0.45;
+export const SERPENT_ANISOTROPY = 8;
 
 /** How much of the body is drawn ahead of and behind the player, in metres. The far end fades into the haze. */
 export const SERPENT_AHEAD = 640;
-export const SERPENT_BEHIND = 24;
+export const SERPENT_BEHIND = 8;
+/**
+ * How far ahead of the player the body is drawn in full, in metres: every flagstone and kerb a block of its own. Past
+ * this the far version is drawn instead (the road a flat strip with the paving baked onto it, the rock with fewer
+ * rings), which is a tenth of the triangles. A segment changes from far to near as the player comes within this.
+ */
+export const SERPENT_NEAR = 32;
 /** How far the air lets you see the serpent clearly, in metres: it fades toward the sky's colour beyond. */
 export const SERPENT_HAZE = 2600;
 

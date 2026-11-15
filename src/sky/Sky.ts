@@ -370,24 +370,22 @@ export class Sky {
 
   /**
    * Each frame: the sun sinks with the run's `progress` (0 to 1), the light follows it, the sea and the wisps
-   * stream past with the wind and the serpent's flight (`fly` metres a second, toward -z), the far clouds turn,
-   * and the shader learns how much of the world a pixel covers. `seconds` is the clock.
+   * drift with the wind, the far clouds turn, and the shader learns how much of the world a pixel covers.
+   * `seconds` is the clock.
    */
   update(
     camera: PerspectiveCamera,
     heightPx: number,
     seconds: number,
     progress: number,
-    fly: number,
   ) {
     const s = this.settings;
     this.setSun(progress);
     this.seconds = seconds;
-    // What the sea and the wisps do, seen from the serpent: drift with the wind, and stream back past it as it
-    // flies (it flies toward -z, so everything below goes by toward +z). The sea's shader reads its pattern at
-    // (place + wind), so its offset is the opposite of the way it moves.
+    // The sea and the wisps drift with the wind. The sea's shader reads its pattern at (place + wind), so its
+    // offset is the opposite of the way it moves.
     const flowX = -s.SEA_WIND_X;
-    const flowZ = fly - s.SEA_WIND_Z;
+    const flowZ = -s.SEA_WIND_Z;
     this.wind.set(-flowX * seconds, -flowZ * seconds);
     const turn = MathUtils.degToRad(s.CLOUD_DRIFT * progress);
     this.cloudTurn.set(Math.cos(turn), Math.sin(turn));

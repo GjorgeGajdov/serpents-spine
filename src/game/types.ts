@@ -21,14 +21,10 @@ export interface Pointer {
   inside: boolean;
 }
 
-/**
- * Where the serpent's back is at a point along it: its centre line, its forward, up and right (unit), and how far
- * it leans into the turn there (radians; negative leans left).
- */
+/** Where the serpent's back is at a point along it: its centre line, and its forward, up and right (unit). */
 export interface SerpentFrame {
   centre: Vector3;
   forward: Vector3;
   up: Vector3;
   right: Vector3;
-  roll: number;
 }

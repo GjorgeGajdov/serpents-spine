@@ -1,14 +1,15 @@
-"""Builds the serpent's head in Blender, as a GLB: a Chinese dragon's head at the end of the body.
+"""Builds the serpent's head in Blender, as a GLB: a Chinese dragon's head at the end of the body, carved in stone.
 
-A long scaled skull and snout, heavy brows over glowing amber eyes, flared nostrils, two golden antler horns
-sweeping back, a golden mane down the neck, long whiskers trailing from the lip, teeth, and a lower jaw with a
-golden beard. The jaw is its own node, hinged where it meets the skull, so the game can open it (a bite).
+A long scaled skull and snout, heavy brows over smooth dark eyes, flared nostrils, two antler horns sweeping
+back, a mane down the neck, long whiskers trailing from the lip, teeth, and a lower jaw with a beard; all
+weathered stone, mossy where it faces the sky. The jaw is its own node, hinged where it meets the skull, so the
+game can set how far it is open.
 
 Run it headless:
 
     blender -b --factory-startup --python tools/blender/serpent_head.py -- public/models/serpent-head.glb
 
-Blender's axes: x right, y toward the snout (the way the serpent flies), z up. The neck is at y = 0, a circle of the
+Blender's axes: x right, y toward the snout (the way the player runs), z up. The neck is at y = 0, a circle of the
 body's radius, so the head joins the last segment of the body (tools/blender/serpent.py) without a seam. The export
 turns y into the game's -z.
 
@@ -378,7 +379,10 @@ def to_object(builder, name, parent=None):
 
 
 def skin_material(name):
-    """Scales over the whole skin: deep blue and teal plates with gold rims, a paler belly, a red mouth."""
+    """
+    Carved stone scales over the whole skin: weathered grey plates with worn, paler edges, a darker belly and mouth,
+    and moss on the surfaces that face the sky, like the body's (tools/blender/serpent.py).
+    """
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     nodes, links = mat.node_tree.nodes, mat.node_tree.links
@@ -397,28 +401,52 @@ def skin_material(name):
     edges.inputs["Scale"].default_value = 1.9
     links.new(coord.outputs["Object"], edges.inputs["Vector"])
 
-    # Each plate's own shade, between deep blue and teal.
+    # Each plate's own shade of weathered stone, cool grey to warm.
     shade = nodes.new("ShaderNodeMix")
     shade.data_type = "RGBA"
     links.new(cells.outputs["Color"], shade.inputs[0])
-    shade.inputs[6].default_value = (0.022, 0.075, 0.20, 1)
-    shade.inputs[7].default_value = (0.025, 0.14, 0.17, 1)
+    shade.inputs[6].default_value = (0.19, 0.19, 0.18, 1)
+    shade.inputs[7].default_value = (0.29, 0.25, 0.20, 1)
 
-    # Gold rims where plates meet.
+    # Worn, paler edges where plates meet.
     rim = nodes.new("ShaderNodeMapRange")
     rim.clamp = True
     links.new(edges.outputs["Distance"], rim.inputs["Value"])
     rim.inputs["From Min"].default_value = 0.0
     rim.inputs["From Max"].default_value = 0.05
-    rim.inputs["To Min"].default_value = 0.65
+    rim.inputs["To Min"].default_value = 0.45
     rim.inputs["To Max"].default_value = 0.0
-    gold = nodes.new("ShaderNodeMix")
-    gold.data_type = "RGBA"
-    links.new(rim.outputs[0], gold.inputs[0])
-    links.new(shade.outputs[2], gold.inputs[6])
-    gold.inputs[7].default_value = (0.62, 0.40, 0.10, 1)
+    worn = nodes.new("ShaderNodeMix")
+    worn.data_type = "RGBA"
+    links.new(rim.outputs[0], worn.inputs[0])
+    links.new(shade.outputs[2], worn.inputs[6])
+    worn.inputs[7].default_value = (0.40, 0.38, 0.34, 1)
 
-    # Parts: the mouth dark red, the belly pale gold.
+    # Moss where the stone faces the sky, in patches.
+    normal = nodes.new("ShaderNodeNewGeometry")
+    up = nodes.new("ShaderNodeSeparateXYZ")
+    links.new(normal.outputs["Normal"], up.inputs[0])
+    patches = nodes.new("ShaderNodeTexNoise")
+    patches.inputs["Scale"].default_value = 0.45
+    patches.inputs["Detail"].default_value = 6.0
+    links.new(coord.outputs["Object"], patches.inputs["Vector"])
+    facing = nodes.new("ShaderNodeMath")
+    facing.operation = "MULTIPLY_ADD"
+    links.new(up.outputs["Z"], facing.inputs[0])
+    facing.inputs[1].default_value = 0.35
+    links.new(patches.outputs["Fac"], facing.inputs[2])
+    moss_amount = nodes.new("ShaderNodeMapRange")
+    moss_amount.clamp = True
+    links.new(facing.outputs[0], moss_amount.inputs["Value"])
+    moss_amount.inputs["From Min"].default_value = 0.68
+    moss_amount.inputs["From Max"].default_value = 0.82
+    moss = nodes.new("ShaderNodeMix")
+    moss.data_type = "RGBA"
+    links.new(moss_amount.outputs[0], moss.inputs[0])
+    links.new(worn.outputs[2], moss.inputs[6])
+    moss.inputs[7].default_value = (0.08, 0.12, 0.02, 1)
+
+    # Parts: the mouth and the belly darker stone.
     part = nodes.new("ShaderNodeAttribute")
     part.attribute_name = "part"
     is_mouth = nodes.new("ShaderNodeMath")
@@ -434,20 +462,20 @@ def skin_material(name):
     belly = nodes.new("ShaderNodeMix")
     belly.data_type = "RGBA"
     links.new(is_belly.outputs[0], belly.inputs[0])
-    links.new(gold.outputs[2], belly.inputs[6])
-    belly.inputs[7].default_value = (0.30, 0.25, 0.16, 1)
+    links.new(moss.outputs[2], belly.inputs[6])
+    belly.inputs[7].default_value = (0.14, 0.135, 0.12, 1)
     mouth = nodes.new("ShaderNodeMix")
     mouth.data_type = "RGBA"
     links.new(is_mouth.outputs[0], mouth.inputs[0])
     links.new(belly.outputs[2], mouth.inputs[6])
-    mouth.inputs[7].default_value = (0.12, 0.012, 0.015, 1)
+    mouth.inputs[7].default_value = (0.05, 0.045, 0.04, 1)
     links.new(mouth.outputs[2], bsdf.inputs["Base Color"])
 
     rough = nodes.new("ShaderNodeMapRange")
     rough.clamp = True
     links.new(rim.outputs[0], rough.inputs["Value"])
-    rough.inputs["To Min"].default_value = 0.38
-    rough.inputs["To Max"].default_value = 0.22
+    rough.inputs["To Min"].default_value = 0.9
+    rough.inputs["To Max"].default_value = 0.78
     links.new(rough.outputs[0], bsdf.inputs["Roughness"])
 
     # Relief: each plate domed, sunk at its edges.
@@ -553,9 +581,10 @@ def main():
     jaw.parent = head
     jaw.location = HINGE
 
-    gold = plain_material("head_gold", (0.85, 0.58, 0.20), 0.85, 0.36)
-    ivory = plain_material("head_teeth", (0.78, 0.72, 0.58), 0.0, 0.4)
-    eye = plain_material("head_eyes", (0.9, 0.42, 0.04), 0.0, 0.12, (1.0, 0.42, 0.05), 1.2)
+    # All stone: the horns, mane and beard a darker carving, the teeth paler, the eyes smooth dark stone.
+    gold = plain_material("head_gold", (0.17, 0.16, 0.14), 0.0, 0.88)
+    ivory = plain_material("head_teeth", (0.36, 0.34, 0.30), 0.0, 0.8)
+    eye = plain_material("head_eyes", (0.07, 0.065, 0.06), 0.0, 0.45)
 
     skull = to_object(build_skull(), "head_skin", head)
     skin = skin_material("head_skin")

@@ -41,8 +41,6 @@ const DEG = Math.PI / 180;
 interface Track {
   /** The body's radius, in metres: the back is this far out from the centre line. */
   radius: number;
-  /** How strongly the serpent moves now (calm at its tail, wild at its head). */
-  motion: number;
   place(s: number, out: SerpentFrame): void;
 }
 
@@ -52,7 +50,6 @@ const under: SerpentFrame = {
   forward: new Vector3(),
   up: new Vector3(),
   right: new Vector3(),
-  roll: 0,
 };
 
 /** 0 below a, 1 above b, smooth between. */
@@ -123,8 +120,6 @@ export class Runner {
   readonly handsState = { pace: 1, balance: 0, falling: -1 };
   /** Which way the fall goes: -1 off the left side, 1 off the right. */
   private fallSide = 1;
-  /** The serpent's lean under the runner last frame, which tips the balance. */
-  private roll = 0;
   /** A clock for the tremble near the end of the dial. */
   private shake = 0;
   /** How far across the back from the spine the player is, in metres (positive: right), and how fast it changes. */
@@ -143,8 +138,6 @@ export class Runner {
   private fallRollRate = 0;
   /** The body's radius, from the track, for the back's curve. */
   private radius = 5.5;
-  /** How strongly the serpent moves now, from the track: its shoves grow with it. */
-  private motion = 1;
 
   /**
    * Advance by `dt` seconds. The run's state (speed, distance, balance) only moves while `live`: not on the
@@ -180,11 +173,11 @@ export class Runner {
         (s.BALANCE_DRIFT * lean - s.BALANCE_DRIFT_BACK * this.across) * dt;
       this.across = Math.max(-most, Math.min(most, this.across));
       this.acrossRate = dt > 0 ? (this.across - before) / dt : 0;
-      // Off the spine, the back's curve tilts the footing that way, as the serpent's bank does.
-      const tilt = this.roll + this.across / this.radius;
+      // Off the spine, the back's curve tilts the footing that way.
+      const tilt = this.across / this.radius;
 
       const push = (input.has("d") ? 1 : 0) - (input.has("a") ? 1 : 0);
-      if (this.balance.update(dt, this.speed, tilt, this.motion, push)) {
+      if (this.balance.update(dt, this.speed, tilt, push)) {
         this.startFall();
       }
     }
@@ -251,9 +244,7 @@ export class Runner {
   applyTo(camera: PerspectiveCamera, track: Track) {
     const s = this.settings;
     track.place(this.travelled, under);
-    this.roll = under.roll;
     this.radius = track.radius;
-    this.motion = track.motion;
     // Footfalls: the faster the run, the deeper the bob.
     const bob =
       this.falling >= 0
@@ -280,8 +271,8 @@ export class Runner {
     // balance, and widen the view with speed.
     camera.rotation.y = Math.atan2(-under.forward.x, -under.forward.z);
     camera.rotation.x = Math.asin(under.forward.y) - s.CAMERA_PITCH * DEG;
-    // Lean with the serpent as it banks into its turns, and with the balance.
-    camera.rotation.z = -under.roll - lean * s.BALANCE_ROLL;
+    // Lean with the balance.
+    camera.rotation.z = -lean * s.BALANCE_ROLL;
     // Near the end of the dial, a tremble: the warning before a fall.
     const danger = Math.max(
       0,

@@ -12,26 +12,19 @@ import {
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import {
   SERPENT_AHEAD,
-  SERPENT_BANK,
-  SERPENT_BANK_MAX,
+  SERPENT_ANISOTROPY,
   SERPENT_BEHIND,
-  SERPENT_CALM,
   SERPENT_FILE,
-  SERPENT_FLY,
   SERPENT_HAZE,
+  SERPENT_NEAR,
   SERPENT_RISE,
   SERPENT_RISE2,
-  SERPENT_RISE2_SPEED,
   SERPENT_RISE2_WAVE,
-  SERPENT_RISE_SPEED,
   SERPENT_RISE_WAVE,
   SERPENT_SWAY,
-  SERPENT_SWAY_SPEED,
   SERPENT_SWAY_WAVE,
   SERPENT_WIGGLE,
-  SERPENT_WIGGLE_SPEED,
   SERPENT_WIGGLE_WAVE,
-  SERPENT_WILD,
 } from "../constants";
 import { SerpentHead } from "./SerpentHead";
 import {
@@ -48,36 +41,32 @@ const CAPACITY = 256;
 /** Scratch values, so nothing is allocated per frame. */
 const ahead = new Vector3();
 const behind = new Vector3();
-const flatRight = new Vector3();
 
 /**
- * The serpent: one segment from Blender (tools/blender/serpent.py), repeated along a winding path that rises and
- * dives, in one draw per material, bent to the path on the GPU (shaders/serpent.ts). Only the stretch round the
- * player is drawn; its far end fades into the haze.
+ * The serpent: an ancient stone statue of a serpent-dragon, hanging in the sky by no means anyone can see. Its body
+ * is the road the player runs along, to its head. It never moves.
  *
- * `place` tells where the path is at a distance along it, so the camera can ride the serpent's back.
- * Its tunable numbers are in `settings`, read every frame.
+ * One segment from Blender (tools/blender/serpent.py), repeated along a winding path that rises and dips, in one
+ * draw per material, bent to the path on the GPU (shaders/serpent.ts). Only the stretch round the player is drawn;
+ * its far end fades into the haze. The segment comes in two versions: near (each flagstone a block of its own),
+ * drawn from just behind the player to SERPENT_NEAR ahead, and far (the road flat, the paving baked onto it), drawn
+ * from there on. Each version is its own set of instances, starting at its own segment.
+ *
+ * `place` tells where the path is at a distance along it, so the camera can run along the serpent's back.
+ * Its tunable numbers are in `settings`, read every frame (so the dev tools can reshape it).
  */
 export class Serpent {
   readonly settings = {
-    SERPENT_CALM,
-    SERPENT_WILD,
-    SERPENT_FLY,
-    SERPENT_SWAY_SPEED,
-    SERPENT_WIGGLE_SPEED,
-    SERPENT_RISE2,
-    SERPENT_RISE2_WAVE,
-    SERPENT_RISE2_SPEED,
     SERPENT_SWAY,
     SERPENT_SWAY_WAVE,
     SERPENT_WIGGLE,
     SERPENT_WIGGLE_WAVE,
     SERPENT_RISE,
     SERPENT_RISE_WAVE,
-    SERPENT_RISE_SPEED,
-    SERPENT_BANK,
-    SERPENT_BANK_MAX,
+    SERPENT_RISE2,
+    SERPENT_RISE2_WAVE,
     SERPENT_AHEAD,
+    SERPENT_NEAR,
     SERPENT_BEHIND,
     SERPENT_HAZE,
   };
@@ -87,27 +76,23 @@ export class Serpent {
   /** The segment's length and the body's radius, in metres (from the model). */
   length = 8;
   radius = 5.5;
-  private meshes: InstancedMesh[] = [];
+  /** The near and far versions' meshes, and the segment each version starts at (a uniform of its own). */
+  private near: InstancedMesh[] = [];
+  private far: InstancedMesh[] = [];
+  private nearFirst = { value: 0 };
+  private farFirst = { value: 0 };
   private head: SerpentHead;
   private placeAt = (s: number, out: SerpentFrame) => this.place(s, out);
-  private time = 0;
-  /** How strongly it moves now: SERPENT_CALM at the tail, SERPENT_WILD at the head. */
-  motion = SERPENT_CALM;
+  /** Shared by every part of the body and the head. */
   private uniforms = {
-    serpentFirst: { value: 0 },
     serpentLength: { value: 8 },
-    serpentTime: { value: 0 },
     serpentSway: { value: new Vector4() },
-    serpentRise: { value: new Vector3() },
-    serpentRise2: { value: new Vector3() },
-    serpentSlither: { value: new Vector2() },
-    serpentMotion: { value: 1 },
+    serpentRise: { value: new Vector4() },
     serpentAir: { value: null as Texture | null },
     serpentPlayer: { value: 0 },
     serpentFade: { value: new Vector2() },
     serpentHaze: { value: SERPENT_HAZE },
     serpentMask: { value: 0 },
-    serpentBank: { value: new Vector2() },
     serpentHeadAt: { value: 0 },
   };
 
@@ -133,21 +118,32 @@ export class Serpent {
       const material = (part.material as MeshStandardMaterial).clone();
       // The roughness image is grey: it is not a metalness map too.
       material.metalnessMap = null;
-      this.bend(material);
+      for (const map of [
+        material.map,
+        material.normalMap,
+        material.roughnessMap,
+      ]) {
+        if (map) map.anisotropy = SERPENT_ANISOTROPY;
+      }
+      const far = part.name.endsWith("_far");
+      this.bend(material, far ? this.farFirst : this.nearFirst);
       const mesh = new InstancedMesh(part.geometry, material, CAPACITY);
       for (let i = 0; i < CAPACITY; i++) mesh.setMatrixAt(i, identity);
       // Where each segment is, is worked out in the shader, so three.js cannot know.
       mesh.frustumCulled = false;
-      this.meshes.push(mesh);
+      (far ? this.far : this.near).push(mesh);
       this.object.add(mesh);
     }
     this.uniforms.serpentLength.value = this.length;
   }
 
-  /** Teach the model's material to follow the path, and to fade into the haze. */
-  private bend(material: MeshStandardMaterial) {
+  /**
+   * Teach the model's material to follow the path, and to fade into the haze. `first` is the segment its version's
+   * first instance stands for.
+   */
+  private bend(material: MeshStandardMaterial, first: { value: number }) {
     material.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, this.uniforms);
+      Object.assign(shader.uniforms, this.uniforms, { serpentFirst: first });
       shader.vertexShader = shader.vertexShader
         .replace("#include <common>", `#include <common>\n${SERPENT_VERT_HEAD}`)
         .replace("#include <beginnormal_vertex>", SERPENT_FRAME)
@@ -168,22 +164,15 @@ export class Serpent {
    */
   private path(s: number, out: Vector3): Vector3 {
     const k = this.settings;
-    const t = this.time;
-    const m = this.motion;
     const sway = (2 * Math.PI) / k.SERPENT_SWAY_WAVE;
     const wiggle = (2 * Math.PI) / k.SERPENT_WIGGLE_WAVE;
     const rise = (2 * Math.PI) / k.SERPENT_RISE_WAVE;
     const rise2 = (2 * Math.PI) / k.SERPENT_RISE2_WAVE;
     return out.set(
-      m *
-        (k.SERPENT_SWAY *
-          Math.sin(s * sway + t * k.SERPENT_SWAY_SPEED * sway + 1.3) +
-          k.SERPENT_WIGGLE *
-            Math.sin(s * wiggle + t * k.SERPENT_WIGGLE_SPEED * wiggle + 0.4)),
-      m *
-        (k.SERPENT_RISE * Math.sin(s * rise + t * k.SERPENT_RISE_SPEED * rise) +
-          k.SERPENT_RISE2 *
-            Math.sin(s * rise2 + t * k.SERPENT_RISE2_SPEED * rise2 + 2.0)),
+      k.SERPENT_SWAY * Math.sin(s * sway + 1.3) +
+        k.SERPENT_WIGGLE * Math.sin(s * wiggle + 0.4),
+      k.SERPENT_RISE * Math.sin(s * rise) +
+        k.SERPENT_RISE2 * Math.sin(s * rise2 + 2.0),
       -s,
     );
   }
@@ -194,68 +183,39 @@ export class Serpent {
     this.path(s + 0.5, ahead);
     this.path(s - 0.5, behind);
     out.forward.subVectors(ahead, behind).normalize();
+    // Level across, as in the shader.
     out.right.set(-out.forward.z, 0, out.forward.x).normalize();
     out.up.crossVectors(out.right, out.forward);
-    // Lean into the turn, as the shader does (serpentBend there).
-    const k = this.settings;
-    const a = (2 * Math.PI) / k.SERPENT_SWAY_WAVE;
-    const b = (2 * Math.PI) / k.SERPENT_WIGGLE_WAVE;
-    const t = this.time;
-    const bend =
-      -this.motion *
-      (k.SERPENT_SWAY *
-        a *
-        a *
-        Math.sin(s * a + t * k.SERPENT_SWAY_SPEED * a + 1.3) +
-        k.SERPENT_WIGGLE *
-          b *
-          b *
-          Math.sin(s * b + t * k.SERPENT_WIGGLE_SPEED * b + 0.4));
-    const roll = Math.max(
-      -k.SERPENT_BANK_MAX,
-      Math.min(k.SERPENT_BANK_MAX, k.SERPENT_BANK * bend),
-    );
-    out.roll = roll;
-    const c = Math.cos(roll);
-    const sn = Math.sin(roll);
-    flatRight.copy(out.right);
-    out.right.multiplyScalar(c).addScaledVector(out.up, -sn);
-    out.up.multiplyScalar(c).addScaledVector(flatRight, sn);
   }
 
-  /**
-   * Each frame: draw the stretch round the player, `player` metres along, up to the head at `headAt` metres;
-   * `seconds` moves the waves.
-   */
-  update(
-    player: number,
-    seconds: number,
-    wantHeadAt: number,
-    progress: number,
-  ) {
-    // Calm at first, wilder toward the head; most of it in the second half of the run.
-    const p = Math.min(1, Math.max(0, progress));
-    const grow = p * p * (3 - 2 * p);
-    this.motion =
-      this.settings.SERPENT_CALM +
-      (this.settings.SERPENT_WILD - this.settings.SERPENT_CALM) * grow * grow;
+  /** Each frame: draw the stretch round the player, `player` metres along, up to the head at `wantHeadAt` metres. */
+  update(player: number, wantHeadAt: number) {
     // The head joins the body where a segment ends, so there is no gap between them.
     const headAt = Math.floor(wantHeadAt / this.length) * this.length;
     const k = this.settings;
     const u = this.uniforms;
-    this.time = seconds;
+    // Segments by number: the near ones from just behind the player, the far ones after them, all ending where the
+    // head begins.
     const first = Math.floor((player - k.SERPENT_BEHIND) / this.length);
-    const count = Math.min(
-      CAPACITY,
-      Math.ceil((k.SERPENT_BEHIND + k.SERPENT_AHEAD) / this.length) + 2,
+    const end = Math.min(
+      first +
+        Math.min(
+          CAPACITY,
+          Math.ceil((k.SERPENT_BEHIND + k.SERPENT_AHEAD) / this.length) + 2,
+        ),
+      Math.floor(headAt / this.length),
     );
-    // The body ends where the head begins.
-    const toHead = Math.max(0, Math.floor(headAt / this.length) - first);
-    for (const mesh of this.meshes) mesh.count = Math.min(count, toHead);
-    this.head.update(headAt, seconds, this.placeAt);
+    const split = Math.min(
+      end,
+      Math.max(first, Math.ceil((player + k.SERPENT_NEAR) / this.length)),
+    );
+    this.nearFirst.value = first;
+    this.farFirst.value = split;
+    for (const mesh of this.near) mesh.count = Math.max(0, split - first);
+    for (const mesh of this.far)
+      mesh.count = Math.min(CAPACITY, Math.max(0, end - split));
+    this.head.update(headAt, this.placeAt);
     u.serpentHeadAt.value = headAt;
-    u.serpentFirst.value = first;
-    u.serpentTime.value = seconds;
     u.serpentPlayer.value = player;
     u.serpentHaze.value = k.SERPENT_HAZE;
     u.serpentFade.value.set(k.SERPENT_AHEAD * 0.75, k.SERPENT_AHEAD * 0.98);
@@ -265,20 +225,12 @@ export class Serpent {
       k.SERPENT_WIGGLE,
       (2 * Math.PI) / k.SERPENT_WIGGLE_WAVE,
     );
-    const rise = (2 * Math.PI) / k.SERPENT_RISE_WAVE;
-    u.serpentRise.value.set(k.SERPENT_RISE, rise, k.SERPENT_RISE_SPEED * rise);
-    const rise2 = (2 * Math.PI) / k.SERPENT_RISE2_WAVE;
-    u.serpentRise2.value.set(
+    u.serpentRise.value.set(
+      k.SERPENT_RISE,
+      (2 * Math.PI) / k.SERPENT_RISE_WAVE,
       k.SERPENT_RISE2,
-      rise2,
-      k.SERPENT_RISE2_SPEED * rise2,
+      (2 * Math.PI) / k.SERPENT_RISE2_WAVE,
     );
-    u.serpentSlither.value.set(
-      (k.SERPENT_SWAY_SPEED * 2 * Math.PI) / k.SERPENT_SWAY_WAVE,
-      (k.SERPENT_WIGGLE_SPEED * 2 * Math.PI) / k.SERPENT_WIGGLE_WAVE,
-    );
-    u.serpentMotion.value = this.motion;
-    u.serpentBank.value.set(k.SERPENT_BANK, k.SERPENT_BANK_MAX);
   }
 
   /** For the sun's shafts: draw the body as plain black (it blocks the sun's light), or as itself. */
@@ -288,7 +240,7 @@ export class Serpent {
 
   dispose() {
     this.head.dispose();
-    for (const mesh of this.meshes) {
+    for (const mesh of [...this.near, ...this.far]) {
       mesh.geometry.dispose();
       (mesh.material as MeshStandardMaterial).dispose();
       mesh.dispose();

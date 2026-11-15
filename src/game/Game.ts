@@ -242,17 +242,9 @@ export class Game {
     }
     this.world.update(
       this.runner.travelled,
-      time / 1000,
       this.runner.settings.RUN_LENGTH + SERPENT_HEAD_GAP,
-      run.distance,
     );
-    this.sky.update(
-      this.camera,
-      this.heightPx,
-      time / 1000,
-      run.distance,
-      this.world.serpent.settings.SERPENT_FLY,
-    );
+    this.sky.update(this.camera, this.heightPx, time / 1000, run.distance);
 
     this.renderer.clear();
     this.renderer.render(this.world.scene, this.camera);

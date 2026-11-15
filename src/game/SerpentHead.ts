@@ -3,7 +3,6 @@ import {
   Matrix4,
   type Mesh,
   type MeshStandardMaterial,
-  type Object3D,
   Vector3,
 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -24,18 +23,19 @@ const frame: SerpentFrame = {
   forward: new Vector3(),
   up: new Vector3(),
   right: new Vector3(),
-  roll: 0,
 };
+
+/** How far the stone jaw stands open, in radians. */
+const JAW_OPEN = 0.14;
 
 /**
  * The serpent's head, built in Blender (tools/blender/serpent_head.py): a Chinese dragon's head at the end of the
- * body, its neck where the last segment ends, facing the way the serpent flies. Its jaw is hinged, and breathes
- * slowly open and shut. It shares the body's haze, so it comes out of the distance as the player nears it.
+ * body, its neck where the last segment ends, facing the way the body runs. It is carved stone, its jaw set a
+ * little open. It shares the body's haze, so it comes out of the distance as the player nears it.
  */
 export class SerpentHead {
   readonly object = new Group();
   readonly ready: Promise<void>;
-  private jaw: Object3D | null = null;
   private materials: MeshStandardMaterial[] = [];
 
   /** `uniforms` are the body's (Serpent): the same haze, fade and mask. */
@@ -56,7 +56,8 @@ export class SerpentHead {
         this.materials.push(material);
       }
     });
-    this.jaw = gltf.scene.getObjectByName("jaw") ?? null;
+    const jaw = gltf.scene.getObjectByName("jaw");
+    if (jaw) jaw.rotation.x = -JAW_OPEN;
     this.object.add(gltf.scene);
   }
 
@@ -84,26 +85,17 @@ export class SerpentHead {
   }
 
   /**
-   * Each frame: stand the head at `at` metres along the serpent (`place` says where that is), facing on; the
-   * jaw breathes with `seconds`.
+   * Each frame: stand the head at `at` metres along the serpent (`place` says where that is), facing on. (The
+   * body never moves, but the dev tools can reshape it, so the head follows.)
    */
-  update(
-    at: number,
-    seconds: number,
-    place: (s: number, out: SerpentFrame) => void,
-  ) {
+  update(at: number, place: (s: number, out: SerpentFrame) => void) {
     place(at, frame);
-    // The model's +x is the serpent's right, +y its up, and -z the way it flies.
+    // The model's +x is the serpent's right, +y its up, and -z the way the body runs.
     back.copy(frame.forward).negate();
     basis.makeBasis(frame.right, frame.up, back);
     basis.setPosition(frame.centre);
     this.object.matrix.copy(basis);
     this.object.matrixWorldNeedsUpdate = true;
-    if (this.jaw)
-      this.jaw.rotation.x = -(
-        0.1 +
-        0.08 * (0.5 + 0.5 * Math.sin(seconds * 0.7))
-      );
   }
 
   dispose() {

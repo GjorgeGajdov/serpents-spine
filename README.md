@@ -1,10 +1,10 @@
 # Serpent's Spine
 
-A first-person run along the spine of a colossal flying serpent, in the browser. Keep your balance and reach its head.
+A first-person run along the spine of a colossal stone serpent hanging in the sky, in the browser. Keep your balance and reach its head.
 
 Built with three.js, TypeScript and Vite, with no UI framework: the HUD is drawn by three.js too. Open source under the MIT license.
 
-**Status: early.** The HUD, the loading screen and the sky are in place: a low sun over a sea of clouds, which sets as you near the serpent's head. The serpent is in: it flies through the sky, swimming as it goes, calm at its tail and wilder toward its head, and you run along its scaled back as it winds, banks, rises and dives, and the run ends behind its head. You run forward on your own, speed up and slow down, and must keep your balance: the faster you run, the shakier it gets, and if you lose it you fall off and start again from the tail. Jump, slide and grab are still to come.
+**Status: early.** The HUD, the loading screen and the sky are in place: a low sun over a sea of clouds, which sets as you near the serpent's head. The serpent is in: an ancient statue of a serpent-dragon, weathered stone overgrown with moss and grass, hanging in the sky by no means anyone can see. It never moves. You run along its back, paved like an old mountain road, as it winds, rises and dips, and the run ends behind its head. You run forward on your own, speed up and slow down, and must keep your balance: the faster you run, the shakier it gets, and if you lose it you fall off and start again from the tail. Jump, slide and grab are still to come.
 
 ## Controls
 
@@ -33,12 +33,12 @@ Dependencies are pinned to exact versions, and `.npmrc` refuses any package vers
 
 ## Models
 
-The serpent's body segment is built in Blender by a script (`tools/blender/serpent.py`) and exported to `public/models/serpent-segment.glb`. The script models a light tube, carves real overlapping scales into a heavy copy, bakes the copy's colour, roughness and relief onto the tube as textures (then drops the copy), and adds the golden spikes; the segment tiles, so the game repeats it along the serpent. The head is built by `tools/blender/serpent_head.py` (`public/models/serpent-head.glb`): a long scaled skull with heavy brows, amber eyes, teeth, golden antler horns, a mane, cheek frills and whiskers, and a hinged jaw with a golden beard. Its neck is the body's circle, so it joins the last segment. The player's hands are built by `tools/blender/hands.py` (`public/models/hands.glb`), after the design's mockup: bare hands, a studded leather bracer at each wrist and a red cloth sleeve. Each hand's shape is built from overlapping parts (palm, pads, knuckles, tendons, fingers, fingertip pads), fused into one smooth skin with a voxel remesh, and weighted to its bones with blends across the joints so the fingers bend smoothly; the skin's colour and fine relief (pores, creases, veins) and the leather and cloth are baked into textures. Only the right hand is built; the left is its mirror. The game poses them from code. Its optional second argument renders preview images.
+The serpent's body segment is built in Blender by a script (`tools/blender/serpent.py`) and exported to `public/models/serpent-segment.glb`. The segment is 16 m of real stone geometry: the road's flagstones, each its own block with worn, rounded edges, laid in rows with joints between them, rough kerb stones along both edges, and under them a bed of earth and moss, mossy verges, and broken, flat-shaded rock down the flanks and under the belly, with rocks hanging from it like a floating island's. The colours (weathered stone in many shades, moss on what faces the sky) are worked out in the script and baked with a fine relief into two texture sets, one for the paving and one for the body. It also builds the segment's far version, for the distance: the road as a flat strip with the paving baked onto it from above, and the rock with fewer rings along it. The segment tiles, so the game repeats it along the serpent. Its optional second argument renders a preview picture. The head is built by `tools/blender/serpent_head.py` (`public/models/serpent-head.glb`), all in mossy stone: a long scaled skull with heavy brows, dark eyes, teeth, antler horns, a mane, cheek frills and whiskers, and a hinged jaw with a beard. Its neck is the body's circle, so it joins the last segment. The player's hands are built by `tools/blender/hands.py` (`public/models/hands.glb`), after the design's mockup: bare hands, a studded leather bracer at each wrist and a red cloth sleeve. Each hand's shape is built from overlapping parts (palm, pads, knuckles, tendons, fingers, fingertip pads), fused into one smooth skin with a voxel remesh, and weighted to its bones with blends across the joints so the fingers bend smoothly; the skin's colour and fine relief (pores, creases, veins) and the leather and cloth are baked into textures. Only the right hand is built; the left is its mirror. The game poses them from code. Its optional second argument renders preview images.
 
 To rebuild any of them (Blender 4.2 or later; a few seconds each):
 
 ```sh
-blender -b --factory-startup --python tools/blender/serpent.py -- public/models/serpent-segment.glb
+blender -b --factory-startup --python tools/blender/serpent.py -- public/models/serpent-segment.glb [preview.png]
 blender -b --factory-startup --python tools/blender/serpent_head.py -- public/models/serpent-head.glb
 blender -b --factory-startup --python tools/blender/hands.py -- public/models/hands.glb [preview.png]
 ```
@@ -56,12 +56,12 @@ src/
   game/             The game itself
     Game.ts           Owns the renderer and the frame loop; ties the parts together
     Runner.ts         The player's run along the serpent's back, falls, and the camera
-    Balance.ts        The balance: tipping, gusts and the serpent's lean against A and D
+    Balance.ts        The balance: tipping, the wind's gusts and the back's curve against A and D
     Head.ts           The head, turned by the cursor
     Hands.ts          The player's hands: a runner's arm swing, balancing, flailing in a fall
     World.ts          The world: the serpent under the sky, lit by the sun and the sky
     Serpent.ts        The serpent's body: one segment repeated along its path, bent on the GPU
-    SerpentHead.ts    The serpent's head, at the end of the body, its jaw breathing
+    SerpentHead.ts    The serpent's stone head, at the end of the body
     shaders/          The GLSL that bends the segment to the path
     Input.ts          Which keys are held, and where the cursor is
     run.ts            The run's state (distance, speed, balance)
@@ -115,7 +115,7 @@ The world is tone mapped like a camera (ACES); the HUD is not.
 
 ### How the serpent works
 
-One 8 m segment of body comes from Blender. The game draws it many times in one draw call, each copy standing for the next stretch of the serpent, and the vertex shader bends every vertex onto the serpent's path: a centre line that winds left and right and rises and dives, every wave travelling along the body toward the tail as a swimming serpent's do, and the body banking into its turns. The waves have different lengths and speeds, so the motion never repeats in an obvious rhythm, but it is the same on every run; it grows stronger as the player nears the head. The serpent also flies forward through the world: the sea of clouds and the wisps stream back past it. Only the stretch round the player is drawn (about 650 m); its far end dissolves away and the rest fades into the haze. The camera rides the same path, computed the same way in TypeScript. The serpent is lit by the sun (a directional light following the setting sun) and by the sky, whose baked air is turned into the scene's environment each time it is baked again, so the scales and the gold follow the sunset too.
+One 16 m segment of body comes from Blender, in two versions: near, with every flagstone and kerb a block of its own (about 25,000 triangles), and far, with the road a flat strip that has the near paving baked onto it and the rock with fewer rings (about 3,000). The near version is drawn from just behind the player to 32 m ahead (`SERPENT_NEAR`), the far one beyond, so a segment turns into real stones as the player comes up to it. The game draws each version many times in one draw call per material, each copy standing for the next stretch of the serpent, and the vertex shader bends every vertex onto the serpent's path: a centre line that winds left and right and rises and dips, made of waves of different lengths so it never repeats in an obvious rhythm. The back stays level across. The serpent is stone and never moves, so the body is the same on every run. Only the stretch round the player is drawn (about 650 m); its far end dissolves away and the rest fades into the haze. The camera rides the same path, computed the same way in TypeScript. The serpent is lit by the sun (a directional light following the setting sun) and by the sky, whose baked air is turned into the scene's environment each time it is baked again, so the stone and the moss follow the sunset too.
 
 ### Dev options
 
