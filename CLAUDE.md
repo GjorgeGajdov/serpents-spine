@@ -40,9 +40,6 @@ Setup, scripts and the map of the code are in [README.md](README.md).
   - Bent as if wrapped round the face, like a curved monitor (`hud/layout.ts`, strength `HUD_CURVE`): the middle
     keeps the design's size and the sides grow. Every piece of the HUD is placed through the same bend.
     This bend is a stretch of a flat picture, not a real 3D mask, and it is hard to notice on a still screen.
-    **To explore once the real movement is built** (owner's plan): replace it with a true 3D mask (a curved
-    surface in front of the camera, curved both ways, read-outs a little in front of the glass) that lags and
-    tilts with the player's head. It needs the movement first, because that motion is what shows the curve.
   - Not built yet, on purpose: a pause button and dragon figures on the dial.
 
 ### How the code is organised
