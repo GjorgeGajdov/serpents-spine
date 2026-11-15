@@ -22,7 +22,8 @@ export interface BalanceSettings {
 export class Balance {
   /** Where the balance is (-1 to 1) and how fast it is moving (a second). */
   value = 0;
-  private rate = 0;
+  /** How fast it is moving, a second (positive: toward the right). */
+  rate = 0;
   /** The gusts' clock: it runs with the run, so the shoves come as the player covers ground. */
   private gustClock = 0;
 

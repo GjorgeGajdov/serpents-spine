@@ -123,8 +123,20 @@ export class Runner {
   private roll = 0;
   /** A clock for the tremble near the end of the dial. */
   private shake = 0;
-  /** How far across the back from the spine the player is, in metres (positive: right). */
+  /** How far across the back from the spine the player is, in metres (positive: right), and how fast it changes. */
   private across = 0;
+  private acrossRate = 0;
+  /**
+   * A fall carries on the motion the player had: how far they have gone on forward since it began and how fast
+   * (metres, metres a second), how far they have dropped and how fast, and how far the view has tumbled and how
+   * fast (radians, radians a second).
+   */
+  private fallForward = 0;
+  private fallSpeed = 0;
+  private fallDrop = 0;
+  private fallDropRate = 0;
+  private fallRoll = 0;
+  private fallRollRate = 0;
   /** The body's radius, from the track, for the back's curve. */
   private radius = 5.5;
 
@@ -157,35 +169,69 @@ export class Runner {
       const b = this.balance.value;
       const lean = Math.sign(b) * Math.abs(b) ** s.BALANCE_LEAN_CURVE;
       const most = s.BALANCE_DRIFT_MAX * this.radius;
+      const before = this.across;
       this.across +=
         (s.BALANCE_DRIFT * lean - s.BALANCE_DRIFT_BACK * this.across) * dt;
       this.across = Math.max(-most, Math.min(most, this.across));
+      this.acrossRate = dt > 0 ? (this.across - before) / dt : 0;
       // Off the spine, the back's curve tilts the footing that way, as the serpent's bank does.
       const tilt = this.roll + this.across / this.radius;
 
       const push = (input.has("d") ? 1 : 0) - (input.has("a") ? 1 : 0);
       if (this.balance.update(dt, this.speed, tilt, push)) {
-        this.falling = 0;
-        this.fallSide = Math.sign(this.balance.value) || 1;
+        this.startFall();
       }
     }
 
     // The distance is where the player is: the faster the run, the sooner the head (and the sunset).
     run.distance = this.travelled / s.RUN_LENGTH;
-    run.speed = this.falling >= 0 ? 0 : this.speed;
+    run.speed = this.falling >= 0 ? this.fallSpeed : this.speed;
     run.balance = this.balance.value;
+  }
+
+  /** Go over the side, carrying on the motion the player had: their speed, their drift and their lean. */
+  private startFall() {
+    const s = this.settings;
+    this.falling = 0;
+    this.fallSide = Math.sign(this.balance.value) || 1;
+    this.fallForward = 0;
+    this.fallSpeed = this.speed;
+    this.fallDrop = 0;
+    this.fallDropRate = 0;
+    this.fallRoll = 0;
+    // The view was rolling with the balance as it tipped: keep rolling at that rate.
+    this.fallRollRate =
+      this.balance.rate * s.BALANCE_ROLL * s.BALANCE_LEAN_CURVE;
+    // Sliding off at least as fast as the drift was going, the way it was going.
+    this.acrossRate = this.fallSide * Math.max(Math.abs(this.acrossRate), 1);
   }
 
   /** A fall in progress: the view darkens toward its end, then the player is put back on the serpent's back. */
   private fall(dt: number) {
     const s = this.settings;
     this.falling += dt;
+    // On forward, slowing as the body leaves its footing.
+    this.fallForward += this.fallSpeed * dt;
+    this.fallSpeed *= Math.exp(-dt / 1.4);
+    // Gravity pulls them on over the side, faster and faster.
+    this.acrossRate += this.fallSide * 7 * dt;
+    this.across += this.acrossRate * dt;
+    // Once past the flank (the back curves away under them), they drop.
+    if (Math.abs(this.across) > this.radius * 0.95) {
+      this.fallDropRate +=
+        ((2 * s.FALL_DROP) / (s.FALL_TIME * s.FALL_TIME)) * dt * 1.6;
+      this.fallDrop += this.fallDropRate * dt;
+    }
+    // The tumble carries on the lean's roll, and speeds up.
+    this.fallRollRate += this.fallSide * 1.6 * dt;
+    this.fallRoll += this.fallRollRate * dt;
     this.darkness = smooth(s.FALL_TIME * 0.55, s.FALL_TIME, this.falling);
     if (this.falling < s.FALL_TIME) return;
     this.falling = -1;
     this.darkness = 0;
     this.balance.reset();
     this.across = 0;
+    this.acrossRate = 0;
     this.speed = s.FALL_RESTART_SPEED;
   }
 
@@ -207,11 +253,14 @@ export class Runner {
     const b = run.balance;
     const lean = Math.sign(b) * Math.abs(b) ** s.BALANCE_LEAN_CURVE;
     // Standing on the round back, `across` metres from the spine: a little lower where it curves away.
-    const angle = this.across / track.radius;
+    // Past the flank (in a fall), they leave the curve and go straight on out.
+    const most = 1.25;
+    const angle = Math.max(-most, Math.min(most, this.across / track.radius));
+    const beyond = this.across - angle * track.radius;
     camera.position
       .copy(under.centre)
       .addScaledVector(under.up, track.radius * Math.cos(angle))
-      .addScaledVector(under.right, track.radius * Math.sin(angle))
+      .addScaledVector(under.right, track.radius * Math.sin(angle) + beyond)
       .addScaledVector(under.up, s.EYE_HEIGHT + bob - s.BALANCE_SINK * b * b)
       .addScaledVector(under.right, s.BALANCE_SHIFT * lean);
     // Face the way the back runs, climbing and diving with it; look a little down the way ahead, lean into the
@@ -232,20 +281,12 @@ export class Runner {
     }
 
     if (this.falling >= 0) {
-      // Off the side: out past the flank, then down toward the clouds, tumbling the way of the fall.
-      const f = this.falling;
-      // From where it fell: already out by BALANCE_SHIFT and its drift across the back.
-      const side =
-        this.fallSide *
-        Math.max(
-          0,
-          track.radius * 1.6 - s.BALANCE_SHIFT - Math.abs(this.across),
-        ) *
-        smooth(0, 0.7, f);
-      camera.position.addScaledVector(under.right, side);
-      camera.position.y -= s.FALL_DROP * (f / s.FALL_TIME) ** 2;
-      camera.rotation.z -= this.fallSide * 1.4 * smooth(0, 1.2, f);
-      camera.rotation.x -= 0.9 * smooth(0.2, 1.6, f);
+      // The fall carries on the run: on forward the way the serpent was heading, over the side (placed above, by
+      // `across`), down toward the clouds, the view tumbling on from the lean and tipping toward the drop.
+      camera.position.addScaledVector(under.forward, this.fallForward);
+      camera.position.y -= this.fallDrop;
+      camera.rotation.z -= this.fallRoll;
+      camera.rotation.x -= 0.9 * smooth(0.4, 1.8, this.falling);
     }
 
     const fov =
