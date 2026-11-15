@@ -41,6 +41,9 @@ const forward = new Vector3();
  * quarter of the screen's size and one texture lookup a pixel to add them.
  */
 export class SunShafts {
+  /** How bright the beams are added, and their colour (linear r, g, b). */
+  strength = SHAFT_STRENGTH;
+  readonly tint = new Vector3(...SHAFT_TINT);
   private mask = new WebGLRenderTarget(1, 1, {
     magFilter: LinearFilter,
     minFilter: LinearFilter,
@@ -107,7 +110,7 @@ export class SunShafts {
       fragmentShader: COMPOSITE_FRAG,
       uniforms: {
         shafts: { value: this.blurred.texture },
-        tint: { value: new Vector3(...SHAFT_TINT) },
+        tint: { value: this.tint },
         strength: { value: 0 },
       },
       depthTest: false,
@@ -147,7 +150,7 @@ export class SunShafts {
     toSun.project(camera);
     const off = Math.max(Math.abs(toSun.x), Math.abs(toSun.y));
     const strength =
-      smooth(0.1, 0.45, facing) * (1 - smooth(1.1, 1.8, off)) * SHAFT_STRENGTH;
+      smooth(0.1, 0.45, facing) * (1 - smooth(1.1, 1.8, off)) * this.strength;
     this.compositeMaterial.uniforms.strength.value = strength;
     if (strength <= 0.001) return;
     this.sunUv.set(toSun.x * 0.5 + 0.5, toSun.y * 0.5 + 0.5);

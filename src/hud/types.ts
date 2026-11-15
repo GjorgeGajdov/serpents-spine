@@ -48,6 +48,10 @@ export interface View {
   /** The screen's size in the design's pixels (at least the design's own size). */
   wd: number;
   hd: number;
+  /** How strongly the mask is bent (HUD_CURVE: things at the screen's edges are this much larger). */
+  curve: number;
+  /** The bend's normalising factor, 1 + curve / 3 (see layout.ts). */
+  norm: number;
 }
 
 /** Paints a layer. The canvas is already set up in the design's pixels; `x0` is the screen's left edge in them. */

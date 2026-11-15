@@ -29,6 +29,27 @@ const DEG = Math.PI / 180;
  * (jump, slide, grab, falling off) replaces it.
  */
 export class Runner {
+  /**
+   * The run's tunable numbers, named for their constants in src/constants. The game reads them from here, so the
+   * dev tools can change them while it runs; in a built game they are just the constants.
+   */
+  readonly settings = {
+    SPEED_RUN,
+    SPEED_FAST,
+    SPEED_SLOW,
+    SPEED_RESPONSE,
+    BALANCE_SWAY,
+    BALANCE_PUSH,
+    BALANCE_RESPONSE,
+    RUN_LENGTH,
+    CAMERA_PITCH,
+    EYE_HEIGHT,
+    FOV_BASE,
+    FOV_PER_SPEED,
+    STEP_BOB,
+    STEP_RATE,
+    BALANCE_ROLL,
+  };
   /** Metres a second, and metres travelled since the start. */
   speed = SPEED_RUN;
   travelled = 0;
@@ -40,35 +61,38 @@ export class Runner {
    * only written while `live`: not on the loading screen, and not when a dev option is holding it still.
    */
   update(dt: number, time: number, input: Input, live: boolean) {
-    let target = SPEED_RUN;
-    if (input.has("w")) target = SPEED_FAST;
-    else if (input.has("s")) target = SPEED_SLOW;
-    this.speed += (target - this.speed) * Math.min(1, dt * SPEED_RESPONSE);
+    const s = this.settings;
+    let target = s.SPEED_RUN;
+    if (input.has("w")) target = s.SPEED_FAST;
+    else if (input.has("s")) target = s.SPEED_SLOW;
+    this.speed += (target - this.speed) * Math.min(1, dt * s.SPEED_RESPONSE);
     this.travelled += this.speed * dt;
-    this.stride += dt * this.speed * STEP_RATE;
+    this.stride += dt * this.speed * s.STEP_RATE;
     if (!live) return;
 
     run.speed = this.speed;
     // The faster the run, the sooner the head.
-    run.distance = Math.min(1, run.distance + (this.speed * dt) / RUN_LENGTH);
+    run.distance = Math.min(1, run.distance + (this.speed * dt) / s.RUN_LENGTH);
     const push = (input.has("d") ? 1 : 0) - (input.has("a") ? 1 : 0);
-    const sway = Math.sin(time * 0.0009) * BALANCE_SWAY;
-    const aim = Math.max(-1, Math.min(1, sway + push * BALANCE_PUSH));
-    run.balance += (aim - run.balance) * Math.min(1, dt * BALANCE_RESPONSE);
+    const sway = Math.sin(time * 0.0009) * s.BALANCE_SWAY;
+    const aim = Math.max(-1, Math.min(1, sway + push * s.BALANCE_PUSH));
+    run.balance += (aim - run.balance) * Math.min(1, dt * s.BALANCE_RESPONSE);
   }
 
   /** Put the camera where the runner's eyes are. */
   applyTo(camera: PerspectiveCamera) {
+    const s = this.settings;
     // Footfalls: the faster the run, the deeper the bob.
     const bob =
       Math.abs(Math.sin(this.stride)) *
-      STEP_BOB *
-      Math.min(1, this.speed / SPEED_RUN);
-    camera.position.set(0, EYE_HEIGHT + bob, -this.travelled);
+      s.STEP_BOB *
+      Math.min(1, this.speed / s.SPEED_RUN);
+    camera.position.set(0, s.EYE_HEIGHT + bob, -this.travelled);
     // Look a little down the way ahead, lean into the balance, and widen the view with speed.
-    camera.rotation.x = -CAMERA_PITCH * DEG;
-    camera.rotation.z = -run.balance * BALANCE_ROLL;
-    const fov = FOV_BASE + Math.min(this.speed, SPEED_FAST) * FOV_PER_SPEED;
+    camera.rotation.x = -s.CAMERA_PITCH * DEG;
+    camera.rotation.z = -run.balance * s.BALANCE_ROLL;
+    const fov =
+      s.FOV_BASE + Math.min(this.speed, s.SPEED_FAST) * s.FOV_PER_SPEED;
     if (Math.abs(fov - this.fov) > 0.02) {
       this.fov = fov;
       camera.fov = fov;

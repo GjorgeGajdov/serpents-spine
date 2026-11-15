@@ -6,20 +6,16 @@ import {
   ShaderMaterial,
   type Texture,
   Vector2,
-  Vector3,
+  type Vector3,
 } from "three";
 import {
-  SEA_SHADE_LIGHT,
-  SEA_SKY_LIGHT,
-  SEA_SUN_LIGHT,
-  SEA_WIND_X,
-  SEA_WIND_Z,
   WISP_ABOVE,
   WISP_AHEAD,
   WISP_BELOW,
   WISP_CLEAR,
   WISP_COUNT,
   WISP_NEAR,
+  WISP_OPACITY,
   WISP_SIZE_MAX,
   WISP_SIZE_MIN,
   WISP_SPREAD,
@@ -44,44 +40,41 @@ function random(seed: number): () => number {
   };
 }
 
+/** The most wisps there can be; `WISP_COUNT` of them are drawn. */
+const CAPACITY = 128;
+
 /**
  * Wisps of cloud streaming past close by, for a sense of speed: one draw of `WISP_COUNT` soft puffs. Where each is
  * is worked out on the GPU (see shaders/wisps.ts); each frame only the wind's drift is passed in.
  */
 export class Wisps {
   readonly object: Mesh;
+  private geometry = new InstancedBufferGeometry();
   private material: ShaderMaterial;
   private drift = new Vector2();
+  /** place: x, y, z, size. look: seed, turn, stretch, opacity. */
+  private place = new InstancedBufferAttribute(
+    new Float32Array(CAPACITY * 4),
+    4,
+  );
+  private look = new InstancedBufferAttribute(
+    new Float32Array(CAPACITY * 4),
+    4,
+  );
 
-  constructor(noise: Texture, sunDir: Vector3) {
+  /** The light is shared with the sea of clouds, so the two always match. */
+  constructor(
+    noise: Texture,
+    sunDir: Vector3,
+    light: { sun: Vector3; sky: Vector3; shade: Vector3 },
+  ) {
     const quad = new PlaneGeometry(1, 1);
-    const geometry = new InstancedBufferGeometry();
-    geometry.index = quad.index;
-    geometry.setAttribute("position", quad.getAttribute("position"));
-    geometry.instanceCount = WISP_COUNT;
-
-    // place: x, y, z, size. look: seed, turn, stretch, opacity.
-    const place = new Float32Array(WISP_COUNT * 4);
-    const look = new Float32Array(WISP_COUNT * 4);
-    const rand = random(7);
-    for (let i = 0; i < WISP_COUNT; i++) {
-      // Some hang between the player and the sea of clouds; the rest drift by about eye height, off to the sides.
-      const low = rand() < 0.45;
-      place[i * 4] = (rand() - 0.5) * WISP_SPREAD;
-      place[i * 4 + 1] = low
-        ? -WISP_BELOW + rand() * (WISP_BELOW - 15)
-        : -30 + rand() * (30 + WISP_ABOVE);
-      place[i * 4 + 2] = -rand() * WISP_AHEAD;
-      place[i * 4 + 3] =
-        WISP_SIZE_MIN + rand() ** 1.5 * (WISP_SIZE_MAX - WISP_SIZE_MIN);
-      look[i * 4] = rand() * 10;
-      // Lying flat, stretched along the wind, tilted only a little.
-      look[i * 4 + 1] = (rand() - 0.5) * 0.3;
-      look[i * 4 + 2] = 1.8 + rand() * 1.6;
-      look[i * 4 + 3] = 0.6 + rand() * 0.4;
-    }
-    geometry.setAttribute("place", new InstancedBufferAttribute(place, 4));
-    geometry.setAttribute("look", new InstancedBufferAttribute(look, 4));
+    this.geometry.index = quad.index;
+    this.geometry.setAttribute("position", quad.getAttribute("position"));
+    this.geometry.setAttribute("place", this.place);
+    this.geometry.setAttribute("look", this.look);
+    this.lay(WISP_SIZE_MIN, WISP_SIZE_MAX);
+    this.setCount(WISP_COUNT);
 
     this.material = new ShaderMaterial({
       vertexShader: WISPS_VERT,
@@ -95,27 +88,64 @@ export class Wisps {
       },
       uniforms: {
         noise: { value: noise },
+        opacity: { value: WISP_OPACITY },
         drift: { value: this.drift },
         sunDir: { value: sunDir },
-        sunLight: { value: new Vector3(...SEA_SUN_LIGHT) },
-        skyLight: { value: new Vector3(...SEA_SKY_LIGHT) },
-        shadeLight: { value: new Vector3(...SEA_SHADE_LIGHT) },
+        sunLight: { value: light.sun },
+        skyLight: { value: light.sky },
+        shadeLight: { value: light.shade },
       },
       transparent: true,
       depthWrite: false,
     });
-    this.object = new Mesh(geometry, this.material);
+    this.object = new Mesh(this.geometry, this.material);
     // Their places are worked out in the shader, so three.js cannot know where they are.
     this.object.frustumCulled = false;
   }
 
-  /** The wind carries them along with the sea of clouds. */
-  update(seconds: number) {
-    this.drift.set(SEA_WIND_X * seconds, SEA_WIND_Z * seconds);
+  /** Scatter the wisps, sized between `min` and `max` metres. The same seed each time, so the same wisps. */
+  lay(min: number, max: number) {
+    const place = this.place.array as Float32Array;
+    const look = this.look.array as Float32Array;
+    const rand = random(7);
+    for (let i = 0; i < CAPACITY; i++) {
+      // Some hang between the player and the sea of clouds; the rest drift by about eye height, off to the sides.
+      const low = rand() < 0.45;
+      place[i * 4] = (rand() - 0.5) * WISP_SPREAD;
+      place[i * 4 + 1] = low
+        ? -WISP_BELOW + rand() * (WISP_BELOW - 15)
+        : -30 + rand() * (30 + WISP_ABOVE);
+      place[i * 4 + 2] = -rand() * WISP_AHEAD;
+      place[i * 4 + 3] = min + rand() ** 1.5 * (max - min);
+      look[i * 4] = rand() * 10;
+      // Lying flat, stretched along the wind, tilted only a little.
+      look[i * 4 + 1] = (rand() - 0.5) * 0.3;
+      look[i * 4 + 2] = 1.8 + rand() * 1.6;
+      look[i * 4 + 3] = 0.6 + rand() * 0.4;
+    }
+    this.place.needsUpdate = true;
+    this.look.needsUpdate = true;
+  }
+
+  /** How many wisps to draw, up to 128. */
+  setCount(count: number) {
+    this.geometry.instanceCount = Math.max(
+      0,
+      Math.min(CAPACITY, Math.round(count)),
+    );
+  }
+
+  setOpacity(opacity: number) {
+    this.material.uniforms.opacity.value = opacity;
+  }
+
+  /** The wind carries them along with the sea of clouds; `wind` is in metres a second along x and z. */
+  update(seconds: number, windX: number, windZ: number) {
+    this.drift.set(windX * seconds, windZ * seconds);
   }
 
   dispose() {
-    this.object.geometry.dispose();
+    this.geometry.dispose();
     this.material.dispose();
   }
 }

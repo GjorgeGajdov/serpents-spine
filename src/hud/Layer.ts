@@ -6,7 +6,7 @@ import {
   type ShaderMaterial,
 } from "three";
 import { LAYER_FRAG, canvasTexture, hudMaterial } from "./gl";
-import { BEND_MAX, anchorX, bend } from "./layout";
+import { anchorX, bend, bendMax } from "./layout";
 import type { Anchor, Box, Painter, View } from "./types";
 
 /** A layer is cut into columns about this wide (design pixels), so it can follow the mask's bend. */
@@ -58,7 +58,7 @@ export class Layer {
     this.left = this.wide ? this.screenLeft : this.box[0];
     this.top = this.box[1];
     const right = this.wide ? this.screenLeft + v.wd : this.box[2];
-    this.scale = v.k * BEND_MAX;
+    this.scale = v.k * bendMax(v);
     canvas.width = Math.max(1, Math.ceil((right - this.left) * this.scale));
     canvas.height = Math.max(
       1,

@@ -26,9 +26,15 @@ import {
   SEA_THICKNESS,
   SEA_WIND_X,
   SEA_WIND_Z,
+  SHAFT_STRENGTH,
+  SHAFT_TINT,
   SKY_ALTITUDE_KM,
   SUN_AZIMUTH,
   SUN_ELEVATION,
+  WISP_COUNT,
+  WISP_OPACITY,
+  WISP_SIZE_MAX,
+  WISP_SIZE_MIN,
 } from "../constants";
 import { SkyBake } from "./SkyBake";
 import { SunShafts } from "./SunShafts";
@@ -56,8 +62,36 @@ const glsl = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
  *   they run and drifts in the wind.
  * - Wisps of cloud stream past close by (Wisps).
  * - The sun's shafts are added over the finished world (SunShafts): call `drawShafts` after drawing it.
+ *
+ * Its tunable numbers are in `settings`; after changing them, call `apply`.
  */
 export class Sky {
+  /**
+   * The sky's tunable numbers, named for their constants in src/constants (colours as r, g, b). The sky reads them
+   * from here, so the dev tools can change them while the game runs; in a built game they are just the constants.
+   */
+  readonly settings = {
+    SUN_AZIMUTH,
+    SUN_ELEVATION,
+    CLOUD_DRIFT,
+    SHAFT_STRENGTH,
+    SHAFT_TINT: [...SHAFT_TINT],
+    SEA_DEPTH,
+    SEA_THICKNESS,
+    SEA_BANK_SIZE,
+    SEA_BILLOW_SIZE,
+    SEA_STEPS,
+    SEA_HAZE,
+    SEA_WIND_X,
+    SEA_WIND_Z,
+    SEA_SUN_LIGHT: [...SEA_SUN_LIGHT],
+    SEA_SKY_LIGHT: [...SEA_SKY_LIGHT],
+    SEA_SHADE_LIGHT: [...SEA_SHADE_LIGHT],
+    WISP_COUNT,
+    WISP_OPACITY,
+    WISP_SIZE_MIN,
+    WISP_SIZE_MAX,
+  };
   readonly object = new Group();
   /** Toward the sun, in world space. */
   readonly sunDir = new Vector3();
@@ -70,45 +104,39 @@ export class Sky {
   private wind = new Vector2();
   private cloudTurn = new Vector2(1, 0);
   private seconds = 0;
+  private sunRadiance = new Vector3();
+  /** The light on the sea of clouds and the wisps, shared by both. */
+  private light = {
+    sun: new Vector3(),
+    sky: new Vector3(),
+    shade: new Vector3(),
+  };
+  /** The sun and the sea's depth the far sky was baked for, to know when it must be baked again. */
+  private bakedFor = "";
+  /** The wisps' sizes they were last laid out for. */
+  private wispSize = `${WISP_SIZE_MIN},${WISP_SIZE_MAX}`;
 
   constructor() {
-    const az = MathUtils.degToRad(SUN_AZIMUTH);
-    const el = MathUtils.degToRad(SUN_ELEVATION);
-    // The run goes toward -z; the sun is to the left of it (-x).
-    this.sunDir.set(
-      -Math.sin(az) * Math.cos(el),
-      Math.sin(el),
-      -Math.cos(az) * Math.cos(el),
-    );
+    this.aimSun();
+    this.bakedFor = this.bakeKey();
     this.bakeJob = new SkyBake(this.sunDir);
 
     this.material = new ShaderMaterial({
       vertexShader: DOME_VERT,
       fragmentShader: DOME_FRAG,
-      defines: {
-        SEA_TOP: glsl(-SEA_DEPTH),
-        SEA_THICKNESS: glsl(SEA_THICKNESS),
-        SEA_BANK: glsl(SEA_BANK_SIZE),
-        SEA_BILLOW: glsl(SEA_BILLOW_SIZE),
-        SEA_STEPS: SEA_STEPS,
-        SEA_REACH: glsl(SEA_REACH),
-        SEA_FAR: glsl(SEA_FAR),
-        SEA_HAZE: glsl(SEA_HAZE),
-      },
+      defines: this.seaDefines(),
       uniforms: {
         airMap: { value: this.bakeJob.air.texture },
         cloudMap: { value: this.bakeJob.clouds.texture },
         seaNoise: { value: this.noise },
         sunDir: { value: this.sunDir },
-        sunRadiance: {
-          value: sunlightAt(SKY_ALTITUDE_KM, this.sunDir, new Vector3()),
-        },
+        sunRadiance: { value: this.sunRadiance },
         cloudTurn: { value: this.cloudTurn },
         wind: { value: this.wind },
         pixelAngle: { value: 0.001 },
-        sunLight: { value: new Vector3(...SEA_SUN_LIGHT) },
-        skyLight: { value: new Vector3(...SEA_SKY_LIGHT) },
-        shadeLight: { value: new Vector3(...SEA_SHADE_LIGHT) },
+        sunLight: { value: this.light.sun },
+        skyLight: { value: this.light.sky },
+        shadeLight: { value: this.light.shade },
       },
       side: BackSide,
       depthTest: false,
@@ -122,13 +150,84 @@ export class Sky {
     this.dome.frustumCulled = false;
     this.dome.renderOrder = -1000;
 
-    this.wisps = new Wisps(this.noise, this.sunDir);
+    this.wisps = new Wisps(this.noise, this.sunDir, this.light);
     this.object.add(this.dome, this.wisps.object);
     this.shafts = new SunShafts(
       this.bakeJob.clouds.texture,
       this.cloudTurn,
       this.sunDir,
     );
+    this.apply();
+  }
+
+  /**
+   * Put `settings` to work. Light, colour, wind and wisps change at once; the sea's shape recompiles its shader;
+   * a new sun or a new depth of the sea starts the far sky's bake over (call `bake` each frame until `baked`).
+   */
+  apply() {
+    const s = this.settings;
+    this.light.sun.fromArray(s.SEA_SUN_LIGHT);
+    this.light.sky.fromArray(s.SEA_SKY_LIGHT);
+    this.light.shade.fromArray(s.SEA_SHADE_LIGHT);
+    this.shafts.strength = s.SHAFT_STRENGTH;
+    this.shafts.tint.fromArray(s.SHAFT_TINT);
+    this.wisps.setCount(s.WISP_COUNT);
+    this.wisps.setOpacity(s.WISP_OPACITY);
+    const size = `${s.WISP_SIZE_MIN},${s.WISP_SIZE_MAX}`;
+    if (size !== this.wispSize) {
+      this.wispSize = size;
+      this.wisps.lay(s.WISP_SIZE_MIN, s.WISP_SIZE_MAX);
+    }
+    // A material's defines are compiled into its shader: change them only when they differ.
+    const defines = this.seaDefines();
+    if (JSON.stringify(defines) !== JSON.stringify(this.material.defines)) {
+      this.material.defines = defines;
+      this.material.needsUpdate = true;
+    }
+    const key = this.bakeKey();
+    if (key !== this.bakedFor) {
+      this.bakedFor = key;
+      this.aimSun();
+      this.bakeJob.restart(s.SEA_DEPTH);
+    }
+  }
+
+  /** Bake the far sky again from scratch (call `bake` each frame until `baked`). */
+  rebake() {
+    this.bakeJob.restart(this.settings.SEA_DEPTH);
+  }
+
+  /** Point the sun from `settings`, and work out the sunlight that reaches the player. */
+  private aimSun() {
+    const az = MathUtils.degToRad(this.settings.SUN_AZIMUTH);
+    const el = MathUtils.degToRad(this.settings.SUN_ELEVATION);
+    // The run goes toward -z; the sun is to the left of it (-x).
+    this.sunDir.set(
+      -Math.sin(az) * Math.cos(el),
+      Math.sin(el),
+      -Math.cos(az) * Math.cos(el),
+    );
+    sunlightAt(SKY_ALTITUDE_KM, this.sunDir, this.sunRadiance);
+  }
+
+  private bakeKey(): string {
+    const s = this.settings;
+    return `${s.SUN_AZIMUTH},${s.SUN_ELEVATION},${s.SEA_DEPTH}`;
+  }
+
+  /** The sea of clouds' shape, as the numbers compiled into the dome's shader. */
+  private seaDefines(): Record<string, string | number> {
+    const s = this.settings;
+    return {
+      SEA_TOP: glsl(-s.SEA_DEPTH),
+      SEA_THICKNESS: glsl(s.SEA_THICKNESS),
+      SEA_BANK: glsl(s.SEA_BANK_SIZE),
+      SEA_BILLOW: glsl(s.SEA_BILLOW_SIZE),
+      SEA_STEPS: Math.max(1, Math.round(s.SEA_STEPS)),
+      SEA_REACH: glsl(SEA_REACH),
+      SEA_FAR: glsl(SEA_FAR),
+      SEA_HAZE: glsl(s.SEA_HAZE),
+    };
   }
 
   /** Size the sky's screen passes for a drawing buffer of `width` x `height` pixels. */
@@ -161,11 +260,12 @@ export class Sky {
    * world a pixel covers. `seconds` is the clock.
    */
   update(camera: PerspectiveCamera, heightPx: number, seconds: number) {
+    const s = this.settings;
     this.seconds = seconds;
-    this.wind.set(SEA_WIND_X * seconds, SEA_WIND_Z * seconds);
-    const turn = MathUtils.degToRad(CLOUD_DRIFT * seconds);
+    this.wind.set(s.SEA_WIND_X * seconds, s.SEA_WIND_Z * seconds);
+    const turn = MathUtils.degToRad(s.CLOUD_DRIFT * seconds);
     this.cloudTurn.set(Math.cos(turn), Math.sin(turn));
-    this.wisps.update(seconds);
+    this.wisps.update(seconds, s.SEA_WIND_X, s.SEA_WIND_Z);
     const fov = MathUtils.degToRad(camera.fov);
     this.material.uniforms.pixelAngle.value =
       (2 * Math.tan(fov / 2)) / Math.max(1, heightPx);

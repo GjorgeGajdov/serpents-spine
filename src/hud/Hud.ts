@@ -1,5 +1,5 @@
 import { Group, OrthographicCamera, Scene, type WebGLRenderer } from "three";
-import { DESIGN_H, DESIGN_W, HUD_FONT_WEIGHTS } from "../constants";
+import { DESIGN_H, DESIGN_W, HUD_CURVE, HUD_FONT_WEIGHTS } from "../constants";
 import { Glints } from "./Glints";
 import { Layer } from "./Layer";
 import { Needle } from "./Needle";
@@ -41,11 +41,16 @@ const FONTS = HUD_FONT_WEIGHTS.map((w) => `${w} 20px "Chakra Petch"`);
  * Draw order: the mask (0), the values (1), lit keys (2), the needle (3), the lights (4).
  */
 export class Hud {
+  /**
+   * The HUD's tunable numbers, named for their constants (the dev tools change them while the game runs; call
+   * `apply` after a change).
+   */
+  readonly settings = { HUD_CURVE };
   private scene = new Scene();
   private camera = new OrthographicCamera(0, 1, 0, -1, -1, 1);
   /** Everything hangs off this, flipped so children are placed in screen pixels with y running down. */
   private root = new Group();
-  private view: View = viewFor(1, 1, 1);
+  private view: View = viewFor(1, 1, 1, HUD_CURVE);
 
   private layers: Layer[] = [];
   private speed: Layer;
@@ -144,11 +149,17 @@ export class Hud {
 
   /** Fit the HUD to a screen of `w` x `h` CSS pixels at `dpr` device pixels each. */
   resize(w: number, h: number, dpr: number) {
-    this.view = viewFor(w, h, dpr);
+    this.view = viewFor(w, h, dpr, this.settings.HUD_CURVE);
     this.camera.right = w;
     this.camera.bottom = -h;
     this.camera.updateProjectionMatrix();
     this.layout();
+  }
+
+  /** Put `settings` to work: the mask is laid out again with the new bend (its artwork is repainted). */
+  apply() {
+    const { w, h, dpr } = this.view;
+    this.resize(w, h, dpr);
   }
 
   private layout() {

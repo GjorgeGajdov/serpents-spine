@@ -7,8 +7,10 @@ import {
   WebGLRenderer,
 } from "three";
 import { bootDone, bootProgress } from "../boot";
-import { EXPOSURE, SPEED_FAST, SPEED_RUN } from "../constants";
+import { EXPOSURE, SPEED_RUN } from "../constants";
+import type { DevTools } from "../debug/DevTools";
 import { REFERENCE_URL, debugOptions } from "../debug/options";
+import type { DevTarget } from "../debug/types";
 import { Hud } from "../hud/Hud";
 import type { HudTexts } from "../hud/types";
 import { t } from "../i18n";
@@ -40,6 +42,8 @@ function hudTexts(): HudTexts {
  * the HUD's fonts load and the far sky is baked, then goes straight into the run; there is no title or menu.
  */
 export class Game {
+  /** The game's own tunable numbers, named for their constants (the dev tools change them while it runs). */
+  readonly settings = { EXPOSURE };
   private renderer = new WebGLRenderer({ antialias: true });
   private camera = new PerspectiveCamera(70, 1, 0.1, 400);
   private room = new TestRoom();
@@ -57,6 +61,10 @@ export class Game {
   private started = false;
   /** The drawing buffer's height in pixels, for the sky's sense of how much a pixel covers. */
   private heightPx = 1;
+  /** Dev only: the tuning panel (see debug/DevTools.ts). */
+  private devTools: DevTools | null = null;
+  /** Dev only: the design is shown instead of the world, so nothing is tone mapped. */
+  private showingDesign = false;
 
   constructor(private host: HTMLElement) {
     // The HUD is a second pass over the same frame, so the frame is cleared by hand.
@@ -65,12 +73,19 @@ export class Game {
     this.camera.rotation.order = "YXZ";
     // The world and the sky are drawn in units of light and tone mapped like a camera; the HUD's shaders opt out.
     this.renderer.toneMapping = ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = EXPOSURE;
     this.room.scene.add(this.sky.object);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     host.appendChild(this.renderer.domElement);
     window.addEventListener("resize", this.resize);
-    if (__DEBUG__) this.applyDebugOptions();
+    if (__DEBUG__) {
+      this.applyDebugOptions();
+      // Loaded on its own, and only in dev builds: production builds leave it out entirely.
+      import("../debug/DevTools").then(({ DevTools }) => {
+        this.devTools = new DevTools(this.devTarget(), () => {
+          this.devTools = null;
+        });
+      });
+    }
     this.resize();
     this.raf = requestAnimationFrame(this.frame);
 
@@ -115,10 +130,39 @@ export class Game {
         picture.colorSpace = SRGBColorSpace;
         // The design is shown as painted: no sky, and no tone mapping to shift its colours.
         this.sky.object.visible = false;
+        this.showingDesign = true;
         this.renderer.toneMapping = NoToneMapping;
         this.room.showPicture(picture);
       });
     }
+  }
+
+  /** Dev only: what the dev tools can reach. */
+  private devTarget(): DevTarget {
+    const game = this;
+    return {
+      renderer: this.renderer,
+      game: this.settings,
+      run: this.runner.settings,
+      sky: this.sky.settings,
+      applySky: () => this.sky.apply(),
+      hud: this.hud.settings,
+      applyHud: () => this.hud.apply(),
+      rebakeSky: () => this.sky.rebake(),
+      get held() {
+        return game.held;
+      },
+      set held(held: boolean) {
+        game.held = held;
+      },
+      get pixelRatio() {
+        return game.renderer.getPixelRatio();
+      },
+      set pixelRatio(ratio: number) {
+        game.renderer.setPixelRatio(ratio);
+        game.resize();
+      },
+    };
   }
 
   private resize = () => {
@@ -139,6 +183,10 @@ export class Game {
     this.last = now;
     const playing = run.screen === "playing";
     if (!this.started) this.load();
+    // A sky changed while playing (in the dev tools) bakes again over the old one, a piece a frame.
+    else if (!this.sky.baked) this.sky.bake(this.renderer);
+    if (!this.showingDesign)
+      this.renderer.toneMappingExposure = this.settings.EXPOSURE;
 
     this.runner.update(dt, time, this.input, playing && !this.held);
     this.runner.applyTo(this.camera);
@@ -153,8 +201,15 @@ export class Game {
     this.renderer.render(this.room.scene, this.camera);
     this.sky.drawShafts(this.renderer, this.room.scene, this.camera);
     this.hud.setVisible(playing);
-    this.hud.update(run.distance, run.speed, SPEED_FAST, run.balance, time);
+    this.hud.update(
+      run.distance,
+      run.speed,
+      this.runner.settings.SPEED_FAST,
+      run.balance,
+      time,
+    );
     this.hud.render(this.renderer);
+    if (__DEBUG__) this.devTools?.frame(now);
     this.raf = requestAnimationFrame(this.frame);
   };
 

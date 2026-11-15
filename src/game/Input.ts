@@ -12,6 +12,9 @@ export class Input {
   }
 
   private onKey = (e: KeyboardEvent) => {
+    // Typing into a field (the dev tools' numbers) is not playing.
+    const target = e.target as HTMLElement | null;
+    if (target?.closest("input, textarea, select")) return;
     const key = e.key.toLowerCase();
     const down = e.type === "keydown";
     if (down) this.held.add(key);

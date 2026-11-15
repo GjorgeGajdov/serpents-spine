@@ -62,6 +62,8 @@ export const WISP_ABOVE = 25;
 export const WISP_SIZE_MIN = 12;
 export const WISP_SIZE_MAX = 42;
 export const WISP_NEAR = 18;
+/** How opaque the wisps are at their thickest (1 is as the shader paints them). */
+export const WISP_OPACITY = 0.85;
 /** The space kept clear round the walkway, in metres either side, so wisps pass beside the player, not through. */
 export const WISP_CLEAR = 10;
 

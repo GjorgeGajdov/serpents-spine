@@ -73,6 +73,16 @@ export class SkyBake {
     this.mesh.frustumCulled = false;
   }
 
+  /**
+   * Start the bake over, for a new sun (the sun's direction is shared, so it is already updated) or a new depth of
+   * the sea of clouds, in metres. The old sky stays on show while the new one is baked over it.
+   */
+  restart(seaDepth: number) {
+    this.next = 0;
+    this.airMaterial.uniforms.seaTop.value = -seaDepth / 1000;
+    this.cloudMaterial.uniforms.seaTop.value = -seaDepth / 1000;
+  }
+
   /** How much of the bake is done, 0 to 1. */
   get progress(): number {
     return this.next / this.total;

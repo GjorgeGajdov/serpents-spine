@@ -48,6 +48,7 @@ void main() {
 
 export const WISPS_FRAG = /* glsl */ `
 uniform sampler2D noise;
+uniform float opacity;
 uniform vec3 sunDir;
 uniform vec3 sunLight;
 uniform vec3 skyLight;
@@ -72,7 +73,7 @@ void main() {
   // Flatter underneath than on top, like a cloud resting on still air.
   float body = 1.0 - dot(p, p) - max(0.0, -p.y) * 0.35;
   float density = clamp((body * 1.2 + n - 1.08) * 2.4, 0.0, 1.0);
-  float alpha = density * density * vFade * 0.85;
+  float alpha = density * density * vFade * opacity;
   if (alpha < 0.003) discard;
 
   // Lit from the sun's side, glowing when the sun is behind it, shaded underneath.

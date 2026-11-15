@@ -1,0 +1,313 @@
+/**
+ * What the dev tools offer, folder by folder: each control names a setting (after its constant), the group that
+ * holds it, and the range a slider gives it. Dev only, so the labels are plain English rather than going through
+ * t(): no player ever sees them.
+ */
+
+/** Which of the game's settings a control changes (see types.ts, DevTarget). */
+export type Group = "game" | "run" | "sky" | "hud";
+
+export interface Control {
+  key: string;
+  label: string;
+  min: number;
+  max: number;
+  step: number;
+  /** An r, g, b setting shown as three sliders (light can be brighter than 1, so not a colour picker). */
+  rgb?: boolean;
+  /** An r, g, b setting from 0 to 1, shown as a colour picker. */
+  color?: boolean;
+  /** Costly to apply (a shader recompiles), so applied when the slider is let go rather than while dragging. */
+  heavy?: boolean;
+}
+
+export interface Folder {
+  title: string;
+  group: Group;
+  /** The constants file its settings come from, for "Copy changed values". */
+  file: string;
+  controls: Control[];
+}
+
+export const FOLDERS: Folder[] = [
+  {
+    title: "HUD",
+    group: "hud",
+    file: "src/constants/hud.ts",
+    controls: [
+      // Each change repaints the mask's artwork, so it is applied when the slider is let go.
+      {
+        key: "HUD_CURVE",
+        label: "Curve (edges larger by)",
+        min: 0,
+        max: 1,
+        step: 0.01,
+        heavy: true,
+      },
+    ],
+  },
+  {
+    title: "Sun and camera",
+    group: "sky",
+    file: "src/constants/sky.ts",
+    controls: [
+      {
+        key: "SUN_AZIMUTH",
+        label: "Sun: degrees left",
+        min: -180,
+        max: 180,
+        step: 1,
+      },
+      {
+        key: "SUN_ELEVATION",
+        label: "Sun: degrees up",
+        min: -1,
+        max: 30,
+        step: 0.1,
+      },
+    ],
+  },
+  {
+    title: "Sun and camera",
+    group: "game",
+    file: "src/constants/sky.ts",
+    controls: [
+      { key: "EXPOSURE", label: "Exposure", min: 0.1, max: 2, step: 0.01 },
+    ],
+  },
+  {
+    title: "Sun's beams",
+    group: "sky",
+    file: "src/constants/sky.ts",
+    controls: [
+      { key: "SHAFT_STRENGTH", label: "Strength", min: 0, max: 2, step: 0.01 },
+      {
+        key: "SHAFT_TINT",
+        label: "Colour",
+        min: 0,
+        max: 1,
+        step: 0.01,
+        color: true,
+      },
+    ],
+  },
+  {
+    title: "Far clouds",
+    group: "sky",
+    file: "src/constants/sky.ts",
+    controls: [
+      {
+        key: "CLOUD_DRIFT",
+        label: "Drift (deg/s)",
+        min: -1,
+        max: 1,
+        step: 0.005,
+      },
+    ],
+  },
+  {
+    title: "Sea of clouds",
+    group: "sky",
+    file: "src/constants/sky.ts",
+    controls: [
+      {
+        key: "SEA_DEPTH",
+        label: "Depth below (m)",
+        min: 40,
+        max: 1000,
+        step: 5,
+        heavy: true,
+      },
+      {
+        key: "SEA_THICKNESS",
+        label: "Billow height (m)",
+        min: 20,
+        max: 600,
+        step: 5,
+        heavy: true,
+      },
+      {
+        key: "SEA_BANK_SIZE",
+        label: "Bank size (m)",
+        min: 1000,
+        max: 20000,
+        step: 100,
+        heavy: true,
+      },
+      {
+        key: "SEA_BILLOW_SIZE",
+        label: "Billow size (m)",
+        min: 200,
+        max: 6000,
+        step: 50,
+        heavy: true,
+      },
+      {
+        key: "SEA_HAZE",
+        label: "Haze (m)",
+        min: 500,
+        max: 20000,
+        step: 100,
+        heavy: true,
+      },
+      {
+        key: "SEA_STEPS",
+        label: "March steps",
+        min: 8,
+        max: 96,
+        step: 1,
+        heavy: true,
+      },
+      {
+        key: "SEA_WIND_X",
+        label: "Wind x (m/s)",
+        min: -30,
+        max: 30,
+        step: 0.5,
+      },
+      {
+        key: "SEA_WIND_Z",
+        label: "Wind z (m/s)",
+        min: -30,
+        max: 30,
+        step: 0.5,
+      },
+      {
+        key: "SEA_SUN_LIGHT",
+        label: "Sunlight",
+        min: 0,
+        max: 8,
+        step: 0.01,
+        rgb: true,
+      },
+      {
+        key: "SEA_SKY_LIGHT",
+        label: "Skylight",
+        min: 0,
+        max: 3,
+        step: 0.01,
+        rgb: true,
+      },
+      {
+        key: "SEA_SHADE_LIGHT",
+        label: "Shade",
+        min: 0,
+        max: 2,
+        step: 0.01,
+        rgb: true,
+      },
+    ],
+  },
+  {
+    title: "Wisps",
+    group: "sky",
+    file: "src/constants/sky.ts",
+    controls: [
+      { key: "WISP_COUNT", label: "Count", min: 0, max: 128, step: 1 },
+      { key: "WISP_OPACITY", label: "Opacity", min: 0, max: 1.5, step: 0.01 },
+      {
+        key: "WISP_SIZE_MIN",
+        label: "Smallest (m)",
+        min: 2,
+        max: 150,
+        step: 1,
+      },
+      { key: "WISP_SIZE_MAX", label: "Largest (m)", min: 2, max: 300, step: 1 },
+    ],
+  },
+  {
+    title: "Run",
+    group: "run",
+    file: "src/constants/run.ts",
+    controls: [
+      { key: "SPEED_RUN", label: "Run (m/s)", min: 0, max: 40, step: 0.5 },
+      {
+        key: "SPEED_FAST",
+        label: "Flat out, W (m/s)",
+        min: 0,
+        max: 60,
+        step: 0.5,
+      },
+      { key: "SPEED_SLOW", label: "Slow, S (m/s)", min: 0, max: 20, step: 0.5 },
+      {
+        key: "SPEED_RESPONSE",
+        label: "Speed response",
+        min: 0.2,
+        max: 15,
+        step: 0.1,
+      },
+      {
+        key: "BALANCE_SWAY",
+        label: "Balance sway",
+        min: 0,
+        max: 1,
+        step: 0.01,
+      },
+      {
+        key: "BALANCE_PUSH",
+        label: "Balance push, A/D",
+        min: 0,
+        max: 1.5,
+        step: 0.01,
+      },
+      {
+        key: "BALANCE_RESPONSE",
+        label: "Balance response",
+        min: 0.2,
+        max: 20,
+        step: 0.1,
+      },
+      {
+        key: "RUN_LENGTH",
+        label: "Length to the head (m)",
+        min: 100,
+        max: 10000,
+        step: 50,
+      },
+    ],
+  },
+  {
+    title: "Camera",
+    group: "run",
+    file: "src/constants/world.ts",
+    controls: [
+      {
+        key: "CAMERA_PITCH",
+        label: "Look down (deg)",
+        min: -30,
+        max: 45,
+        step: 0.5,
+      },
+      {
+        key: "FOV_BASE",
+        label: "Field of view (deg)",
+        min: 30,
+        max: 120,
+        step: 1,
+      },
+      {
+        key: "FOV_PER_SPEED",
+        label: "Widen per m/s",
+        min: 0,
+        max: 2,
+        step: 0.05,
+      },
+      {
+        key: "EYE_HEIGHT",
+        label: "Eye height (m)",
+        min: 0.3,
+        max: 5,
+        step: 0.05,
+      },
+      { key: "STEP_BOB", label: "Step bob (m)", min: 0, max: 0.4, step: 0.005 },
+      { key: "STEP_RATE", label: "Strides per m", min: 0, max: 4, step: 0.05 },
+      {
+        key: "BALANCE_ROLL",
+        label: "Lean (rad)",
+        min: 0,
+        max: 0.6,
+        step: 0.005,
+      },
+    ],
+  },
+];

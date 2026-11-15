@@ -71,7 +71,7 @@ src/
       hints.ts          The key hints along the left lip
       lights.ts         The glint sprite and the edges the glints ride
   i18n/             Player-visible text: t(), the English source, types
-  debug/            Dev-only options read from the address bar
+  debug/            Dev only: options from the address bar, and the dev tools panel
 ```
 
 ### How the HUD works
@@ -92,4 +92,6 @@ The world is tone mapped like a camera (ACES); the HUD is not.
 
 ### Dev options
 
-In a dev build, the address bar can hold the run still: `?d=0.34&v=12&b=0.2` shows 34% distance, 12 m/s and a slight lean, with time stopped, so the picture is the same on every load. `?look=70,10` turns the camera 70 degrees right and 10 up, to look round the sky.
+In a dev build (`npm start` or `npm run dev`), a **dev tools** panel sits at the top right, folded. The ` key (above Tab) shows and hides it; **Close** removes it altogether, to play with nothing in the way, and a reload brings it back. Its sliders change the game while it runs: the HUD's curve, the sun, the exposure, the sun's beams, the drift of the far clouds, the sea of clouds, the wisps, the run's speeds and the camera. What you change is kept in your browser across reloads (the title says how many values differ from the code); **Copy changed values** puts them on the clipboard as `export const` lines to paste into `src/constants/`, and **Reset all** goes back to the code. It also holds the run still and shows the frame rate, draw calls and triangles. A production build does not contain it.
+
+The address bar can also hold the run still: `?d=0.34&v=12&b=0.2` shows 34% distance, 12 m/s and a slight lean, with time stopped, so the picture is the same on every load. `?look=70,10` turns the camera 70 degrees right and 10 up, to look round the sky.

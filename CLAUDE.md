@@ -37,7 +37,8 @@ Setup, scripts and the map of the code are in [README.md](README.md).
   - No box-like marks that read as a missing icon (a red seal square was mistaken for one): draw a small icon that
     says what it is (a cloud scroll for speed, a serpent for distance).
   - Not brass, lacquer or heavy ornament (tried once, rejected).
-  - Bent as if wrapped round the face, like a curved monitor (`hud/layout.ts`, strength `HUD_CURVE`): the middle
+  - Bent as if wrapped round the face, like a curved monitor (`hud/layout.ts`, strength `HUD_CURVE`, also a slider
+    in the dev tools): the middle
     keeps the design's size and the sides grow. Every piece of the HUD is placed through the same bend.
     This bend is a stretch of a flat picture, not a real 3D mask, and it is hard to notice on a still screen.
   - Not built yet, on purpose: a pause button and dragon figures on the dial.
@@ -54,6 +55,8 @@ Follow the layout already there (it follows the owner's other games):
 - **Player-visible text goes through `t()`** (`src/i18n/`), never as a literal. A translation can be much longer,
   so layouts must have room to grow. The loading screen shows only the game's name and one line.
 - **Dev-only code sits behind `__DEBUG__`** (`src/debug/`), so production builds do not ship it.
+- **Live-tunable numbers** are read from a part's `settings` object (keyed by constant name, defaults from
+  `src/constants/`), so the dev tools can change them; add a new one there and in `debug/controls.ts`.
 
 ### Working on it
 
