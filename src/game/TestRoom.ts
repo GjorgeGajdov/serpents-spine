@@ -29,6 +29,11 @@ import {
   WALK_WIDTH,
 } from "../constants";
 
+/** The room's colours: the walkway's deck and lines, and the posts. */
+const DECK = 0x6a5f7c;
+const LINES = 0x9a86b0;
+const POSTS = 0x8f7d68;
+
 /** The walkway's grid: lines along it and across it, centred on the origin. */
 function walkwayLines(): BufferGeometry {
   const points: number[] = [];
@@ -55,15 +60,15 @@ export class TestRoom {
   private walkway = new Group();
   private deck = new Mesh(
     new PlaneGeometry(WALK_WIDTH, WALK_LENGTH),
-    new MeshBasicMaterial({ color: 0x6a5f7c }),
+    new MeshBasicMaterial({ color: DECK }),
   );
   private lines = new LineSegments(
     walkwayLines(),
-    new LineBasicMaterial({ color: 0x9a86b0 }),
+    new LineBasicMaterial({ color: LINES }),
   );
   private pylons = new InstancedMesh(
     new BoxGeometry(PYLON_WIDTH, PYLON_HEIGHT, PYLON_WIDTH),
-    new MeshBasicMaterial({ color: 0x8f7d68 }),
+    new MeshBasicMaterial({ color: POSTS }),
     PYLON_PAIRS * 2,
   );
   private scratch = new Object3D();
@@ -74,6 +79,17 @@ export class TestRoom {
     this.lines.position.y = 0.005;
     this.walkway.add(this.deck, this.lines);
     this.scene.add(this.walkway, this.pylons);
+  }
+
+  /**
+   * The room is not lit, so it is dimmed by hand as the light fades: `dusk` from 0 (the start's light) to 1 (dusk,
+   * when the camera's exposure is up and an unlit room would glow).
+   */
+  setDusk(dusk: number) {
+    const keep = 1 - 0.68 * dusk;
+    this.deck.material.color.setHex(DECK).multiplyScalar(keep);
+    this.lines.material.color.setHex(LINES).multiplyScalar(keep);
+    this.pylons.material.color.setHex(POSTS).multiplyScalar(keep);
   }
 
   /** Keep the room around the camera, which is at `z` along the run (it runs toward negative z). */

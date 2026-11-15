@@ -120,6 +120,10 @@ export class DevTools {
     const target = this.target;
     const folder = this.gui.addFolder("Time and performance");
     folder.add(target, "held").name("Hold the run still");
+    folder
+      .add(target, "distance", 0, 1, 0.001)
+      .name("Distance along the run")
+      .listen();
     folder.add(target, "pixelRatio", 0.5, 2, 0.25).name("Pixel ratio");
     folder.add(target, "rebakeSky").name("Bake the sky again");
     folder.add(this.perf, "fps").name("Frames a second").listen().disable();

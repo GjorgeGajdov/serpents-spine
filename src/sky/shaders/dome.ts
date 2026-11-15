@@ -1,6 +1,7 @@
 /**
  * The sky dome, drawn behind everything each frame. Above the horizon it shows the baked sky: the air, with the
- * baked clouds over it turned slowly round the player (the drift), and the sun drawn here so it stays sharp. Below,
+ * baked clouds over it turned slowly round the player (the drift) and lit between their start and dusk bakes as
+ * the sun sinks, and the sun drawn here so it stays sharp. Below,
  * it marches each
  * view ray into the sea of clouds (a field of billows, as a height field in a slab under the run), lights the first
  * billow it meets with the low sun, and fades it into the baked haze with distance.
@@ -17,7 +18,12 @@ void main() {
 
 export const DOME_FRAG = /* glsl */ `
 uniform samplerCube airMap;
-uniform samplerCube cloudMap;
+/** The clouds lit for the start of the run and for its end (dusk), and how far between them the sun is now. */
+uniform samplerCube cloudStart;
+uniform samplerCube cloudEnd;
+uniform float cloudBlend;
+/** The sunlight now over the sunlight the start's clouds were lit by, colour by colour: it dims and reddens them. */
+uniform vec3 startSunScale;
 uniform sampler2D seaNoise;
 uniform vec3 sunDir;
 /** The bare sunlight (for the disc and its glare). */
@@ -38,7 +44,9 @@ const float SUN_RADIUS = 0.011;
 /** The far sky along dir: the air, the drifting clouds over it, and the sun with its glare. */
 vec3 skyColor(vec3 dir) {
   vec3 turned = vec3(dir.x * cloudTurn.x + dir.z * cloudTurn.y, dir.y, -dir.x * cloudTurn.y + dir.z * cloudTurn.x);
-  vec4 clouds = textureCube(cloudMap, turned);
+  vec4 start = textureCube(cloudStart, turned);
+  vec4 end = textureCube(cloudEnd, turned);
+  vec4 clouds = vec4(start.rgb * startSunScale * (1.0 - cloudBlend) + end.rgb * cloudBlend, mix(start.a, end.a, cloudBlend));
   vec3 color = textureCube(airMap, dir).rgb * clouds.a + clouds.rgb;
   float ang = acos(clamp(dot(dir, sunDir), -1.0, 1.0));
   // The disc, dimmed toward its edge and hidden by cloud.

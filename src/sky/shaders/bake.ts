@@ -139,6 +139,10 @@ void main() {
   // Light round the clouds: the sky overhead and, from below, the bright sea of clouds.
   vec3 skyAbove = skyRadiance(eye, vec3(0.0, 1.0, 0.0), sunDir, sunE);
   vec3 lightBelow = skyAbove * vec3(0.7, 0.62, 0.8) + sunLight * 0.025;
+  // Once the sun is down, the clouds still catch the afterglow: the bright band of sky over where it set. It is
+  // left out while the sun is up, where the sun's own light outshines it.
+  float sunDown = smoothstep(1.0, -2.0, degrees(asin(sunDir.y)));
+  vec3 afterglow = sunDown * skyRadiance(eye, normalize(vec3(sunDir.x, 0.04, sunDir.z)), sunDir, sunE);
 
   vec3 scatter = vec3(0.0);
   float trans = 1.0;
@@ -171,7 +175,8 @@ void main() {
       }
       float hf = clamp((p.y - seaTop) / (CLOUD_TOP - seaTop), 0.0, 1.0);
       vec3 light = sunLight * sunInCloud(depth, mu) * CLOUD_LIGHT * 4.0 * PI * 0.25
-        + mix(lightBelow, skyAbove, hf) * mix(0.45, 1.0, hf) * 0.75;
+        + mix(lightBelow, skyAbove, hf) * mix(0.45, 1.0, hf) * 0.75
+        + afterglow * (0.35 + 0.65 * max(0.0, dot(rd, normalize(vec3(sunDir.x, 0.0, sunDir.z))))) * 0.9;
       // Haze between the eye and the cloud.
       light = mix(light, air, 1.0 - exp(-t / 34.0));
       float through = exp(-d * CLOUD_DENSITY * dt);

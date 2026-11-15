@@ -20,17 +20,25 @@ import {
   SEA_HAZE,
   SEA_REACH,
   SEA_SHADE_LIGHT,
+  SEA_SHADE_LIGHT_END,
   SEA_SKY_LIGHT,
+  SEA_SKY_LIGHT_END,
   SEA_STEPS,
   SEA_SUN_LIGHT,
+  SEA_SUN_LIGHT_END,
   SEA_THICKNESS,
   SEA_WIND_X,
   SEA_WIND_Z,
   SHAFT_STRENGTH,
   SHAFT_TINT,
   SKY_ALTITUDE_KM,
+  SKY_BAKE_SIZE,
+  SKY_BAKE_STRIPS,
+  SKY_BAKE_STRIPS_PLAYING,
   SUN_AZIMUTH,
   SUN_ELEVATION,
+  SUN_ELEVATION_END,
+  SUN_SINK_EASE,
   WISP_COUNT,
   WISP_OPACITY,
   WISP_SIZE_MAX,
@@ -47,19 +55,50 @@ import { DOME_FRAG, DOME_VERT } from "./shaders/dome";
 const DOME_RADIUS = 300;
 /** Past this distance along a ray, the sea is all haze and is not marched. */
 const SEA_FAR = 60000;
+/** The air is baked again once the sun has moved this many degrees since it was last baked. */
+const AIR_REBAKE_DEGREES = 0.03;
 
 /** GLSL for a number, always with a decimal point. */
 const glsl = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 
+/** 0 below a, 1 above b, smooth between. */
+function smooth(a: number, b: number, x: number): number {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+}
+
+/** Point `out` at the sun, `azimuth` degrees left of the run and `elevation` degrees up. */
+function sunToward(azimuth: number, elevation: number, out: Vector3): Vector3 {
+  const az = MathUtils.degToRad(azimuth);
+  const el = MathUtils.degToRad(elevation);
+  // The run goes toward -z; the sun is to the left of it (-x).
+  return out.set(
+    -Math.sin(az) * Math.cos(el),
+    Math.sin(el),
+    -Math.cos(az) * Math.cos(el),
+  );
+}
+
+/** `out` = a + (b - a) * t, for r, g, b arrays. */
+function mixInto(out: Vector3, a: number[], b: number[], t: number) {
+  out.set(
+    a[0] + (b[0] - a[0]) * t,
+    a[1] + (b[1] - a[1]) * t,
+    a[2] + (b[2] - a[2]) * t,
+  );
+}
+
 /**
- * The sky: a dawn over a sea of clouds. Add `object` to the scene; call `bake` each frame until `baked`, then
- * `update` each frame.
+ * The sky: a low sun over a sea of clouds, setting as the run goes on. Add `object` to the scene; call `bake`
+ * each frame (it is cheap when there is nothing to bake) and `update` each frame; the sky can be shown once
+ * `baked`.
  *
- * - The far sky is baked once (SkyBake): the air, and the clouds with the sun's shafts through them. The clouds
- *   are turned slowly round the player as they are drawn, so they drift while the air and the sun stay put.
+ * - The far sky is baked (SkyBake): the air for the sun where it is now, and the clouds lit for the start of the
+ *   run and for its end. As the sun sinks, the air is baked again and the clouds blend from one to the other.
+ *   The clouds are turned slowly round the player as they are drawn, so they drift.
  * - The sun's disc and glare are drawn live, so they stay sharp.
  * - The sea of clouds is marched live in the dome's shader, in world space, so it passes beneath the player as
- *   they run and drifts in the wind.
+ *   they run and drifts in the wind. Its light, and the wisps', fades from the start's to dusk's.
  * - Wisps of cloud stream past close by (Wisps).
  * - The sun's shafts are added over the finished world (SunShafts): call `drawShafts` after drawing it.
  *
@@ -73,6 +112,8 @@ export class Sky {
   readonly settings = {
     SUN_AZIMUTH,
     SUN_ELEVATION,
+    SUN_ELEVATION_END,
+    SUN_SINK_EASE,
     CLOUD_DRIFT,
     SHAFT_STRENGTH,
     SHAFT_TINT: [...SHAFT_TINT],
@@ -87,14 +128,19 @@ export class Sky {
     SEA_SUN_LIGHT: [...SEA_SUN_LIGHT],
     SEA_SKY_LIGHT: [...SEA_SKY_LIGHT],
     SEA_SHADE_LIGHT: [...SEA_SHADE_LIGHT],
+    SEA_SUN_LIGHT_END: [...SEA_SUN_LIGHT_END],
+    SEA_SKY_LIGHT_END: [...SEA_SKY_LIGHT_END],
+    SEA_SHADE_LIGHT_END: [...SEA_SHADE_LIGHT_END],
     WISP_COUNT,
     WISP_OPACITY,
     WISP_SIZE_MIN,
     WISP_SIZE_MAX,
   };
   readonly object = new Group();
-  /** Toward the sun, in world space. */
+  /** Toward the sun where it is now, in world space. */
   readonly sunDir = new Vector3();
+  /** How far the sun has sunk from its start toward its end, 0 to 1: how far toward dusk the light is. */
+  dusk = 0;
   private bakeJob: SkyBake;
   private noise: DataTexture = seaNoiseTexture();
   private dome: Mesh;
@@ -105,29 +151,39 @@ export class Sky {
   private cloudTurn = new Vector2(1, 0);
   private seconds = 0;
   private sunRadiance = new Vector3();
+  /** The sunlight the start's clouds were lit by, and the sunlight now over it (see the dome's startSunScale). */
+  private startSun = new Vector3();
+  private startSunScale = new Vector3(1, 1, 1);
+  private scratchSun = new Vector3();
   /** The light on the sea of clouds and the wisps, shared by both. */
   private light = {
     sun: new Vector3(),
     sky: new Vector3(),
     shade: new Vector3(),
   };
-  /** The sun and the sea's depth the far sky was baked for, to know when it must be baked again. */
-  private bakedFor = "";
+  /** The sun's height now, and when the air was last baked for it, in degrees. */
+  private elevation = Number.NaN;
+  private airElevation = Number.NaN;
+  /** What the start's and the end's clouds were baked for, to know when they must be baked again. */
+  private startFor = "";
+  private endFor = "";
+  /** A change in the dev tools wants its new sky soon: bake in big pieces until it is done. */
+  private hurry = false;
   /** The wisps' sizes they were last laid out for. */
   private wispSize = `${WISP_SIZE_MIN},${WISP_SIZE_MAX}`;
 
   constructor() {
-    this.aimSun();
-    this.bakedFor = this.bakeKey();
     this.bakeJob = new SkyBake(this.sunDir);
-
     this.material = new ShaderMaterial({
       vertexShader: DOME_VERT,
       fragmentShader: DOME_FRAG,
       defines: this.seaDefines(),
       uniforms: {
         airMap: { value: this.bakeJob.air.texture },
-        cloudMap: { value: this.bakeJob.clouds.texture },
+        cloudStart: { value: this.bakeJob.start.target.texture },
+        cloudEnd: { value: this.bakeJob.end.target.texture },
+        cloudBlend: { value: 0 },
+        startSunScale: { value: this.startSunScale },
         seaNoise: { value: this.noise },
         sunDir: { value: this.sunDir },
         sunRadiance: { value: this.sunRadiance },
@@ -152,24 +208,23 @@ export class Sky {
 
     this.wisps = new Wisps(this.noise, this.sunDir, this.light);
     this.object.add(this.dome, this.wisps.object);
+    // The towers' shapes are the same in both bakes, so the start's tells the shafts where the gaps are.
     this.shafts = new SunShafts(
-      this.bakeJob.clouds.texture,
+      this.bakeJob.start.target.texture,
       this.cloudTurn,
       this.sunDir,
     );
+    this.setSun(0);
     this.apply();
+    this.hurry = false;
   }
 
   /**
    * Put `settings` to work. Light, colour, wind and wisps change at once; the sea's shape recompiles its shader;
-   * a new sun or a new depth of the sea starts the far sky's bake over (call `bake` each frame until `baked`).
+   * a new sun or a new depth of the sea starts the far sky's bakes over.
    */
   apply() {
     const s = this.settings;
-    this.light.sun.fromArray(s.SEA_SUN_LIGHT);
-    this.light.sky.fromArray(s.SEA_SKY_LIGHT);
-    this.light.shade.fromArray(s.SEA_SHADE_LIGHT);
-    this.shafts.strength = s.SHAFT_STRENGTH;
     this.shafts.tint.fromArray(s.SHAFT_TINT);
     this.wisps.setCount(s.WISP_COUNT);
     this.wisps.setOpacity(s.WISP_OPACITY);
@@ -184,35 +239,139 @@ export class Sky {
       this.material.defines = defines;
       this.material.needsUpdate = true;
     }
-    const key = this.bakeKey();
-    if (key !== this.bakedFor) {
-      this.bakedFor = key;
-      this.aimSun();
-      this.bakeJob.restart(s.SEA_DEPTH);
+    this.bakeJob.setSeaDepth(s.SEA_DEPTH);
+    const startFor = `${s.SUN_AZIMUTH},${s.SUN_ELEVATION},${s.SEA_DEPTH}`;
+    const endFor = `${s.SUN_AZIMUTH},${s.SUN_ELEVATION_END},${s.SEA_DEPTH}`;
+    if (startFor !== this.startFor) {
+      this.startFor = startFor;
+      this.bakeJob.start.restart(
+        sunToward(s.SUN_AZIMUTH, s.SUN_ELEVATION, this.scratchSun),
+      );
+      sunlightAt(SKY_ALTITUDE_KM, this.scratchSun, this.startSun);
+      this.hurry = true;
     }
+    if (endFor !== this.endFor) {
+      this.endFor = endFor;
+      this.bakeJob.end.restart(
+        sunToward(s.SUN_AZIMUTH, s.SUN_ELEVATION_END, this.scratchSun),
+      );
+      this.hurry = true;
+    }
+    // The sun may have moved: aim it again and bake the air for it.
+    this.elevation = Number.NaN;
+    this.airElevation = Number.NaN;
   }
 
-  /** Bake the far sky again from scratch (call `bake` each frame until `baked`). */
+  /** Bake every part of the far sky again from scratch. */
   rebake() {
-    this.bakeJob.restart(this.settings.SEA_DEPTH);
+    this.startFor = "";
+    this.endFor = "";
+    this.apply();
   }
 
-  /** Point the sun from `settings`, and work out the sunlight that reaches the player. */
-  private aimSun() {
-    const az = MathUtils.degToRad(this.settings.SUN_AZIMUTH);
-    const el = MathUtils.degToRad(this.settings.SUN_ELEVATION);
-    // The run goes toward -z; the sun is to the left of it (-x).
-    this.sunDir.set(
-      -Math.sin(az) * Math.cos(el),
-      Math.sin(el),
-      -Math.cos(az) * Math.cos(el),
-    );
-    sunlightAt(SKY_ALTITUDE_KM, this.sunDir, this.sunRadiance);
+  /** Size the sky's screen passes for a drawing buffer of `width` x `height` pixels. */
+  setSize(width: number, height: number) {
+    this.shafts.setSize(width, height);
   }
 
-  private bakeKey(): string {
+  /** After the world (with this sky in it) is drawn: add the sun's shafts over it. */
+  drawShafts(renderer: WebGLRenderer, world: Scene, camera: PerspectiveCamera) {
+    if (!this.object.visible) return;
+    this.shafts.render(renderer, world, this.object, camera, this.seconds);
+  }
+
+  /** How much of what the first sight of the sky needs is baked, 0 to 1. */
+  get progress(): number {
+    return this.bakeJob.progress;
+  }
+
+  /** The sky is ready to be shown. */
+  get baked(): boolean {
+    return this.bakeJob.ready;
+  }
+
+  /**
+   * Bake the next pieces of the far sky, if anything is behind: big pieces until the sky is ready (behind the
+   * loading screen) or after a change in the dev tools, thin ones while playing.
+   */
+  bake(renderer: WebGLRenderer) {
+    if (this.bakeJob.idle) {
+      this.hurry = false;
+      return;
+    }
+    const strips =
+      !this.bakeJob.ready || this.hurry
+        ? SKY_BAKE_STRIPS
+        : SKY_BAKE_STRIPS_PLAYING;
+    this.bakeJob.step(renderer, SKY_BAKE_SIZE / strips);
+  }
+
+  /**
+   * Each frame: the sun sinks with the run's `progress` (0 to 1), the light follows it, the wind moves the sea and
+   * the wisps, the far clouds turn, and the shader learns how much of the world a pixel covers. `seconds` is the
+   * clock.
+   */
+  update(
+    camera: PerspectiveCamera,
+    heightPx: number,
+    seconds: number,
+    progress: number,
+  ) {
     const s = this.settings;
-    return `${s.SUN_AZIMUTH},${s.SUN_ELEVATION},${s.SEA_DEPTH}`;
+    this.setSun(progress);
+    this.seconds = seconds;
+    this.wind.set(s.SEA_WIND_X * seconds, s.SEA_WIND_Z * seconds);
+    const turn = MathUtils.degToRad(s.CLOUD_DRIFT * seconds);
+    this.cloudTurn.set(Math.cos(turn), Math.sin(turn));
+    this.wisps.update(seconds, s.SEA_WIND_X, s.SEA_WIND_Z);
+    const fov = MathUtils.degToRad(camera.fov);
+    this.material.uniforms.pixelAngle.value =
+      (2 * Math.tan(fov / 2)) / Math.max(1, heightPx);
+  }
+
+  /** Put the sun where it is at `progress` along the run, and the light with it. */
+  private setSun(progress: number) {
+    const s = this.settings;
+    const p = Math.min(1, Math.max(0, progress)) ** s.SUN_SINK_EASE;
+    const elevation =
+      s.SUN_ELEVATION + (s.SUN_ELEVATION_END - s.SUN_ELEVATION) * p;
+    const span = s.SUN_ELEVATION - s.SUN_ELEVATION_END;
+    this.dusk =
+      span === 0
+        ? 0
+        : Math.min(1, Math.max(0, (s.SUN_ELEVATION - elevation) / span));
+    // The clouds' dusk bake is shown only once it is finished; until then the start's stands in.
+    this.material.uniforms.cloudBlend.value = this.bakeJob.end.ready
+      ? this.dusk
+      : 0;
+    mixInto(this.light.sun, s.SEA_SUN_LIGHT, s.SEA_SUN_LIGHT_END, this.dusk);
+    mixInto(this.light.sky, s.SEA_SKY_LIGHT, s.SEA_SKY_LIGHT_END, this.dusk);
+    mixInto(
+      this.light.shade,
+      s.SEA_SHADE_LIGHT,
+      s.SEA_SHADE_LIGHT_END,
+      this.dusk,
+    );
+    // The beams fade as the sun goes down behind the sea of clouds.
+    this.shafts.strength = s.SHAFT_STRENGTH * smooth(-1.2, 1.2, elevation);
+    if (elevation === this.elevation) return;
+    this.elevation = elevation;
+    sunToward(s.SUN_AZIMUTH, elevation, this.sunDir);
+    sunlightAt(SKY_ALTITUDE_KM, this.sunDir, this.sunRadiance);
+    const ratio = (now: number, then: number) =>
+      then > 0 ? Math.min(1.5, now / then) : 0;
+    this.startSunScale.set(
+      ratio(this.sunRadiance.x, this.startSun.x),
+      ratio(this.sunRadiance.y, this.startSun.y),
+      ratio(this.sunRadiance.z, this.startSun.z),
+    );
+    if (
+      Number.isNaN(this.airElevation) ||
+      Math.abs(elevation - this.airElevation) >= AIR_REBAKE_DEGREES
+    ) {
+      this.airElevation = elevation;
+      this.bakeJob.restartAir();
+    }
   }
 
   /** The sea of clouds' shape, as the numbers compiled into the dome's shader. */
@@ -228,47 +387,6 @@ export class Sky {
       SEA_FAR: glsl(SEA_FAR),
       SEA_HAZE: glsl(s.SEA_HAZE),
     };
-  }
-
-  /** Size the sky's screen passes for a drawing buffer of `width` x `height` pixels. */
-  setSize(width: number, height: number) {
-    this.shafts.setSize(width, height);
-  }
-
-  /** After the world (with this sky in it) is drawn: add the sun's shafts over it. */
-  drawShafts(renderer: WebGLRenderer, world: Scene, camera: PerspectiveCamera) {
-    if (!this.object.visible) return;
-    this.shafts.render(renderer, world, this.object, camera, this.seconds);
-  }
-
-  /** How much of the bake is done, 0 to 1. */
-  get progress(): number {
-    return this.bakeJob.progress;
-  }
-
-  get baked(): boolean {
-    return this.bakeJob.done;
-  }
-
-  /** Bake the next piece of the far sky. Cheap to call once it is done. */
-  bake(renderer: WebGLRenderer) {
-    this.bakeJob.step(renderer);
-  }
-
-  /**
-   * Each frame: the wind moves the sea and the wisps, the far clouds turn, and the shader learns how much of the
-   * world a pixel covers. `seconds` is the clock.
-   */
-  update(camera: PerspectiveCamera, heightPx: number, seconds: number) {
-    const s = this.settings;
-    this.seconds = seconds;
-    this.wind.set(s.SEA_WIND_X * seconds, s.SEA_WIND_Z * seconds);
-    const turn = MathUtils.degToRad(s.CLOUD_DRIFT * seconds);
-    this.cloudTurn.set(Math.cos(turn), Math.sin(turn));
-    this.wisps.update(seconds, s.SEA_WIND_X, s.SEA_WIND_Z);
-    const fov = MathUtils.degToRad(camera.fov);
-    this.material.uniforms.pixelAngle.value =
-      (2 * Math.tan(fov / 2)) / Math.max(1, heightPx);
   }
 
   dispose() {

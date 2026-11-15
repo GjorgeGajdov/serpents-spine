@@ -7,7 +7,7 @@ import {
   WebGLRenderer,
 } from "three";
 import { bootDone, bootProgress } from "../boot";
-import { EXPOSURE, SPEED_RUN } from "../constants";
+import { EXPOSURE, EXPOSURE_END, SPEED_RUN } from "../constants";
 import type { DevTools } from "../debug/DevTools";
 import { REFERENCE_URL, debugOptions } from "../debug/options";
 import type { DevTarget } from "../debug/types";
@@ -44,7 +44,7 @@ function hudTexts(): HudTexts {
  */
 export class Game {
   /** The game's own tunable numbers, named for their constants (the dev tools change them while it runs). */
-  readonly settings = { EXPOSURE };
+  readonly settings = { EXPOSURE, EXPOSURE_END };
   private renderer = new WebGLRenderer({ antialias: true });
   private camera = new PerspectiveCamera(70, 1, 0.1, 400);
   private room = new TestRoom();
@@ -165,6 +165,12 @@ export class Game {
       set held(held: boolean) {
         game.held = held;
       },
+      get distance() {
+        return run.distance;
+      },
+      set distance(distance: number) {
+        run.distance = distance;
+      },
       get pixelRatio() {
         return game.renderer.getPixelRatio();
       },
@@ -194,10 +200,13 @@ export class Game {
     this.last = now;
     const playing = run.screen === "playing";
     if (!this.started) this.load();
-    // A sky changed while playing (in the dev tools) bakes again over the old one, a piece a frame.
-    else if (!this.sky.baked) this.sky.bake(this.renderer);
-    if (!this.showingDesign)
-      this.renderer.toneMappingExposure = this.settings.EXPOSURE;
+    // While playing, the sky keeps baking what it needs as the sun sinks, a thin piece a frame.
+    else this.sky.bake(this.renderer);
+    if (!this.showingDesign) {
+      // The eye adapts as the light fades: the exposure rises toward dusk.
+      const { EXPOSURE: start, EXPOSURE_END: end } = this.settings;
+      this.renderer.toneMappingExposure = start + (end - start) * this.sky.dusk;
+    }
 
     this.runner.update(dt, time, this.input, playing && !this.held);
     this.runner.applyTo(this.camera);
@@ -209,7 +218,8 @@ export class Game {
       this.camera.rotation.x += (this.look.pitch * Math.PI) / 180;
     }
     this.room.update(this.camera.position.z);
-    this.sky.update(this.camera, this.heightPx, time / 1000);
+    this.room.setDusk(this.sky.dusk);
+    this.sky.update(this.camera, this.heightPx, time / 1000, run.distance);
 
     this.renderer.clear();
     this.renderer.render(this.room.scene, this.camera);

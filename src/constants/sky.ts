@@ -1,20 +1,32 @@
 /**
- * The sky: a dawn over a sea of clouds. The sun sits low ahead and to the left of the run, as in the design.
+ * The sky: a low sun over a sea of clouds, ahead and to the left of the run, as in the design. As the player nears
+ * the serpent's head, the sun sinks below the horizon and the light fades to dusk.
  *
- * The far sky (the air, the sun, the cloud towers and the high streaks) is baked once into a cube map behind the
- * loading screen. The sea of clouds below the run is drawn live, so it slides past underneath as the player moves.
+ * The far sky (the air, the cloud towers and the high streaks) is baked into cube maps. The sea of clouds below
+ * the run is drawn live, so it slides past underneath as the player moves.
  */
 
-/** The sun: degrees left of straight ahead (the run goes toward -z), and degrees above the horizon. */
+/**
+ * The sun: degrees left of straight ahead (the run goes toward -z), and degrees above the horizon at the start of
+ * the run and at its end (below 0, it has set). It sinks steadily with the distance run.
+ */
 export const SUN_AZIMUTH = 30;
 export const SUN_ELEVATION = 2.2;
+export const SUN_ELEVATION_END = -2.5;
+/**
+ * How the sun sinks over the run: 1 is steadily; above 1 it lingers early and sinks faster toward the end (at
+ * 1.6, with the heights above, it touches the horizon about 60% of the way).
+ */
+export const SUN_SINK_EASE = 1.6;
 
 /**
  * The baked sky's cube maps: pixels along each face's edge for the clouds, and how many strips a cloud face is
- * baked in (one a frame); and the edge for the air, which is smooth and needs far fewer.
+ * baked in, one a frame: few behind the loading screen (quick), many while playing (each frame barely notices).
+ * The air is smooth and needs far fewer pixels; it is baked again, a face a frame, as the sun sinks.
  */
 export const SKY_BAKE_SIZE = 1024;
 export const SKY_BAKE_STRIPS = 8;
+export const SKY_BAKE_STRIPS_PLAYING = 128;
 export const SKY_AIR_SIZE = 256;
 
 /**
@@ -48,6 +60,10 @@ export const SEA_HAZE = 5200;
 export const SEA_SUN_LIGHT = [2.4, 1.15, 0.55] as const;
 export const SEA_SKY_LIGHT = [0.3, 0.29, 0.56] as const;
 export const SEA_SHADE_LIGHT = [0.12, 0.09, 0.2] as const;
+/** The same three at dusk, when the sun has set: the last red glow on the clouds, and a deep blue sky. */
+export const SEA_SUN_LIGHT_END = [0.45, 0.1, 0.05] as const;
+export const SEA_SKY_LIGHT_END = [0.07, 0.07, 0.17] as const;
+export const SEA_SHADE_LIGHT_END = [0.03, 0.025, 0.07] as const;
 
 /**
  * The wisps of cloud that stream past close by: how many, the box round the player they fill (metres across, how
@@ -76,3 +92,5 @@ export const SHAFT_TINT = [1.0, 0.86, 0.66] as const;
 
 /** The camera's exposure: how bright the baked radiance is drawn before it is tone mapped. */
 export const EXPOSURE = 0.6;
+/** The exposure at dusk: higher, as an eye adapts, so the end is darker but not black. */
+export const EXPOSURE_END = 1.6;

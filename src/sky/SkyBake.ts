@@ -6,7 +6,7 @@ import {
   LinearFilter,
   Mesh,
   ShaderMaterial,
-  type Vector3,
+  Vector3,
   WebGLCubeRenderTarget,
   type WebGLRenderer,
 } from "three";
@@ -15,7 +15,6 @@ import {
   SKY_AIR_SIZE,
   SKY_ALTITUDE_KM,
   SKY_BAKE_SIZE,
-  SKY_BAKE_STRIPS,
 } from "../constants";
 import { SUN_IRRADIANCE } from "./air";
 import { AIR_FRAG, BAKE_VERT, CLOUD_FRAG } from "./shaders/bake";
@@ -31,35 +30,64 @@ function cubeTarget(size: number) {
   });
 }
 
+/** One bake of the clouds, for one sun: worked through a few rows of pixels at a time. */
+class CloudJob {
+  readonly target = cubeTarget(SKY_BAKE_SIZE);
+  /** The sun this bake is lit by. */
+  readonly sunDir = new Vector3();
+  /** Rows done, counting through all six faces. */
+  row = 6 * SKY_BAKE_SIZE;
+  /** Set when the job has been finished at least once, so its picture can be shown. */
+  ready = false;
+
+  get done(): boolean {
+    return this.row >= 6 * SKY_BAKE_SIZE;
+  }
+
+  restart(sunDir: Vector3) {
+    this.sunDir.copy(sunDir);
+    this.row = 0;
+  }
+}
+
 /**
- * Bakes the far sky into two cube maps behind the loading screen: the air (small: it is smooth), then the clouds
- * (large), one face of the air or one strip of a cloud face per call, so no single frame holds the GPU for long.
- * Once done, the sky costs two texture lookups a pixel.
+ * Bakes the far sky into cube maps a piece at a time, so no frame holds the GPU for long:
+ * - The air, for the sun where it is now. It is small and smooth, and is baked again a face a frame whenever the
+ *   sun has moved, so the sky's colour follows the setting sun.
+ * - The clouds, twice: lit by the sun at the start of the run, and lit by the sun at its end. The sky shows a
+ *   blend of the two. The start is baked behind the loading screen; the end is baked in thin slices while the
+ *   game runs, long before the sun has sunk far enough to need it.
  */
 export class SkyBake {
   readonly air = cubeTarget(SKY_AIR_SIZE);
-  readonly clouds = cubeTarget(SKY_BAKE_SIZE);
+  readonly start = new CloudJob();
+  readonly end = new CloudJob();
   private airMaterial: ShaderMaterial;
   private cloudMaterial: ShaderMaterial;
   private mesh: Mesh;
   private camera = new Camera();
-  private next = 0;
-  private readonly total = 6 + 6 * SKY_BAKE_STRIPS;
+  /** The next air face to bake; 6 when the air is up to date. */
+  private airFace = 0;
 
+  /** `sunDir` is the sun where it is now (shared, so the air follows it). */
   constructor(sunDir: Vector3) {
     const triangle = new BufferGeometry();
     triangle.setAttribute(
       "position",
       new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3),
     );
-    const material = (fragmentShader: string, size: number) =>
+    const material = (
+      fragmentShader: string,
+      size: number,
+      sun: Vector3,
+    ): ShaderMaterial =>
       new ShaderMaterial({
         vertexShader: BAKE_VERT,
         fragmentShader,
         uniforms: {
           face: { value: 0 },
           size: { value: size },
-          sunDir: { value: sunDir },
+          sunDir: { value: sun },
           sunE: { value: SUN_IRRADIANCE },
           altitude: { value: SKY_ALTITUDE_KM },
           seaTop: { value: -SEA_DEPTH / 1000 },
@@ -67,57 +95,77 @@ export class SkyBake {
         depthTest: false,
         depthWrite: false,
       });
-    this.airMaterial = material(AIR_FRAG, SKY_AIR_SIZE);
-    this.cloudMaterial = material(CLOUD_FRAG, SKY_BAKE_SIZE);
+    this.airMaterial = material(AIR_FRAG, SKY_AIR_SIZE, sunDir);
+    this.cloudMaterial = material(CLOUD_FRAG, SKY_BAKE_SIZE, new Vector3());
     this.mesh = new Mesh(triangle, this.airMaterial);
     this.mesh.frustumCulled = false;
   }
 
-  /**
-   * Start the bake over, for a new sun (the sun's direction is shared, so it is already updated) or a new depth of
-   * the sea of clouds, in metres. The old sky stays on show while the new one is baked over it.
-   */
-  restart(seaDepth: number) {
-    this.next = 0;
-    this.airMaterial.uniforms.seaTop.value = -seaDepth / 1000;
-    this.cloudMaterial.uniforms.seaTop.value = -seaDepth / 1000;
+  /** Bake the air again, for the sun where it is now. */
+  restartAir() {
+    this.airFace = 0;
   }
 
-  /** How much of the bake is done, 0 to 1. */
+  /** The depth of the sea of clouds the towers stand on, in metres. Restart the bakes after changing it. */
+  setSeaDepth(depth: number) {
+    this.airMaterial.uniforms.seaTop.value = -depth / 1000;
+    this.cloudMaterial.uniforms.seaTop.value = -depth / 1000;
+  }
+
+  /** The air and the start's clouds are ready: the sky can be shown. */
+  get ready(): boolean {
+    return this.airFace >= 6 && this.start.ready;
+  }
+
+  /** How much of what is needed to show the sky is done, 0 to 1 (for the loading bar). */
   get progress(): number {
-    return this.next / this.total;
+    const clouds = this.start.ready ? 1 : this.start.row / (6 * SKY_BAKE_SIZE);
+    return (Math.min(this.airFace, 6) / 6) * 0.1 + clouds * 0.9;
   }
 
-  get done(): boolean {
-    return this.next >= this.total;
+  /** Nothing is left to bake. */
+  get idle(): boolean {
+    return this.airFace >= 6 && this.start.done && this.end.done;
   }
 
-  /** Bake the next piece. The renderer is left drawing to the screen again. */
-  step(renderer: WebGLRenderer) {
-    if (this.done) return;
-    if (this.next < 6) {
-      const face = this.next;
+  /**
+   * Bake the next pieces: an air face if the air is behind, and `rows` rows of clouds (the start's before the
+   * end's). The renderer is left drawing to the screen again.
+   */
+  step(renderer: WebGLRenderer, rows: number) {
+    if (this.airFace < 6) {
       this.mesh.material = this.airMaterial;
-      this.airMaterial.uniforms.face.value = face;
-      renderer.setRenderTarget(this.air, face);
-    } else {
-      const i = this.next - 6;
-      const face = Math.floor(i / SKY_BAKE_STRIPS);
-      const h = SKY_BAKE_SIZE / SKY_BAKE_STRIPS;
+      this.airMaterial.uniforms.face.value = this.airFace;
+      renderer.setRenderTarget(this.air, this.airFace);
+      renderer.render(this.mesh, this.camera);
+      this.airFace++;
+    }
+    const job = !this.start.done
+      ? this.start
+      : !this.end.done
+        ? this.end
+        : null;
+    if (job) {
+      const face = Math.floor(job.row / SKY_BAKE_SIZE);
+      const y = job.row % SKY_BAKE_SIZE;
+      const h = Math.min(rows, SKY_BAKE_SIZE - y);
       this.mesh.material = this.cloudMaterial;
       this.cloudMaterial.uniforms.face.value = face;
-      this.clouds.scissor.set(0, (i % SKY_BAKE_STRIPS) * h, SKY_BAKE_SIZE, h);
-      this.clouds.scissorTest = true;
-      renderer.setRenderTarget(this.clouds, face);
+      this.cloudMaterial.uniforms.sunDir.value = job.sunDir;
+      job.target.scissor.set(0, y, SKY_BAKE_SIZE, h);
+      job.target.scissorTest = true;
+      renderer.setRenderTarget(job.target, face);
+      renderer.render(this.mesh, this.camera);
+      job.row += h;
+      if (job.done) job.ready = true;
     }
-    renderer.render(this.mesh, this.camera);
     renderer.setRenderTarget(null);
-    this.next++;
   }
 
   dispose() {
     this.air.dispose();
-    this.clouds.dispose();
+    this.start.target.dispose();
+    this.end.target.dispose();
     this.airMaterial.dispose();
     this.cloudMaterial.dispose();
     this.mesh.geometry.dispose();

@@ -17,6 +17,8 @@ export interface DevTarget {
   rebakeSky(): void;
   /** Whether the run and time are held still. */
   held: boolean;
+  /** How far along the run the player is, 0 (tail) to 1 (head); the sun sets with it. */
+  distance: number;
   /** The drawing buffer's pixels per CSS pixel. */
   pixelRatio: number;
 }

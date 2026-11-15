@@ -35,6 +35,10 @@ export function sunlightAt(
   out: Vector3,
 ): Vector3 {
   const oy = R_GROUND + altitudeKm;
+  // A sun below the planet's edge (it has set, even from up here) sends no light.
+  const b = oy * sunDir.y;
+  const groundDisc = b * b - (oy * oy - R_GROUND * R_GROUND);
+  if (b < 0 && groundDisc > 0) return out.set(0, 0, 0);
   const len = exitDistance(oy, sunDir.y, R_TOP);
   const steps = 16;
   const ds = len / steps;
