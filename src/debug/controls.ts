@@ -338,6 +338,20 @@ export const FOLDERS: Folder[] = [
         step: 0.5,
       },
       {
+        key: "SERPENT_BANK",
+        label: "Bank into turns",
+        min: 0,
+        max: 300,
+        step: 1,
+      },
+      {
+        key: "SERPENT_BANK_MAX",
+        label: "Bank at most (rad)",
+        min: 0,
+        max: 1.2,
+        step: 0.01,
+      },
+      {
         key: "SERPENT_AHEAD",
         label: "Drawn ahead (m)",
         min: 100,

@@ -12,6 +12,8 @@ import {
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import {
   SERPENT_AHEAD,
+  SERPENT_BANK,
+  SERPENT_BANK_MAX,
   SERPENT_BEHIND,
   SERPENT_FILE,
   SERPENT_HAZE,
@@ -37,6 +39,7 @@ const CAPACITY = 256;
 /** Scratch values, so nothing is allocated per frame. */
 const ahead = new Vector3();
 const behind = new Vector3();
+const flatRight = new Vector3();
 
 /**
  * The serpent: one segment from Blender (tools/blender/serpent.py), repeated along a winding path that rises and
@@ -55,6 +58,8 @@ export class Serpent {
     SERPENT_RISE,
     SERPENT_RISE_WAVE,
     SERPENT_RISE_SPEED,
+    SERPENT_BANK,
+    SERPENT_BANK_MAX,
     SERPENT_AHEAD,
     SERPENT_BEHIND,
     SERPENT_HAZE,
@@ -78,6 +83,7 @@ export class Serpent {
     serpentFade: { value: new Vector2() },
     serpentHaze: { value: SERPENT_HAZE },
     serpentMask: { value: 0 },
+    serpentBank: { value: new Vector2() },
   };
 
   /** `air` is the sky's baked air, the colour the body fades to with distance. */
@@ -155,6 +161,23 @@ export class Serpent {
     out.forward.subVectors(ahead, behind).normalize();
     out.right.set(-out.forward.z, 0, out.forward.x).normalize();
     out.up.crossVectors(out.right, out.forward);
+    // Lean into the turn, as the shader does (serpentBend there).
+    const k = this.settings;
+    const a = (2 * Math.PI) / k.SERPENT_SWAY_WAVE;
+    const b = (2 * Math.PI) / k.SERPENT_WIGGLE_WAVE;
+    const bend =
+      -k.SERPENT_SWAY * a * a * Math.sin(s * a + 1.3) -
+      k.SERPENT_WIGGLE * b * b * Math.sin(s * b + 0.4);
+    const roll = Math.max(
+      -k.SERPENT_BANK_MAX,
+      Math.min(k.SERPENT_BANK_MAX, k.SERPENT_BANK * bend),
+    );
+    out.roll = roll;
+    const c = Math.cos(roll);
+    const sn = Math.sin(roll);
+    flatRight.copy(out.right);
+    out.right.multiplyScalar(c).addScaledVector(out.up, -sn);
+    out.up.multiplyScalar(c).addScaledVector(flatRight, sn);
   }
 
   /** Each frame: draw the stretch round the player, `player` metres along; `seconds` moves the waves. */
@@ -181,6 +204,7 @@ export class Serpent {
     );
     const rise = (2 * Math.PI) / k.SERPENT_RISE_WAVE;
     u.serpentRise.value.set(k.SERPENT_RISE, rise, k.SERPENT_RISE_SPEED * rise);
+    u.serpentBank.value.set(k.SERPENT_BANK, k.SERPENT_BANK_MAX);
   }
 
   /** For the sun's shafts: draw the body as plain black (it blocks the sun's light), or as itself. */

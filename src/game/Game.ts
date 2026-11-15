@@ -133,6 +133,8 @@ export class Game {
     if (options.hold) {
       this.held = true;
       run.distance = options.hold.distance;
+      // Stand where that distance is along the serpent.
+      this.runner.travelled = run.distance * this.runner.settings.RUN_LENGTH;
       run.speed = options.hold.speed;
       run.balance = options.hold.balance;
     }
@@ -178,6 +180,7 @@ export class Game {
       },
       set distance(distance: number) {
         run.distance = distance;
+        game.runner.travelled = distance * game.runner.settings.RUN_LENGTH;
       },
       get pixelRatio() {
         return game.renderer.getPixelRatio();

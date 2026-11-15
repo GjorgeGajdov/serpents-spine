@@ -16,12 +16,20 @@ uniform float serpentTime;
 uniform vec4 serpentSway;
 /** Rise: amplitude, wave number, phase speed (radians a second). */
 uniform vec3 serpentRise;
+/** Lean into the turns: radians a unit of bend, and the most. */
+uniform vec2 serpentBank;
 varying vec3 vSerpentWorld;
 varying float vSerpentS;
 `;
 
 export const SERPENT_VERT_HEAD = /* glsl */ `
 ${COMMON}
+/** How sharply the path bends sideways at s (its sideways curvature, 1/metres; negative bends left). */
+float serpentBend(float s) {
+  return -serpentSway.x * serpentSway.y * serpentSway.y * sin(s * serpentSway.y + 1.3)
+    - serpentSway.z * serpentSway.w * serpentSway.w * sin(s * serpentSway.w + 0.4);
+}
+
 vec3 serpentPath(float s) {
   float x = serpentSway.x * sin(s * serpentSway.y + 1.3) + serpentSway.z * sin(s * serpentSway.w + 0.4);
   float y = serpentRise.x * sin(s * serpentRise.y + serpentTime * serpentRise.z);
@@ -34,8 +42,12 @@ export const SERPENT_FRAME = /* glsl */ `
 float serpentS = (serpentFirst + float(gl_InstanceID)) * serpentLength - position.z;
 vec3 serpentCentre = serpentPath(serpentS);
 vec3 serpentForward = normalize(serpentPath(serpentS + 0.5) - serpentPath(serpentS - 0.5));
-vec3 serpentRight = normalize(cross(serpentForward, vec3(0.0, 1.0, 0.0)));
-vec3 serpentUp = cross(serpentRight, serpentForward);
+vec3 serpentFlatRight = normalize(cross(serpentForward, vec3(0.0, 1.0, 0.0)));
+vec3 serpentFlatUp = cross(serpentFlatRight, serpentForward);
+// Lean into the turn: the back tips toward the inside of the bend.
+float serpentRoll = clamp(serpentBank.x * serpentBend(serpentS), -serpentBank.y, serpentBank.y);
+vec3 serpentRight = cos(serpentRoll) * serpentFlatRight - sin(serpentRoll) * serpentFlatUp;
+vec3 serpentUp = cos(serpentRoll) * serpentFlatUp + sin(serpentRoll) * serpentFlatRight;
 // The segment's -z runs forward along the path.
 vec3 objectNormal = serpentRight * normal.x + serpentUp * normal.y - serpentForward * normal.z;
 `;

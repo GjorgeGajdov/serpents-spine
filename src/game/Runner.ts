@@ -35,6 +35,7 @@ const under: SerpentFrame = {
   forward: new Vector3(),
   up: new Vector3(),
   right: new Vector3(),
+  roll: 0,
 };
 
 /**
@@ -111,7 +112,8 @@ export class Runner {
     // balance, and widen the view with speed.
     camera.rotation.y = Math.atan2(-under.forward.x, -under.forward.z);
     camera.rotation.x = Math.asin(under.forward.y) - s.CAMERA_PITCH * DEG;
-    camera.rotation.z = -run.balance * s.BALANCE_ROLL;
+    // Lean with the serpent as it banks into its turns, and with the balance.
+    camera.rotation.z = -under.roll - run.balance * s.BALANCE_ROLL;
     const fov =
       s.FOV_BASE + Math.min(this.speed, s.SPEED_FAST) * s.FOV_PER_SPEED;
     if (Math.abs(fov - this.fov) > 0.02) {

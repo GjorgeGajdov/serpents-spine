@@ -20,6 +20,13 @@ export const SERPENT_RISE = 9;
 export const SERPENT_RISE_WAVE = 360;
 export const SERPENT_RISE_SPEED = 6;
 
+/**
+ * How far the body leans into its turns, like a flying creature banking: radians of lean for each unit of the
+ * path's bend (1/metres), up to a most of SERPENT_BANK_MAX radians. The player leans with it.
+ */
+export const SERPENT_BANK = 70;
+export const SERPENT_BANK_MAX = 0.45;
+
 /** How much of the body is drawn ahead of and behind the player, in metres. The far end fades into the haze. */
 export const SERPENT_AHEAD = 640;
 export const SERPENT_BEHIND = 24;
