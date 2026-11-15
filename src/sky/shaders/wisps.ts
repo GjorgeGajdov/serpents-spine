@@ -1,8 +1,9 @@
 /**
- * Wisps of cloud that stream past close by. Each is a soft puff on a quad turned to face the camera. They live in a
- * box that travels with the player: a wisp's place is taken modulo the box, so when one falls behind (or drifts out
- * of the side) it comes back in at the far end, with no work on the CPU. A wisp fades in at the far end of the box
- * and out near its sides, over the player's path and as it comes close, so none pops in or fills the view.
+ * Wisps of cloud that stream past close by. Each is a soft puff on a quad turned to face the camera, kept upright in
+ * the world (it does not roll with the view). They live in a box that travels with the player: a wisp's place is
+ * taken modulo the box, so when one falls behind (or drifts out of the side) it comes back in at the far end, with no
+ * work on the CPU. A wisp fades in at the far end of the box and out near its sides, over the player's path and as
+ * it comes close, so none pops in or fills the view.
  *
  * Units are metres in world space.
  */
@@ -23,9 +24,14 @@ void main() {
   rel.z = mod(rel.z + WISP_AHEAD, WISP_AHEAD + WISP_BEHIND) - WISP_AHEAD;
   vec3 centre = cameraPosition + rel;
 
-  // Face the camera, turned and stretched a little per wisp.
-  vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
-  vec3 up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+  // Face the camera but stay upright in the world, turned and stretched a little per wisp. Its axes come from the
+  // direction to it and the world's up, not from the camera's own, so when the view rolls (a lean, a fall's
+  // tumble) the clouds stay level and the view turns past them.
+  vec3 toWisp = normalize(centre - cameraPosition);
+  vec3 right = cross(toWisp, vec3(0.0, 1.0, 0.0));
+  float across = length(right);
+  right = across > 1e-3 ? right / across : vec3(1.0, 0.0, 0.0);
+  vec3 up = cross(right, toWisp);
   float c = cos(look.y);
   float s = sin(look.y);
   vec2 corner = vec2(position.x * look.z, position.y);
