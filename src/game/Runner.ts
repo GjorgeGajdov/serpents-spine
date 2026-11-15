@@ -1,6 +1,9 @@
 import { type PerspectiveCamera, Vector3 } from "three";
 import {
   BALANCE_DAMP,
+  BALANCE_DRIFT,
+  BALANCE_DRIFT_BACK,
+  BALANCE_DRIFT_MAX,
   BALANCE_GUST,
   BALANCE_LEAN_CURVE,
   BALANCE_PUSH,
@@ -97,6 +100,9 @@ export class Runner {
     BALANCE_SINK,
     BALANCE_TREMBLE,
     BALANCE_TREMBLE_SIZE,
+    BALANCE_DRIFT,
+    BALANCE_DRIFT_BACK,
+    BALANCE_DRIFT_MAX,
   };
   /** Metres a second, and metres travelled along the serpent since its tail. */
   speed = SPEED_RUN;
@@ -117,6 +123,10 @@ export class Runner {
   private roll = 0;
   /** A clock for the tremble near the end of the dial. */
   private shake = 0;
+  /** How far across the back from the spine the player is, in metres (positive: right). */
+  private across = 0;
+  /** The body's radius, from the track, for the back's curve. */
+  private radius = 5.5;
 
   /**
    * Advance by `dt` seconds. The run's state (speed, distance, balance) only moves while `live`: not on the
@@ -143,8 +153,18 @@ export class Runner {
       this.travelled = Math.min(s.RUN_LENGTH, this.travelled + this.speed * dt);
       this.stride += dt * this.speed * s.STEP_RATE;
 
+      // Drift across the back with the lean, and back toward the spine once upright.
+      const b = this.balance.value;
+      const lean = Math.sign(b) * Math.abs(b) ** s.BALANCE_LEAN_CURVE;
+      const most = s.BALANCE_DRIFT_MAX * this.radius;
+      this.across +=
+        (s.BALANCE_DRIFT * lean - s.BALANCE_DRIFT_BACK * this.across) * dt;
+      this.across = Math.max(-most, Math.min(most, this.across));
+      // Off the spine, the back's curve tilts the footing that way, as the serpent's bank does.
+      const tilt = this.roll + this.across / this.radius;
+
       const push = (input.has("d") ? 1 : 0) - (input.has("a") ? 1 : 0);
-      if (this.balance.update(dt, this.speed, this.roll, push)) {
+      if (this.balance.update(dt, this.speed, tilt, push)) {
         this.falling = 0;
         this.fallSide = Math.sign(this.balance.value) || 1;
       }
@@ -165,6 +185,7 @@ export class Runner {
     this.falling = -1;
     this.darkness = 0;
     this.balance.reset();
+    this.across = 0;
     this.speed = s.FALL_RESTART_SPEED;
   }
 
@@ -173,6 +194,7 @@ export class Runner {
     const s = this.settings;
     track.place(this.travelled, under);
     this.roll = under.roll;
+    this.radius = track.radius;
     // Footfalls: the faster the run, the deeper the bob.
     const bob =
       this.falling >= 0
@@ -184,12 +206,13 @@ export class Runner {
     // needle shows. The body shifts out over that side and sinks a little, as a body leaning out does.
     const b = run.balance;
     const lean = Math.sign(b) * Math.abs(b) ** s.BALANCE_LEAN_CURVE;
+    // Standing on the round back, `across` metres from the spine: a little lower where it curves away.
+    const angle = this.across / track.radius;
     camera.position
       .copy(under.centre)
-      .addScaledVector(
-        under.up,
-        track.radius + s.EYE_HEIGHT + bob - s.BALANCE_SINK * b * b,
-      )
+      .addScaledVector(under.up, track.radius * Math.cos(angle))
+      .addScaledVector(under.right, track.radius * Math.sin(angle))
+      .addScaledVector(under.up, s.EYE_HEIGHT + bob - s.BALANCE_SINK * b * b)
       .addScaledVector(under.right, s.BALANCE_SHIFT * lean);
     // Face the way the back runs, climbing and diving with it; look a little down the way ahead, lean into the
     // balance, and widen the view with speed.
@@ -211,10 +234,13 @@ export class Runner {
     if (this.falling >= 0) {
       // Off the side: out past the flank, then down toward the clouds, tumbling the way of the fall.
       const f = this.falling;
-      // From the lean it fell from: already shifted out by BALANCE_SHIFT.
+      // From where it fell: already out by BALANCE_SHIFT and its drift across the back.
       const side =
         this.fallSide *
-        (track.radius * 1.6 - s.BALANCE_SHIFT) *
+        Math.max(
+          0,
+          track.radius * 1.6 - s.BALANCE_SHIFT - Math.abs(this.across),
+        ) *
         smooth(0, 0.7, f);
       camera.position.addScaledVector(under.right, side);
       camera.position.y -= s.FALL_DROP * (f / s.FALL_TIME) ** 2;

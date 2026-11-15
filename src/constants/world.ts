@@ -34,3 +34,11 @@ export const BALANCE_SHIFT = 1.3;
 export const BALANCE_SINK = 0.45;
 export const BALANCE_TREMBLE = 0.6;
 export const BALANCE_TREMBLE_SIZE = 0.018;
+/**
+ * Drifting across the serpent's back as you lean: how fast at full lean (metres a second), how quickly you work back
+ * toward the spine once upright (a second), and how far out you can go (as a part of the body's radius). Off the
+ * spine, the back's curve tilts you further that way.
+ */
+export const BALANCE_DRIFT = 2.4;
+export const BALANCE_DRIFT_BACK = 0.5;
+export const BALANCE_DRIFT_MAX = 0.55;

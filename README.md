@@ -12,7 +12,7 @@ Built with three.js, TypeScript and Vite, with no UI framework: the HUD is drawn
 | --- | --- | --- |
 | W | Accelerate | Yes |
 | S | Slow / slide | Slows; no slide yet |
-| A / D | Balance: keep the needle in the middle. The faster you run, the harder it is; at either end you fall | Yes |
+| A / D | Balance: keep the needle in the middle. As you lean you drift toward that side of the serpent's round back, which tips you further; the faster you run, the harder it is; at either end you fall | Yes |
 | Space | Jump | Not yet |
 | Shift | Grab / hold | Not yet |
 | Mouse | Look around (the head turns toward the cursor, as far as a head turns; the cursor is hidden in the built game) | Yes |

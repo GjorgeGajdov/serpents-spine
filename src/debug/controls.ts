@@ -520,6 +520,27 @@ export const FOLDERS: Folder[] = [
         step: 0.05,
       },
       {
+        key: "BALANCE_DRIFT",
+        label: "Drift across (m/s)",
+        min: 0,
+        max: 8,
+        step: 0.1,
+      },
+      {
+        key: "BALANCE_DRIFT_BACK",
+        label: "Drift back to spine",
+        min: 0,
+        max: 4,
+        step: 0.05,
+      },
+      {
+        key: "BALANCE_DRIFT_MAX",
+        label: "Drift at most (of radius)",
+        min: 0,
+        max: 0.9,
+        step: 0.01,
+      },
+      {
         key: "BALANCE_TREMBLE",
         label: "Tremble from",
         min: 0,
