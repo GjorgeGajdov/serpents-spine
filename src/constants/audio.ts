@@ -40,3 +40,10 @@ export const BREATH_HELD = 0.2;
 /** A jump's effort as the runner pushes off (a short breathy "hup"): how loud, and how much it wanders. */
 export const JUMP_EFFORT_VOLUME = 0.5;
 export const JUMP_EFFORT_SPREAD = 0.06;
+/**
+ * Running into a gap's far face: a heavy body blow (from the Sonniss bundle), played a little low for the weight of
+ * stone, how loud at full speed (quieter when slower), and how much its pitch wanders.
+ */
+export const WALL_HIT_VOLUME = 0.9;
+export const WALL_HIT_PITCH = 0.82;
+export const WALL_HIT_SPREAD = 0.06;

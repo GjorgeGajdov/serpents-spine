@@ -29,6 +29,9 @@ import {
   SERPENT_HEAD_GAP,
   SERPENT_LOOK_FROM,
   SPEED_RUN,
+  WALL_HIT_PITCH,
+  WALL_HIT_SPREAD,
+  WALL_HIT_VOLUME,
   WIND_EASE,
   WIND_FALL,
   WIND_FAST,
@@ -101,6 +104,7 @@ export class Game {
   /** The runner's footfalls and jumps already heard (see Runner.footfalls and Runner.jumps). */
   private heardSteps = 0;
   private heardJumps = 0;
+  private heardWallHits = 0;
   private input = new Input((key, down) => {
     this.hud.setKey(key, down);
     if (!down) return;
@@ -216,6 +220,10 @@ export class Game {
       run.balance = options.hold.balance;
     }
     this.look = options.look;
+    if (options.from !== null) {
+      run.distance = options.from;
+      this.runner.travelled = options.from * this.runner.settings.RUN_LENGTH;
+    }
     if (options.reference) {
       new TextureLoader().load(REFERENCE_URL, (picture) => {
         picture.colorSpace = SRGBColorSpace;
@@ -306,6 +314,7 @@ export class Game {
     this.runner.applyTo(this.camera, this.world.serpent);
     this.lookAtHead();
     this.footsteps();
+    this.wallHit();
     this.wind(running);
     this.breath(running);
     // The head turns on the frame's real time, so it can look round while a dev option holds the run still.
@@ -438,6 +447,17 @@ export class Game {
       0.92 + 0.16 * (tumbling ? 1 : pace),
       WIND_EASE,
     );
+  }
+
+  /** Running into a gap's far face: a heavy blow, louder the faster they hit it. */
+  private wallHit() {
+    if (this.runner.wallHits === this.heardWallHits) return;
+    this.heardWallHits = this.runner.wallHits;
+    const wander = 1 + (Math.random() * 2 - 1) * WALL_HIT_SPREAD;
+    this.sound.play("wall-hit", {
+      volume: WALL_HIT_VOLUME * (0.55 + 0.45 * this.runner.wallHitStrength),
+      rate: WALL_HIT_PITCH * wander,
+    });
   }
 
   /** A step for each footfall since the last frame: louder and a little higher flat out, a landing heavier. */

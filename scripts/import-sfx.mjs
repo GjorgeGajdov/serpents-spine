@@ -5,6 +5,8 @@
 // - Short effects come from Audio Studio's library (the owner's local Stable Audio 3 tool; it defaults to
 //   ../audio-studio/library/serpents-spine, job audio-studio/jobs/serpents-spine-sfx.json): each take trimmed to the
 //   sound itself, mono, levelled and faded out; takes that came out silent, or with more than one hit, are left out.
+// - Hits (hitting a gap's far face) come from the Sonniss bundle too: each hit in a recording of several becomes a
+//   take of its own, cut to the hit, mono, levelled and faded out.
 // - Loops (the wind) come from the Sonniss GDC 2026 bundle (royalty-free, commercial, no attribution; set SONNISS to
 //   its unpacked folder): the steadiest stretch of the recording, its end crossfaded into its start so it loops
 //   without a seam, levelled and encoded to MP3. That step needs ffmpeg: Dust to Life's ffmpeg-static, or set FFMPEG.
@@ -180,6 +182,17 @@ const LOOPS = {
     rms: 0.07,
   },
 };
+/**
+ * The hits: a recording with several hits in it, how long each is kept from its start and its fade-out (seconds).
+ */
+const HITS = {
+  // Running into the gap's far face: a heavy body blow.
+  "wall-hit": {
+    file: "344 Audio - Cinematic Fight Vol. 1/FGHTImpt_4 x Punch, Body 02_344 Audio_Cinematic Fight Vol 1.wav",
+    keep: 0.6,
+    fade: 0.3,
+  },
+};
 const sonniss = path.resolve(
   process.env.SONNISS ?? "../../ideas/Dust to Life/Sonniss",
 );
@@ -201,6 +214,61 @@ if (!fs.existsSync(ffmpeg) || !fs.existsSync(sonniss)) {
     "loops skipped: ffmpeg or the Sonniss folder not found (set FFMPEG and SONNISS)",
   );
 } else {
+  for (const [sound, { file, keep, fade }] of Object.entries(HITS)) {
+    const tmp = path.join(os.tmpdir(), `serpents-spine-${sound}.wav`);
+    ff([
+      "-i",
+      path.join(sonniss, file),
+      "-ac",
+      "1",
+      "-ar",
+      "44100",
+      "-c:a",
+      "pcm_f32le",
+      tmp,
+    ]);
+    const { rate, samples } = readWav(tmp);
+    fs.rmSync(tmp);
+    const { env, w } = envelope(samples, rate);
+    const peak = Math.max(...env);
+    // Each hit starts where the loudness rises past ONSET after at least 60 ms below a tenth of the peak.
+    const onsets = [];
+    let quiet = 12;
+    for (let i = 0; i < env.length; i++) {
+      if (env[i] < peak * 0.1) quiet++;
+      else if (env[i] >= peak * ONSET && quiet >= 12) {
+        onsets.push(i);
+        quiet = 0;
+      } else quiet = 0;
+    }
+    fs.rmSync(path.join(out, sound), { recursive: true, force: true });
+    fs.mkdirSync(path.join(out, sound), { recursive: true });
+    const kept = [];
+    onsets.forEach((start, k) => {
+      const from = Math.max(0, start * w - Math.round(rate * 0.004));
+      const next =
+        k + 1 < onsets.length
+          ? onsets[k + 1] * w - Math.round(rate * 0.01)
+          : samples.length;
+      const cut = samples.slice(
+        from,
+        Math.min(next, from + Math.round(keep * rate)),
+      );
+      let local = 0;
+      for (const v of cut) local = Math.max(local, Math.abs(v));
+      const fadeFrames = Math.min(Math.round(fade * rate), cut.length);
+      for (let i = 0; i < cut.length; i++) {
+        const tail = cut.length - i;
+        const f = tail < fadeFrames ? (tail / fadeFrames) ** 2 : 1;
+        cut[i] *= (PEAK / local) * f * Math.min(1, i / (rate * 0.004));
+      }
+      const name = `${sound}-${String(k + 1).padStart(2, "0")}.wav`;
+      writeWav(path.join(out, sound, name), rate, cut);
+      kept.push(name);
+    });
+    manifest[sound] = kept;
+    console.log(`${file} -> ${sound}/ (${kept.length} hits)`);
+  }
   for (const [sound, { file, seconds, crossfade, rms }] of Object.entries(
     LOOPS,
   )) {

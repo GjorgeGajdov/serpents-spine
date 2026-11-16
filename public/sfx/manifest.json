@@ -16,6 +16,10 @@
     "jump-effort-07.wav",
     "jump-effort-08.wav"
   ],
+  "wall-hit": [
+    "wall-hit-01.wav",
+    "wall-hit-02.wav"
+  ],
   "wind": [
     "wind-01.mp3"
   ],

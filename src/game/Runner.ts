@@ -61,6 +61,26 @@ const under: SerpentFrame = {
   right: new Vector3(),
 };
 
+/** Scratch: the broken faces of the gap being fallen into. */
+const gapNear: SerpentFrame = {
+  centre: new Vector3(),
+  forward: new Vector3(),
+  up: new Vector3(),
+  right: new Vector3(),
+};
+const gapFar: SerpentFrame = {
+  centre: new Vector3(),
+  forward: new Vector3(),
+  up: new Vector3(),
+  right: new Vector3(),
+};
+const offset = new Vector3();
+/**
+ * How close the eye can come to a gap's broken face, in metres: past the rock bulging from it (up to 0.4 m), with
+ * room for the near edge of the view.
+ */
+const GAP_FACE_CLEAR = 0.75;
+
 /** 0 below a, 1 above b, smooth between. */
 function smooth(a: number, b: number, x: number): number {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -141,6 +161,9 @@ export class Runner {
   landed = false;
   /** Jumps so far, counted up as each one leaves the ground, so the game can play the effort of it. */
   jumps = 0;
+  /** Times the runner has hit a gap's far face, and how hard the last one was (0 to 1), for the sound of it. */
+  wallHits = 0;
+  wallHitStrength = 0;
   /** Which footfall of the stride the runner is on (it changes as a foot comes down). */
   private foot = 0;
   /** Where the rings stand along the run (metres from the tail), in order: the game sets them from the obstacles. */
@@ -154,6 +177,10 @@ export class Runner {
    */
   private gapFall = false;
   private fallRoom = 0;
+  /** Where the gap being fallen into starts, in metres along. */
+  private fallGap = 0;
+  /** The knock of hitting the gap's far face: 1 at the hit, dying away. */
+  private jolt = 0;
   /**
    * Seconds into a somersault over a ring, or -1; which side the runner was on when it hit (-1 left, 1 right),
    * whether it throws them over the edge, and how far round the view has turned (radians).
@@ -396,10 +423,35 @@ export class Runner {
     this.fallDropRate = 0.5;
     let end = this.travelled;
     for (const at of this.gaps) {
-      if (this.travelled >= at && this.travelled < at + this.gapLength)
+      if (this.travelled >= at && this.travelled < at + this.gapLength) {
         end = at + this.gapLength;
+        this.fallGap = at;
+      }
     }
-    this.fallRoom = Math.max(0, end - 0.6 - this.travelled);
+    this.fallRoom = Math.max(0, end - GAP_FACE_CLEAR - this.travelled);
+    this.jolt = 0;
+  }
+
+  /**
+   * In a gap, the eye stays between its two broken faces. They stand across the body, so where the body climbs or
+   * dives they lean, and a fall straight down would carry the eye through one of them: push it back out. Hitting the
+   * far face knocks the head back.
+   */
+  private keepInGap(camera: PerspectiveCamera, track: Track) {
+    track.place(this.fallGap, gapNear);
+    track.place(this.fallGap + this.gapLength, gapFar);
+    // In front of the far face (its forward points on, away from the gap)...
+    const past =
+      offset.subVectors(camera.position, gapFar.centre).dot(gapFar.forward) +
+      GAP_FACE_CLEAR;
+    if (past > 0) camera.position.addScaledVector(gapFar.forward, -past);
+    // ...and past the near one.
+    const short =
+      GAP_FACE_CLEAR -
+      offset.subVectors(camera.position, gapNear.centre).dot(gapNear.forward);
+    if (short > 0) camera.position.addScaledVector(gapNear.forward, short);
+    camera.position.addScaledVector(gapFar.forward, -0.25 * this.jolt);
+    camera.rotation.x += 0.12 * this.jolt;
   }
 
   /** Stop any jump or slide (a fall, or the run starting over). */
@@ -439,8 +491,18 @@ export class Runner {
     this.fallSpeed *= Math.exp(-dt / 5);
     if (this.gapFall && this.fallForward >= this.fallRoom) {
       this.fallForward = this.fallRoom;
+      // Into the far face: a knock (and the thud of it), if they hit it at any speed.
+      if (this.fallSpeed > 1) {
+        this.jolt = Math.min(1, this.fallSpeed / 8);
+        this.wallHits++;
+        this.wallHitStrength = Math.min(
+          1,
+          this.fallSpeed / this.settings.SPEED_FAST,
+        );
+      }
       this.fallSpeed = 0;
     }
+    this.jolt *= Math.exp(-dt * 6);
     // Gravity pulls them on over the side: with the forward speed, the path runs diagonally.
     this.acrossRate += this.fallSide * 4.5 * dt;
     this.across += this.acrossRate * dt;
@@ -541,6 +603,7 @@ export class Runner {
         Math.max(0.5, this.fallSpeed),
       );
       camera.rotation.y -= this.fallSide * heading * 0.6;
+      if (this.gapFall) this.keepInGap(camera, track);
     }
 
     const fov =
