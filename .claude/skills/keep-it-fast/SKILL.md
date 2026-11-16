@@ -1,6 +1,6 @@
 ---
 name: keep-it-fast
-description: Performance rules for Serpent's Spine (three.js in the browser): lights, draw calls, instancing, textures, per-frame code, and the interface. Use before adding or changing a light, material, model, effect, anything that runs every frame, or the HUD.
+description: "Performance rules for Serpent's Spine (three.js in the browser): lights, draw calls, instancing, textures, per-frame code, and the interface. Use before adding or changing a light, material, model, effect, anything that runs every frame, or the HUD."
 ---
 
 # Keeping the game fast
