@@ -28,6 +28,9 @@ import {
   RESUME_KEYS,
   SERPENT_HEAD_GAP,
   SERPENT_LOOK_FROM,
+  SLIDE_FAST,
+  SLIDE_SPREAD,
+  SLIDE_VOLUME,
   SPEED_RUN,
   TOUCH_PIXEL_RATIO,
   WALL_HIT_PITCH,
@@ -109,6 +112,7 @@ export class Game {
   /** The runner's footfalls and jumps already heard (see Runner.footfalls and Runner.jumps). */
   private heardSteps = 0;
   private heardJumps = 0;
+  private heardSlides = 0;
   private heardWallHits = 0;
   private input = new Input((key, down) => {
     this.hud.setKey(key, down);
@@ -347,6 +351,7 @@ export class Game {
     this.lookAtHead();
     this.footsteps();
     this.wallHit();
+    this.slide();
     this.wind(running);
     this.breath(running);
     // The head turns on the frame's real time, so it can look round while a dev option holds the run still.
@@ -479,6 +484,21 @@ export class Game {
       0.92 + 0.16 * (tumbling ? 1 : pace),
       WIND_EASE,
     );
+  }
+
+  /** A slide's scrape over the stone as it starts: louder and a little higher the faster the run. */
+  private slide() {
+    if (this.runner.slides === this.heardSlides) return;
+    this.heardSlides = this.runner.slides;
+    const pace = Math.min(
+      1,
+      this.runner.speed / this.runner.settings.SPEED_FAST,
+    );
+    const wander = 1 + (Math.random() * 2 - 1) * SLIDE_SPREAD;
+    this.sound.play("slide", {
+      volume: SLIDE_VOLUME + SLIDE_FAST * pace,
+      rate: (0.95 + 0.1 * pace) * wander,
+    });
   }
 
   /** Running into a gap's far face: a heavy blow, louder the faster they hit it. */

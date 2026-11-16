@@ -161,6 +161,8 @@ export class Runner {
   landed = false;
   /** Jumps so far, counted up as each one leaves the ground, so the game can play the effort of it. */
   jumps = 0;
+  /** Slides so far, counted up as each one starts, so the game can play the scrape of it. */
+  slides = 0;
   /** Times the runner has hit a gap's far face, and how hard the last one was (0 to 1), for the sound of it. */
   wallHits = 0;
   wallHitStrength = 0;
@@ -315,7 +317,10 @@ export class Runner {
     if (jump && !this.jumpHeld && grounded) {
       this.jumping = 0;
       this.jumps++;
-    } else if (slide && !this.slideHeld && grounded) this.sliding = 0;
+    } else if (slide && !this.slideHeld && grounded) {
+      this.sliding = 0;
+      this.slides++;
+    }
     this.jumpHeld = jump;
     this.slideHeld = slide;
 

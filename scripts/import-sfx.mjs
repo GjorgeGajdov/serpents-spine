@@ -5,8 +5,10 @@
 // - Short effects come from Audio Studio's library (the owner's local Stable Audio 3 tool; it defaults to
 //   ../audio-studio/library/serpents-spine, job audio-studio/jobs/serpents-spine-sfx.json): each take trimmed to the
 //   sound itself, mono, levelled and faded out; takes that came out silent, or with more than one hit, are left out.
-// - Hits (hitting a gap's far face) come from the Sonniss bundle too: each hit in a recording of several becomes a
-//   take of its own, cut to the hit, mono, levelled and faded out.
+// - Hits come from the Sonniss bundle too: each hit in a recording of several becomes a take of its own, cut to the
+//   hit, mono, levelled and faded out (hitting a gap's far face; a jump's effort, the sharp exhales of the same
+//   panting the breath loop is cut from, so it is one voice).
+// - Cuts (the slide) take stretches of recordings (mixed, if there are several) as takes of their own.
 // - Loops (the wind) come from the Sonniss GDC 2026 bundle (royalty-free, commercial, no attribution; set SONNISS to
 //   its unpacked folder): the steadiest stretch of the recording, its end crossfaded into its start so it loops
 //   without a seam, levelled and encoded to MP3. That step needs ffmpeg: Dust to Life's ffmpeg-static, or set FFMPEG.
@@ -18,7 +20,6 @@ import path from "node:path";
 /** The sounds to import: how long each is kept from its start, in seconds, and how long its fade-out is. */
 const SOUNDS = {
   footstep: { keep: 0.32, fade: 0.12 },
-  "jump-effort": { keep: 0.45, fade: 0.18 },
 };
 /** Peak level each take is brought to (about -4 dB). */
 const PEAK = 0.63;
@@ -183,7 +184,8 @@ const LOOPS = {
   },
 };
 /**
- * The hits: a recording with several hits in it, how long each is kept from its start and its fade-out (seconds).
+ * The hits: a recording with several hits in it, how long each is kept from its start and its fade-out (seconds), and
+ * (`loudest`) how loud a hit must be, as a share of the recording's loudest, to be kept: the quieter ones go.
  */
 const HITS = {
   // Running into the gap's far face: a heavy body blow.
@@ -191,6 +193,38 @@ const HITS = {
     file: "344 Audio - Cinematic Fight Vol. 1/FGHTImpt_4 x Punch, Body 02_344 Audio_Cinematic Fight Vol 1.wav",
     keep: 0.6,
     fade: 0.3,
+  },
+  // A jump's effort: the sharp exhale that starts each breath of the panting the breath loop is cut from.
+  "jump-effort": {
+    file: "SoundBits - Vox Hominis - Human Effort Voices/HMNBrth_Panting Male 02 04_SNDBTS_VH.wav",
+    keep: 0.42,
+    fade: 0.22,
+    loudest: 0.5,
+  },
+};
+
+/**
+ * Cuts: each take mixes stretches of recordings (each a file, where its stretch starts in seconds, its gain, and an
+ * optional ffmpeg filter), `seconds` long, faded in and out over `fadeIn` and `fadeOut` seconds.
+ */
+const SKID =
+  "SoundBits - Cars - Mad Mustang Mercury/VEHSkid_Tire Skids on Gravel 15 06_SNDBTS_CRS-MMM.wav";
+/**
+ * The skid's grit without the car: its engine's rumble and the tyre's drone are all below this (two steep high-passes;
+ * a stretch is only used where no tyre tone is left above it).
+ */
+const NO_CAR = "highpass=f=600:poles=2,highpass=f=600:poles=2";
+const CUTS = {
+  // A slide: boots scraping over gritty stone, the grit of a skid on gravel.
+  slide: {
+    seconds: 0.85,
+    fadeIn: 0.02,
+    fadeOut: 0.35,
+    takes: [
+      [[SKID, 7.0, 1, NO_CAR]],
+      [[SKID, 9.2, 1, NO_CAR]],
+      [[SKID, 10.4, 1, NO_CAR]],
+    ],
   },
 };
 const sonniss = path.resolve(
@@ -214,7 +248,9 @@ if (!fs.existsSync(ffmpeg) || !fs.existsSync(sonniss)) {
     "loops skipped: ffmpeg or the Sonniss folder not found (set FFMPEG and SONNISS)",
   );
 } else {
-  for (const [sound, { file, keep, fade }] of Object.entries(HITS)) {
+  for (const [sound, { file, keep, fade, loudest = 0 }] of Object.entries(
+    HITS,
+  )) {
     const tmp = path.join(os.tmpdir(), `serpents-spine-${sound}.wav`);
     ff([
       "-i",
@@ -231,15 +267,16 @@ if (!fs.existsSync(ffmpeg) || !fs.existsSync(sonniss)) {
     fs.rmSync(tmp);
     const { env, w } = envelope(samples, rate);
     const peak = Math.max(...env);
-    // Each hit starts where the loudness rises past ONSET after at least 60 ms below a tenth of the peak.
+    // Each hit starts where the loudness first rises out of a lull (60 ms below a tenth of the peak): a blow jumps
+    // out of it, a breath swells out of it. A hit that never reaches ONSET is left out below.
     const onsets = [];
     let quiet = 12;
     for (let i = 0; i < env.length; i++) {
       if (env[i] < peak * 0.1) quiet++;
-      else if (env[i] >= peak * ONSET && quiet >= 12) {
-        onsets.push(i);
+      else {
+        if (quiet >= 12) onsets.push(i);
         quiet = 0;
-      } else quiet = 0;
+      }
     }
     fs.rmSync(path.join(out, sound), { recursive: true, force: true });
     fs.mkdirSync(path.join(out, sound), { recursive: true });
@@ -256,18 +293,78 @@ if (!fs.existsSync(ffmpeg) || !fs.existsSync(sonniss)) {
       );
       let local = 0;
       for (const v of cut) local = Math.max(local, Math.abs(v));
+      if (local < peak * Math.max(ONSET, loudest)) return;
       const fadeFrames = Math.min(Math.round(fade * rate), cut.length);
       for (let i = 0; i < cut.length; i++) {
         const tail = cut.length - i;
         const f = tail < fadeFrames ? (tail / fadeFrames) ** 2 : 1;
         cut[i] *= (PEAK / local) * f * Math.min(1, i / (rate * 0.004));
       }
-      const name = `${sound}-${String(k + 1).padStart(2, "0")}.wav`;
+      const name = `${sound}-${String(kept.length + 1).padStart(2, "0")}.wav`;
       writeWav(path.join(out, sound, name), rate, cut);
       kept.push(name);
     });
     manifest[sound] = kept;
     console.log(`${file} -> ${sound}/ (${kept.length} hits)`);
+  }
+  for (const [sound, { seconds, fadeIn, fadeOut, takes }] of Object.entries(
+    CUTS,
+  )) {
+    fs.rmSync(path.join(out, sound), { recursive: true, force: true });
+    fs.mkdirSync(path.join(out, sound), { recursive: true });
+    const decoded = new Map();
+    const load = (file, filter) => {
+      const key = `${file}|${filter ?? ""}`;
+      if (!decoded.has(key)) {
+        const tmp = path.join(os.tmpdir(), "serpents-spine-cut.wav");
+        const af = filter ? ["-af", filter] : [];
+        ff([
+          "-i",
+          path.join(sonniss, file),
+          "-ac",
+          "1",
+          "-ar",
+          "44100",
+          ...af,
+          "-c:a",
+          "pcm_f32le",
+          tmp,
+        ]);
+        decoded.set(key, readWav(tmp));
+        fs.rmSync(tmp);
+      }
+      return decoded.get(key);
+    };
+    const kept = [];
+    for (const layers of takes) {
+      const rate = 44100;
+      const n = Math.round(seconds * rate);
+      const mix = new Float32Array(n);
+      for (const [file, at, gain, filter] of layers) {
+        const { samples } = load(file, filter);
+        // Each layer levelled on its own first, so the gains say how they sit together.
+        const from = Math.round(at * rate);
+        let lp = 0;
+        for (let i = 0; i < n && from + i < samples.length; i++)
+          lp = Math.max(lp, Math.abs(samples[from + i]));
+        for (let i = 0; i < n && from + i < samples.length; i++)
+          mix[i] += (samples[from + i] / (lp || 1)) * gain;
+      }
+      let local = 0;
+      for (const v of mix) local = Math.max(local, Math.abs(v));
+      const inF = Math.round(fadeIn * rate);
+      const outF = Math.round(fadeOut * rate);
+      for (let i = 0; i < n; i++) {
+        const tail = n - i;
+        const f = (tail < outF ? (tail / outF) ** 2 : 1) * Math.min(1, i / inF);
+        mix[i] *= (PEAK / local) * f;
+      }
+      const name = `${sound}-${String(kept.length + 1).padStart(2, "0")}.wav`;
+      writeWav(path.join(out, sound, name), rate, mix);
+      kept.push(name);
+    }
+    manifest[sound] = kept;
+    console.log(`${sound}: ${kept.length} takes`);
   }
   for (const [sound, { file, seconds, crossfade, rms }] of Object.entries(
     LOOPS,

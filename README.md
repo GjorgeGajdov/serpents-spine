@@ -52,17 +52,18 @@ blender -b --python tools/blender/arms.py -- public/models/hands.glb   # needs t
 
 The sounds: the player's footsteps, a step each time a foot comes down (and a heavier one on landing from
 a jump), each a little different in pitch and loudness; their breath, panting under the run, harder the faster they
-go and held in a jump (a loop of "Panting Male" from "Vox Hominis" in the Sonniss bundle), with a short breathy effort
-as they push off for a jump (generated, like the footsteps); and the wind, high in the sky, always there,
+go and held in a jump (a loop of "Panting Male" from "Vox Hominis" in the Sonniss bundle), with a sharp exhale
+as they push off for a jump (cut from the same panting, so it is one voice); a scrape over gritty stone as they drop into a slide (the grit of "Tire Skids on Gravel" from "SoundBits -
+Cars", Sonniss bundle, filtered to take out the car's rumble, from stretches with no tyre squeal); and the wind, high in the sky, always there,
 louder the faster the run and rushing up in a fall; and a heavy body blow, played a little low, when a fall into a gap runs into its far broken face (one of the hits cut from "4 x Punch, Body 02" in "Cinematic Fight Vol. 1", in the Sonniss bundle). The wind is a seamless loop cut from "Extreme Winds Vol. 1" in the Sonniss GDC 2026
-bundle (royalty-free, commercial use, no attribution). The takes are generated locally with Stable
+bundle (royalty-free, commercial use, no attribution). The footsteps are generated locally with Stable
 Audio 3 in the owner's Audio Studio (job `audio-studio/jobs/serpents-spine-sfx.json`; Stability AI Community
 License) and imported into `public/sfx/<sound>/`, with `public/sfx/manifest.json`, by
 `node scripts/import-sfx.mjs`: each take is trimmed to the sound itself, made mono, levelled and faded out, and takes
 that came out silent or with two hits in them are left out. More takes: run the job again in Audio Studio
 (`py -m uv run audio-studio batch jobs/serpents-spine-sfx.json`), then the import.
 
-The sound files in `public/sfx/` are not covered by the project's MIT license; each keeps its own. The wind, the breath and the hit are
+The sound files in `public/sfx/` are not covered by the project's MIT license; each keeps its own. The wind, the breath, the jump effort, the slide and the hit are
 from the Sonniss GDC 2026 bundle (its license allows use in personal and commercial projects without attribution,
 but not selling the sounds on their own, claiming their authorship, or using them to train AI). The footsteps were
 generated with Stable Audio 3 under the Stability AI Community License (free for commercial use below its revenue

@@ -37,9 +37,18 @@ export const BREATH_VOLUME = 0.1;
 export const BREATH_FAST = 0.15;
 /** In a jump the breath is held: it dips to this share of its level while in the air. */
 export const BREATH_HELD = 0.2;
-/** A jump's effort as the runner pushes off (a short breathy "hup"): how loud, and how much it wanders. */
+/**
+ * A jump's effort as the runner pushes off: a sharp exhale, cut from the same panting as the breath (so one voice),
+ * how loud, and how much its pitch wanders.
+ */
 export const JUMP_EFFORT_VOLUME = 0.5;
 export const JUMP_EFFORT_SPREAD = 0.06;
+/**
+ * A slide: boots scraping over gritty stone. How loud at an easy run (louder flat out), and how much its pitch wanders.
+ */
+export const SLIDE_VOLUME = 0.4;
+export const SLIDE_FAST = 0.2;
+export const SLIDE_SPREAD = 0.08;
 /**
  * Running into a gap's far face: a heavy body blow (from the Sonniss bundle), played a little low for the weight of
  * stone, how loud at full speed (quieter when slower), and how much its pitch wanders.

@@ -6,6 +6,12 @@
     "footstep-04.wav",
     "footstep-05.wav"
   ],
+  "wall-hit": [
+    "wall-hit-01.wav",
+    "wall-hit-02.wav",
+    "wall-hit-03.wav",
+    "wall-hit-04.wav"
+  ],
   "jump-effort": [
     "jump-effort-01.wav",
     "jump-effort-02.wav",
@@ -13,12 +19,12 @@
     "jump-effort-04.wav",
     "jump-effort-05.wav",
     "jump-effort-06.wav",
-    "jump-effort-07.wav",
-    "jump-effort-08.wav"
+    "jump-effort-07.wav"
   ],
-  "wall-hit": [
-    "wall-hit-01.wav",
-    "wall-hit-02.wav"
+  "slide": [
+    "slide-01.wav",
+    "slide-02.wav",
+    "slide-03.wav"
   ],
   "wind": [
     "wind-01.mp3"
