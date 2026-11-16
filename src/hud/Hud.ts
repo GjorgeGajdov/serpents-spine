@@ -5,6 +5,7 @@ import { Needle } from "./Needle";
 import {
   KEYS,
   type KeyName,
+  TOUCH_HINTS_SCALE,
   keyBox,
   paintBottomLeft,
   paintKeyDown,
@@ -74,7 +75,8 @@ export class Hud {
   /** Resolves once the HUD has been painted with its real fonts. */
   readonly ready: Promise<void>;
 
-  constructor(texts: HudTexts) {
+  /** `touch`: the game is played on a touch screen, so the hints show gestures rather than keys. */
+  constructor(texts: HudTexts, touch = false) {
     this.root.scale.y = -1;
     this.scene.add(this.root);
 
@@ -97,8 +99,16 @@ export class Hud {
     add(
       new Layer(
         "bl",
-        [0, DESIGN_H - 260, 560, DESIGN_H],
-        (c) => paintBottomLeft(c, texts),
+        // Larger on a touch screen (see TOUCH_HINTS_SCALE), so its area is too.
+        touch
+          ? [
+              0,
+              DESIGN_H - 260 * TOUCH_HINTS_SCALE,
+              560 * TOUCH_HINTS_SCALE,
+              DESIGN_H,
+            ]
+          : [0, DESIGN_H - 260, 560, DESIGN_H],
+        (c) => paintBottomLeft(c, texts, touch),
         0,
       ),
     );
@@ -124,8 +134,8 @@ export class Hud {
       ),
     );
 
-    // A lit overlay for each key cap, shown while its key is held.
-    for (const name of Object.keys(KEYS) as KeyName[]) {
+    // A lit overlay for each key cap, shown while its key is held (a touch screen shows gestures, not caps).
+    for (const name of touch ? [] : (Object.keys(KEYS) as KeyName[])) {
       const layer = add(
         new Layer("bl", keyBox(name), (c) => paintKeyDown(c, name), 2),
       );
@@ -135,16 +145,16 @@ export class Hud {
 
     // The sound button, bottom right.
     this.soundOn = add(
-      new Layer("br", MUTE_BOX, (c) => paintMute(c, false), 0),
+      new Layer("br", MUTE_BOX, (c) => paintMute(c, false, touch), 0),
     );
     this.soundOff = add(
-      new Layer("br", MUTE_BOX, (c) => paintMute(c, true), 0),
+      new Layer("br", MUTE_BOX, (c) => paintMute(c, true, touch), 0),
     );
     this.soundOff.mesh.visible = false;
 
     // The pause card, in the middle of the screen.
     this.pauseCard = add(
-      new Layer("centre", PAUSE_BOX, (c) => paintPause(c, texts), 0),
+      new Layer("centre", PAUSE_BOX, (c) => paintPause(c, texts, touch), 0),
     );
     this.pauseCard.mesh.visible = false;
 

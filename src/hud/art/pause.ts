@@ -6,6 +6,7 @@
 import { DESIGN_H, DESIGN_W, GOLD } from "../../constants";
 import type { Box, Ctx, HudTexts } from "../types";
 import { hair, setFont, text } from "./draw";
+import { tapIcon } from "./gestures";
 import { paintCap } from "./hints";
 
 /** The card's centre, in design pixels. */
@@ -29,7 +30,8 @@ function rule(ctx: Ctx, x0: number, x1: number, y: number, dir: 1 | -1) {
   hair(ctx, `rgba(${GOLD},0.75)`, 1.1);
 }
 
-export function paintPause(ctx: Ctx, tx: HudTexts) {
+/** The pause card; on a touch screen (`touch`) it shows a tap where the keys would be. */
+export function paintPause(ctx: Ctx, tx: HudTexts, touch = false) {
   // The shade: a wide, soft oval, darkest in the middle.
   ctx.save();
   ctx.translate(CX, CY + 10);
@@ -64,14 +66,21 @@ export function paintPause(ctx: Ctx, tx: HudTexts) {
   setFont(ctx, name);
   const nameW = ctx.measureText(resume).width - name.spacing;
   ctx.restore();
-  const esc = 34;
-  const enter = 50;
-  const row = esc + 6 + enter + 14 + nameW;
-  let x = CX - row / 2;
-  paintCap(ctx, "ESC", x + esc / 2, KEYS_Y, esc);
-  x += esc + 6;
-  paintCap(ctx, "ENTER", x + enter / 2, KEYS_Y, enter);
-  x += enter + 14;
+  let x: number;
+  if (touch) {
+    const icon = 20;
+    x = CX - (icon + 12 + nameW) / 2;
+    tapIcon(ctx, x + icon / 2, KEYS_Y);
+    x += icon + 12;
+  } else {
+    const esc = 34;
+    const enter = 50;
+    x = CX - (esc + 6 + enter + 14 + nameW) / 2;
+    paintCap(ctx, "ESC", x + esc / 2, KEYS_Y, esc);
+    x += esc + 6;
+    paintCap(ctx, "ENTER", x + enter / 2, KEYS_Y, enter);
+    x += enter + 14;
+  }
   text(ctx, resume, x, KEYS_Y + 4.3, {
     ...name,
     color: "rgba(255,255,255,0.92)",

@@ -11,4 +11,5 @@ export const en = {
   "control.pause": "Pause",
   "pause.title": "Paused",
   "pause.resume": "Resume",
+  "rotate.hint": "Turn your phone sideways to play",
 } as const;

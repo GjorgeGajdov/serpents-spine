@@ -22,6 +22,10 @@ export class Input {
   private keys = new Set<string>();
   /** How many keys hold each move (W and the up arrow both hold "w"). */
   private holding = new Map<string, number>();
+  /** The moves held by touch (game/Touch.ts), each as one more key holding it. */
+  private touched = new Set<string>();
+  /** A lean from tilting the device, -1 (left) to 1 (right), on top of A and D. */
+  lean = 0;
 
   /**
    * `onChange` is told each time a move starts or stops (when the first of its keys goes down or the last comes
@@ -39,6 +43,8 @@ export class Input {
   }
 
   private onMove = (e: PointerEvent) => {
+    // A finger on a touch screen swipes; only a mouse turns the head.
+    if (e.pointerType === "touch") return;
     const box = this.surface.getBoundingClientRect();
     this.pointer.x = ((e.clientX - box.left) / box.width) * 2 - 1;
     this.pointer.y = ((e.clientY - box.top) / box.height) * 2 - 1;
@@ -53,6 +59,8 @@ export class Input {
   private onBlur = () => {
     this.pointer.inside = false;
     for (const key of [...this.keys]) this.release(key);
+    for (const move of [...this.touched]) this.press(move, false);
+    this.lean = 0;
   };
 
   private onKey = (e: KeyboardEvent) => {
@@ -79,6 +87,21 @@ export class Input {
     const count = Math.max(0, (this.holding.get(move) ?? 0) - 1);
     this.holding.set(move, count);
     if (count === 0) this.onChange(move, false);
+  }
+
+  /** Hold a move down, or let it go, from the touch screen: as if a key for it went down or up. */
+  press(move: string, down: boolean) {
+    if (down === this.touched.has(move)) return;
+    const count = this.holding.get(move) ?? 0;
+    if (down) {
+      this.touched.add(move);
+      this.holding.set(move, count + 1);
+      if (count === 0) this.onChange(move, true);
+    } else {
+      this.touched.delete(move);
+      this.holding.set(move, Math.max(0, count - 1));
+      if (count === 1) this.onChange(move, false);
+    }
   }
 
   /** Whether a move is held: its WASD key or its arrow. */

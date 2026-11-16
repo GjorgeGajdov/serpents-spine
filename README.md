@@ -18,6 +18,7 @@ The arrow keys work the same as W, A, S and D.
 | Space | Jump | Yes |
 | Esc | Pause; Esc or Enter carries on. Leaving the window pauses too | Yes |
 | M | Mute or unmute the sound (or click the speaker button, bottom right); remembered for next time | Yes |
+| Touch screen | Played sideways (held upright, it asks to be turned, and waits). Tilt to balance; swipe up to jump, down to slide; hold a finger down to run faster; tap with two fingers to pause, tap to carry on; tap the speaker to mute. Where the device cannot tell its tilt, hold the left or right edge of the screen to balance. On Android the first tap also goes full screen, locked sideways | Not yet tried on a real phone |
 | Mouse | Look around (the head turns toward the cursor, as far as a head turns; the cursor is hidden in the built game) | Yes |
 
 ## Development

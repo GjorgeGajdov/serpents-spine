@@ -32,7 +32,7 @@ export class Sound {
   constructor() {
     this.master.gain.value = MASTER_VOLUME;
     this.master.connect(this.context.destination);
-    for (const event of ["keydown", "pointerdown", "touchstart"])
+    for (const event of ["keydown", "pointerdown", "touchstart", "touchend"])
       window.addEventListener(event, this.wake, { passive: true });
     // A sound that fails to load is left out: the game plays on without it.
     this.load().catch((error) =>
@@ -43,7 +43,7 @@ export class Sound {
   private wake = () => {
     if (this.context.state === "suspended") this.context.resume();
     if (this.context.state === "running") {
-      for (const event of ["keydown", "pointerdown", "touchstart"])
+      for (const event of ["keydown", "pointerdown", "touchstart", "touchend"])
         window.removeEventListener(event, this.wake);
     }
   };
@@ -121,7 +121,7 @@ export class Sound {
   }
 
   dispose() {
-    for (const event of ["keydown", "pointerdown", "touchstart"])
+    for (const event of ["keydown", "pointerdown", "touchstart", "touchend"])
       window.removeEventListener(event, this.wake);
     this.context.close();
   }

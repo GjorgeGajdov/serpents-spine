@@ -6,6 +6,7 @@
 import { DESIGN_H, GOLD, JADE } from "../../constants";
 import type { Ctx, HudTexts, KeyCap } from "../types";
 import { hair, scaleOf, text } from "./draw";
+import { holdIcon, swipeIcon, tiltIcon, twoFingersIcon } from "./gestures";
 
 /** The rows, from the top: the middle of each, in design pixels from the top of the screen. */
 const ROW = [
@@ -29,6 +30,9 @@ export const KEYS = {
   escape: { label: "ESC", s: LEFT, row: 4, w: 34 },
 } as const satisfies Record<string, KeyCap>;
 export type KeyName = keyof typeof KEYS;
+
+/** On a touch screen the hints are drawn this much larger, from the bottom-left corner. */
+export const TOUCH_HINTS_SCALE = 1.5;
 
 /** Where every row's name starts: past the widest row of caps. */
 const NAMES_AT = LEFT + 74;
@@ -114,8 +118,18 @@ function shade(ctx: Ctx, x: number, y: number, rx: number, ry: number) {
   ctx.restore();
 }
 
-/** The bottom-left corner: a soft shade, the bracket, the key caps and the moves' names. */
-export function paintBottomLeft(ctx: Ctx, tx: HudTexts) {
+/**
+ * The bottom-left corner: a soft shade, the bracket, the key caps and the moves' names. On a touch screen
+ * (`touch`), each row shows the gesture instead of the keys: hold, swipe down, tilt, swipe up, two fingers.
+ */
+export function paintBottomLeft(ctx: Ctx, tx: HudTexts, touch = false) {
+  if (touch) {
+    // A phone's screen is small: the gestures are drawn larger, from the corner.
+    ctx.save();
+    ctx.translate(0, DESIGN_H);
+    ctx.scale(TOUCH_HINTS_SCALE, TOUCH_HINTS_SCALE);
+    ctx.translate(0, -DESIGN_H);
+  }
   shade(ctx, 150, ROW[2], 220, 122);
 
   // The bracket: a gold line down the left of the rows, a key-fret at each end.
@@ -128,8 +142,17 @@ export function paintBottomLeft(ctx: Ctx, tx: HudTexts) {
   fretEnd(ctx, LEFT - 16, top, 1);
   fretEnd(ctx, LEFT - 16, bottom, -1);
 
-  for (const name of Object.keys(KEYS) as KeyName[])
-    keyCap(ctx, KEYS[name], false);
+  if (touch) {
+    const x = LEFT + 26;
+    holdIcon(ctx, x, ROW[0]);
+    swipeIcon(ctx, x, ROW[1], 1);
+    tiltIcon(ctx, x - 2, ROW[2]);
+    swipeIcon(ctx, x, ROW[3], -1);
+    twoFingersIcon(ctx, x, ROW[4]);
+  } else {
+    for (const name of Object.keys(KEYS) as KeyName[])
+      keyCap(ctx, KEYS[name], false);
+  }
   const names = [tx.accelerate, tx.slide, tx.balanceKeys, tx.jump, tx.pause];
   names.forEach((name, row) => {
     text(ctx, name.toUpperCase(), NAMES_AT, ROW[row] + 4.3, {
@@ -139,6 +162,7 @@ export function paintBottomLeft(ctx: Ctx, tx: HudTexts) {
       color: "rgba(255,255,255,0.92)",
     });
   });
+  if (touch) ctx.restore();
 }
 
 /** A key cap's lit state, laid over the cap while its key is held. */

@@ -1,0 +1,25 @@
+/**
+ * Playing on a touch screen (a phone or a tablet, turned sideways): tilt to balance, swipe up to jump and down to
+ * slide, hold a finger down to run faster, tap with two fingers to pause and tap to carry on. Where the device cannot
+ * tell its tilt, holding the left or right edge of the screen balances instead. See game/Touch.ts.
+ */
+
+/** How far a finger must travel (CSS pixels), and how quickly (milliseconds), for a swipe. */
+export const TOUCH_SWIPE = 40;
+export const TOUCH_SWIPE_TIME = 400;
+/** A tap: a touch shorter than this (milliseconds) that hardly moved. */
+export const TOUCH_TAP_TIME = 260;
+/** How long a finger must stay down before it counts as held (running faster), in milliseconds. */
+export const TOUCH_HOLD = 160;
+/** How long a swipe holds its move down (milliseconds): a jump or a slide starts when its move goes down. */
+export const TOUCH_PRESS = 120;
+/** Without tilt: how much of the screen's width, at each side, balances toward that side while held. */
+export const TOUCH_EDGE = 0.24;
+/**
+ * Tilt: how many degrees of tilt push the balance all the way, and how many in the middle do nothing (so a hand that
+ * is not quite level does not lean).
+ */
+export const TILT_FULL = 20;
+export const TILT_STILL = 3;
+/** The most device pixels a CSS pixel is drawn with on a touch screen: phones keep their frame rate. */
+export const TOUCH_PIXEL_RATIO = 1.25;

@@ -7,4 +7,5 @@ export * from "./pause";
 export * from "./run";
 export * from "./serpent";
 export * from "./sky";
+export * from "./touch";
 export * from "./world";

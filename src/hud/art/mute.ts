@@ -26,11 +26,11 @@ const SPEAKER = "M4 9.5h3.6L12.5 5.5v13l-4.9-4H4z";
 const WAVES = "M15.6 9a4.2 4.2 0 0 1 0 6M18.2 6.6a7.6 7.6 0 0 1 0 10.8";
 const CROSS = "M15.8 9.6l4.8 4.8M20.6 9.6l-4.8 4.8";
 
-/** A soft, round shade behind the button, like the one behind the key hints. */
-function shade(ctx: Ctx) {
+/** A soft, round shade behind the button (and its key cap), like the one behind the key hints. */
+function shade(ctx: Ctx, withKey: boolean) {
   ctx.save();
-  ctx.translate(CX - 18, CY);
-  ctx.scale(95, 60);
+  ctx.translate(withKey ? CX - 18 : CX, CY);
+  ctx.scale(withKey ? 95 : 58, withKey ? 60 : 52);
   const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
   g.addColorStop(0, "rgba(6,6,12,0.36)");
   g.addColorStop(0.55, "rgba(6,6,12,0.2)");
@@ -42,10 +42,10 @@ function shade(ctx: Ctx) {
   ctx.restore();
 }
 
-/** The button, showing the sound on or `muted`. */
-export function paintMute(ctx: Ctx, muted: boolean) {
+/** The button, showing the sound on or `muted`; on a touch screen (`touch`) without the M key beside it. */
+export function paintMute(ctx: Ctx, muted: boolean, touch = false) {
   const k = scaleOf(ctx);
-  shade(ctx);
+  shade(ctx, !touch);
 
   // The button: dark, a fine gold ring, and a fainter ring just inside it.
   ctx.beginPath();
@@ -73,7 +73,8 @@ export function paintMute(ctx: Ctx, muted: boolean) {
   ctx.stroke(new Path2D(muted ? CROSS : WAVES));
   ctx.restore();
 
-  // The M key cap, to the left of the button.
+  // The M key cap, to the left of the button (a touch screen has no keys: the button is tapped).
+  if (touch) return;
   const capX = CX - R - 26;
   ctx.beginPath();
   ctx.roundRect(capX - 10, CY - 9, 20, 18, 3.4);

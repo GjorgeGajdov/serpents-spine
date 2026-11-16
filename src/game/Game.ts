@@ -29,6 +29,7 @@ import {
   SERPENT_HEAD_GAP,
   SERPENT_LOOK_FROM,
   SPEED_RUN,
+  TOUCH_PIXEL_RATIO,
   WALL_HIT_PITCH,
   WALL_HIT_SPREAD,
   WALL_HIT_VOLUME,
@@ -43,11 +44,13 @@ import type { DevTarget } from "../debug/types";
 import { Hud } from "../hud/Hud";
 import type { HudTexts } from "../hud/types";
 import { t } from "../i18n";
+import { watchRotation } from "../rotate";
 import { Sky } from "../sky/Sky";
 import { Hands } from "./Hands";
 import { Head } from "./Head";
 import { Input } from "./Input";
 import { Runner } from "./Runner";
+import { Touch, isTouchScreen } from "./Touch";
 import { World } from "./World";
 import { run } from "./run";
 
@@ -97,7 +100,9 @@ export class Game {
   private sky = new Sky();
   private world = new World(this.sky);
   private runner = new Runner();
-  private hud = new Hud(hudTexts());
+  /** Whether the game is played on a touch screen (a phone or a tablet): tilt and swipes, see Touch. */
+  private touchScreen = isTouchScreen();
+  private hud = new Hud(hudTexts(), this.touchScreen);
   private head = new Head();
   private hands = new Hands();
   private sound = new Sound();
@@ -114,6 +119,10 @@ export class Game {
   }, this.renderer.domElement);
   /** Whether the run is paused: everything stands still until the player carries on. */
   private paused = false;
+  /** The touch screen's gestures, and whether it is held upright (the game is played sideways). */
+  private touch: Touch | null = null;
+  private upright = false;
+  private unwatchRotation: (() => void) | null = null;
   /** The game's own time in seconds: it runs while the game does, and stands still while paused. */
   private clock = 0;
   /** Whether the sound is muted (the player's choice, kept in the browser). */
@@ -149,7 +158,13 @@ export class Game {
     this.camera.rotation.order = "YXZ";
     // The world and the sky are drawn in units of light and tone mapped like a camera; the HUD's shaders opt out.
     this.renderer.toneMapping = ACESFilmicToneMapping;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    // A phone draws fewer pixels than a desktop, to keep its frame rate.
+    this.renderer.setPixelRatio(
+      Math.min(
+        window.devicePixelRatio,
+        this.touchScreen ? TOUCH_PIXEL_RATIO : 2,
+      ),
+    );
     host.appendChild(this.renderer.domElement);
     // The cursor turns the head, so it is not drawn over the game. Dev builds keep it, for the dev tools.
     this.renderer.domElement.style.cursor = this.cursor;
@@ -163,6 +178,20 @@ export class Game {
       this.onPointerMove,
     );
     this.setMuted(readMuted());
+    if (this.touchScreen) {
+      // No scrolling or zooming the page: the screen is the game's.
+      this.renderer.domElement.style.touchAction = "none";
+      this.touch = new Touch(this.input, this.renderer.domElement, {
+        tap: () => {
+          if (this.paused && !this.upright) this.setPaused(false);
+        },
+        pause: () => this.setPaused(true),
+      });
+      // Held upright, the game asks to be turned, and waits.
+      this.unwatchRotation = watchRotation((upright) => {
+        this.upright = upright;
+      });
+    }
     window.addEventListener("resize", this.resize);
     // Leaving the window (another tab or app) pauses the run, so it never runs on unseen.
     window.addEventListener("blur", this.onBlur);
@@ -296,6 +325,9 @@ export class Game {
     const time = this.held ? 0 : this.clock;
     this.last = now;
     const playing = run.screen === "playing";
+    // A touch screen held upright waits, paused, until it is turned sideways and tapped.
+    if (this.upright && playing && !this.paused) this.setPaused(true);
+    this.touch?.update(now);
     const running = playing && !this.paused;
     if (!this.started) this.load();
     // While playing, the sky keeps baking what it needs as the sun sinks, a thin piece a frame.
@@ -494,6 +526,8 @@ export class Game {
     );
     window.removeEventListener("resize", this.resize);
     window.removeEventListener("blur", this.onBlur);
+    this.touch?.dispose();
+    this.unwatchRotation?.();
     this.input.dispose();
     this.world.dispose();
     this.hands.dispose();

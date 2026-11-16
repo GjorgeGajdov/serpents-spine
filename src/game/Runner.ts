@@ -281,7 +281,14 @@ export class Runner {
       // Off the spine, the back's curve tilts the footing that way.
       const tilt = this.across / this.radius;
 
-      const push = (input.has("d") ? 1 : 0) - (input.has("a") ? 1 : 0);
+      // A and D, and the device's tilt on a touch screen.
+      const push = Math.max(
+        -1,
+        Math.min(
+          1,
+          (input.has("d") ? 1 : 0) - (input.has("a") ? 1 : 0) + input.lean,
+        ),
+      );
       if (this.balance.update(dt, this.speed, tilt, push)) {
         this.startFall();
       }
