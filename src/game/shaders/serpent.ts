@@ -63,16 +63,27 @@ vSerpentS = -vSerpentWorld.z;
 `;
 
 /**
- * At the start of the body's fragment shader: cut it away in the gaps (each a start along the path, and one length
- * for all), where the statue has broken. The broken faces are models of their own (Obstacles).
+ * At the start of the body's fragment shader:
+ * - Cut it away in the gaps (each a start along the path, and one length for all), where the statue has broken. The
+ *   broken faces are models of their own (Obstacles).
+ * - Hand over between the near version (real stones) and the far one (flat, the paving baked on): over a band ahead
+ *   of the player (serpentHandOver x to y metres), the near version dissolves out and the far one in, pixel by pixel,
+ *   in the same fine pattern turned about (z is 0 for the near version, 1 for the far), so each pixel shows exactly
+ *   one of them and the road turns to stone gradually rather than at a line.
  */
-export const SERPENT_GAP_FRAG = (slots: number) => /* glsl */ `
+export const SERPENT_BODY_FRAG = (slots: number) => /* glsl */ `
 uniform float serpentGaps[${slots}];
 uniform float serpentGapLength;
+uniform vec3 serpentHandOver;
 void main() {
   for (int i = 0; i < ${slots}; i++) {
     float g = serpentGaps[i];
     if (vSerpentS > g && vSerpentS < g + serpentGapLength) discard;
+  }
+  {
+    float over = smoothstep(serpentHandOver.x, serpentHandOver.y, vSerpentS - serpentPlayer);
+    float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    if (serpentHandOver.z < 0.5 ? over > grain : over <= grain) discard;
   }
 `;
 

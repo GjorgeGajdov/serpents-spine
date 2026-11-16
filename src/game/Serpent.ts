@@ -19,6 +19,7 @@ import {
   SERPENT_FILE,
   SERPENT_HAZE,
   SERPENT_NEAR,
+  SERPENT_NEAR_FADE,
   SERPENT_RISE,
   SERPENT_RISE2,
   SERPENT_RISE2_WAVE,
@@ -31,9 +32,9 @@ import {
 import { Obstacles } from "./Obstacles";
 import { SerpentHead } from "./SerpentHead";
 import {
+  SERPENT_BODY_FRAG,
   SERPENT_FRAG_HEAD,
   SERPENT_FRAME,
-  SERPENT_GAP_FRAG,
   SERPENT_HAZE_FRAG,
   SERPENT_PLACE,
   SERPENT_VERT_HEAD,
@@ -71,6 +72,7 @@ export class Serpent {
     SERPENT_RISE2_WAVE,
     SERPENT_AHEAD,
     SERPENT_NEAR,
+    SERPENT_NEAR_FADE,
     SERPENT_BEHIND,
     SERPENT_HAZE,
   };
@@ -85,6 +87,9 @@ export class Serpent {
   private far: InstancedMesh[] = [];
   private nearFirst = { value: 0 };
   private farFirst = { value: 0 };
+  /** The band each version is handed over in (see SERPENT_BODY_FRAG): from, to (metres ahead), and which it is. */
+  private nearHandOver = { value: new Vector3(0, 0, 0) };
+  private farHandOver = { value: new Vector3(0, 0, 1) };
   private head: SerpentHead;
   /** The obstacles on its back (spine ridges and rib rings). */
   readonly obstacles: Obstacles;
@@ -141,7 +146,11 @@ export class Serpent {
         if (map) map.anisotropy = SERPENT_ANISOTROPY;
       }
       const far = part.name.endsWith("_far");
-      this.bend(material, far ? this.farFirst : this.nearFirst);
+      this.bend(
+        material,
+        far ? this.farFirst : this.nearFirst,
+        far ? this.farHandOver : this.nearHandOver,
+      );
       const mesh = new InstancedMesh(part.geometry, material, CAPACITY);
       for (let i = 0; i < CAPACITY; i++) mesh.setMatrixAt(i, identity);
       // Where each segment is, is worked out in the shader, so three.js cannot know.
@@ -154,18 +163,25 @@ export class Serpent {
 
   /**
    * Teach the model's material to follow the path, and to fade into the haze. `first` is the segment its version's
-   * first instance stands for.
+   * first instance stands for; `handOver` is its version's band of hand-over.
    */
-  private bend(material: MeshStandardMaterial, first: { value: number }) {
+  private bend(
+    material: MeshStandardMaterial,
+    first: { value: number },
+    handOver: { value: Vector3 },
+  ) {
     material.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, this.uniforms, { serpentFirst: first });
+      Object.assign(shader.uniforms, this.uniforms, {
+        serpentFirst: first,
+        serpentHandOver: handOver,
+      });
       shader.vertexShader = shader.vertexShader
         .replace("#include <common>", `#include <common>\n${SERPENT_VERT_HEAD}`)
         .replace("#include <beginnormal_vertex>", SERPENT_FRAME)
         .replace("#include <begin_vertex>", SERPENT_PLACE);
       shader.fragmentShader = shader.fragmentShader
         .replace("#include <common>", `#include <common>\n${SERPENT_FRAG_HEAD}`)
-        .replace("void main() {", SERPENT_GAP_FRAG(GAP_SLOTS))
+        .replace("void main() {", SERPENT_BODY_FRAG(GAP_SLOTS))
         .replace(
           "#include <opaque_fragment>",
           `#include <opaque_fragment>\n${SERPENT_HAZE_FRAG}`,
@@ -221,15 +237,25 @@ export class Serpent {
         ),
       Math.floor(headAt / this.length),
     );
+    // The near version runs to SERPENT_NEAR ahead, the far one from the start of the hand-over band before it: both
+    // are drawn over the band, each dissolving into the other there.
+    const fade = Math.max(0.001, Math.min(k.SERPENT_NEAR, k.SERPENT_NEAR_FADE));
+    const from = k.SERPENT_NEAR - fade;
     const split = Math.min(
       end,
       Math.max(first, Math.ceil((player + k.SERPENT_NEAR) / this.length)),
     );
+    const farStart = Math.min(
+      end,
+      Math.max(first, Math.floor((player + from) / this.length)),
+    );
     this.nearFirst.value = first;
-    this.farFirst.value = split;
+    this.farFirst.value = farStart;
+    this.nearHandOver.value.set(from, k.SERPENT_NEAR, 0);
+    this.farHandOver.value.set(from, k.SERPENT_NEAR, 1);
     for (const mesh of this.near) mesh.count = Math.max(0, split - first);
     for (const mesh of this.far)
-      mesh.count = Math.min(CAPACITY, Math.max(0, end - split));
+      mesh.count = Math.min(CAPACITY, Math.max(0, end - farStart));
     this.head.update(headAt, this.placeAt);
     // The gaps from just behind the player on, for the shader to cut.
     const gaps = this.obstacles.gaps;

@@ -45,7 +45,12 @@ export const SERPENT_BEHIND = 8;
  * this the far version is drawn instead (the road a flat strip with the paving baked onto it, the rock with fewer
  * rings), which is a tenth of the triangles. A segment changes from far to near as the player comes within this.
  */
-export const SERPENT_NEAR = 32;
+export const SERPENT_NEAR = 48;
+/**
+ * Over how many metres before SERPENT_NEAR the far version hands over to the near one: both are drawn there, one
+ * dissolving in as the other dissolves out, so the stones come in gradually rather than at a line.
+ */
+export const SERPENT_NEAR_FADE = 16;
 /** How far the air lets you see the serpent clearly, in metres: it fades toward the sky's colour beyond. */
 export const SERPENT_HAZE = 2600;
 

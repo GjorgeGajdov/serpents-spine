@@ -413,6 +413,13 @@ export const FOLDERS: Folder[] = [
         step: 8,
       },
       {
+        key: "SERPENT_NEAR_FADE",
+        label: "Stones fade in over (m)",
+        min: 0,
+        max: 64,
+        step: 2,
+      },
+      {
         key: "SERPENT_HAZE",
         label: "Haze (m)",
         min: 300,
