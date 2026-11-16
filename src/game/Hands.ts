@@ -10,15 +10,21 @@ import {
 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import {
+  HANDS_BACK_Y,
+  HANDS_BACK_Z,
   HANDS_BRACE,
   HANDS_BRACE_FROM,
+  HANDS_CROSS,
   HANDS_FILE,
   HANDS_FIST,
-  HANDS_LIFT,
+  HANDS_FRONT_Y,
+  HANDS_FRONT_Z,
   HANDS_ROLL,
   HANDS_SWING,
   HANDS_THUMB_ACROSS,
   HANDS_THUMB_FOLD,
+  HANDS_TILT_BACK,
+  HANDS_TILT_FRONT,
   HANDS_X,
   HANDS_Y,
   HANDS_Z,
@@ -66,11 +72,22 @@ const rollTurn = new Quaternion();
 const forward = new Vector3();
 const wrist = new Vector3();
 const elbow = new Vector3();
+const runWrist = new Vector3();
+const runElbow = new Vector3();
+const runDir = new Vector3();
 const axisX = new Vector3();
 const axisY = new Vector3();
 const axisZ = new Vector3();
 const UP = new Vector3(0, 1, 0);
 const matrix = new Matrix4();
+
+/**
+ * A value on the curve through `back` (at u = -1), `mid` (u = 0) and `front` (u = 1): a parabola, so it eases
+ * through the middle and turns at the ends.
+ */
+function through(back: number, mid: number, front: number, u: number): number {
+  return mid + (u * (front - back)) / 2 + u * u * ((front + back) / 2 - mid);
+}
 
 function smooth(a: number, b: number, x: number): number {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -97,7 +114,13 @@ export class Hands {
     HANDS_Y,
     HANDS_Z,
     HANDS_SWING,
-    HANDS_LIFT,
+    HANDS_FRONT_Y,
+    HANDS_FRONT_Z,
+    HANDS_BACK_Y,
+    HANDS_BACK_Z,
+    HANDS_CROSS,
+    HANDS_TILT_FRONT,
+    HANDS_TILT_BACK,
     HANDS_ROLL,
     HANDS_FIST,
     HANDS_THUMB_ACROSS,
@@ -250,8 +273,29 @@ export class Hands {
       // The swing: the right arm forward as the left goes back. Forward is up into view.
       const swing = Math.sin(phase + (sign > 0 ? 0 : Math.PI));
       const calm = Math.max(0, 1 - 0.7 * this.brace - this.flail);
-      const fwd = swing * s.HANDS_SWING * reach * calm;
-      const rise = Math.max(0, swing) * s.HANDS_LIFT * reach * calm;
+
+      // Running: the wrist travels its curve, from down and back (u = -1) through the middle to up toward the chest
+      // (u = 1), the forearm tipping from a little down to up, angled in.
+      const u = swing * s.HANDS_SWING * Math.min(1.15, reach / 0.75);
+      runWrist.set(
+        sign * (s.HANDS_X - s.HANDS_CROSS * Math.max(0, u)),
+        through(s.HANDS_BACK_Y, s.HANDS_Y, s.HANDS_FRONT_Y, u),
+        -through(s.HANDS_BACK_Z, s.HANDS_Z, s.HANDS_FRONT_Z, u),
+      );
+      // A little jolt as each foot lands.
+      runWrist.y -=
+        0.006 * Math.abs(Math.cos(state.stride)) * Math.min(1, pace);
+      const tilt = through(
+        s.HANDS_TILT_BACK,
+        (s.HANDS_TILT_FRONT + s.HANDS_TILT_BACK) / 2,
+        s.HANDS_TILT_FRONT,
+        u,
+      );
+      runDir.set(-sign * 0.3, Math.sin(tilt), -Math.cos(tilt)).normalize();
+      runElbow.copy(runWrist).addScaledVector(runDir, -FOREARM);
+
+      const fwd = 0;
+      const rise = 0;
       // Bracing: out to the sides and up, more on the side away from the lean (the arm that counters it).
       const counter = 1 + 0.6 * Math.sign(state.balance) * -sign;
       const out = this.brace * s.HANDS_BRACE * counter;
@@ -275,6 +319,10 @@ export class Hands {
         )
         .normalize();
       elbow.copy(wrist).addScaledVector(forward, -FOREARM);
+      // The run's swing, eased into the balancing and falling poses as they take over.
+      const own = 1 - calm;
+      elbow.lerpVectors(runElbow, elbow, own);
+      forward.lerpVectors(runDir, forward, own).normalize();
       // Palms in while running (thumbs up); palms down to balance; open toward the front in a fall.
       const roll =
         s.HANDS_ROLL * (1 - this.brace) * (1 - this.flail) +
