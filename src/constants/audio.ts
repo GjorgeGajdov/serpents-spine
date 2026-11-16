@@ -24,7 +24,19 @@ export const FOOTSTEP_VOLUME_SPREAD = 0.2;
  * The wind: always there, high in the sky. Its loudness at an easy run, how much louder (and a little higher) it gets
  * running flat out, and how loud it rises in a fall or a tumble. It eases between levels over WIND_EASE seconds.
  */
-export const WIND_VOLUME = 0.3;
-export const WIND_FAST = 0.25;
-export const WIND_FALL = 0.85;
+export const WIND_VOLUME = 0.24;
+export const WIND_FAST = 0.2;
+export const WIND_FALL = 0.7;
 export const WIND_EASE = 0.4;
+
+/**
+ * The runner's breath, panting under the run: its loudness at an easy run, and how much louder (and a little quicker)
+ * it gets flat out. It falls silent in a fall or a tumble, where the wind takes over.
+ */
+export const BREATH_VOLUME = 0.1;
+export const BREATH_FAST = 0.15;
+/** In a jump the breath is held: it dips to this share of its level while in the air. */
+export const BREATH_HELD = 0.2;
+/** A jump's effort as the runner pushes off (a short breathy "hup"): how loud, and how much it wanders. */
+export const JUMP_EFFORT_VOLUME = 0.5;
+export const JUMP_EFFORT_SPREAD = 0.06;

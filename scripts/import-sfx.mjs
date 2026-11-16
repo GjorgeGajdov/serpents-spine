@@ -16,6 +16,7 @@ import path from "node:path";
 /** The sounds to import: how long each is kept from its start, in seconds, and how long its fade-out is. */
 const SOUNDS = {
   footstep: { keep: 0.32, fade: 0.12 },
+  "jump-effort": { keep: 0.45, fade: 0.18 },
 };
 /** Peak level each take is brought to (about -4 dB). */
 const PEAK = 0.63;
@@ -171,6 +172,13 @@ const LOOPS = {
     crossfade: 4,
     rms: 0.063,
   },
+  // The runner's breath: a man panting, looped under the run.
+  breath: {
+    file: "SoundBits - Vox Hominis - Human Effort Voices/HMNBrth_Panting Male 02 04_SNDBTS_VH.wav",
+    seconds: 7,
+    crossfade: 1,
+    rms: 0.07,
+  },
 };
 const sonniss = path.resolve(
   process.env.SONNISS ?? "../../ideas/Dust to Life/Sonniss",
@@ -217,10 +225,12 @@ if (!fs.existsSync(ffmpeg) || !fs.existsSync(sonniss)) {
       for (let j = i; j < i + rate; j++) e += samples[j] * samples[j];
       per.push(Math.sqrt(e / rate));
     }
+    // A long recording keeps clear of its first and last 2 s; a short one may use all of it.
     const span = seconds + crossfade;
-    let best = 2;
+    const edge = per.length >= span + 6 ? 2 : 0;
+    let best = edge;
     let bestScore = Number.POSITIVE_INFINITY;
-    for (let start = 2; start + span < per.length - 2; start++) {
+    for (let start = edge; start + span <= per.length - edge; start++) {
       const w = per.slice(start, start + span);
       const mean = w.reduce((a, b) => a + b, 0) / w.length;
       const spread = Math.sqrt(

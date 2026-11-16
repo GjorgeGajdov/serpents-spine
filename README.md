@@ -48,9 +48,11 @@ blender -b --factory-startup --python tools/blender/hands.py -- public/models/ha
 
 ## Sounds
 
-Two sounds for now: the player's footsteps, a step each time a foot comes down (and a heavier one on landing from a
-jump), each a little different in pitch and loudness; and the wind, high in the sky, always there, louder the faster
-the run and rushing up in a fall. The wind is a seamless loop cut from "Extreme Winds Vol. 1" in the Sonniss GDC 2026
+Three sounds for now: the player's footsteps, a step each time a foot comes down (and a heavier one on landing from
+a jump), each a little different in pitch and loudness; their breath, panting under the run, harder the faster they
+go and held in a jump (a loop of "Panting Male" from "Vox Hominis" in the Sonniss bundle), with a short breathy effort
+as they push off for a jump (generated, like the footsteps); and the wind, high in the sky, always there,
+louder the faster the run and rushing up in a fall. The wind is a seamless loop cut from "Extreme Winds Vol. 1" in the Sonniss GDC 2026
 bundle (royalty-free, commercial use, no attribution). The takes are generated locally with Stable
 Audio 3 in the owner's Audio Studio (job `audio-studio/jobs/serpents-spine-sfx.json`; Stability AI Community
 License) and imported into `public/sfx/<sound>/`, with `public/sfx/manifest.json`, by

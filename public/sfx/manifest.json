@@ -6,7 +6,20 @@
     "footstep-04.wav",
     "footstep-05.wav"
   ],
+  "jump-effort": [
+    "jump-effort-01.wav",
+    "jump-effort-02.wav",
+    "jump-effort-03.wav",
+    "jump-effort-04.wav",
+    "jump-effort-05.wav",
+    "jump-effort-06.wav",
+    "jump-effort-07.wav",
+    "jump-effort-08.wav"
+  ],
   "wind": [
     "wind-01.mp3"
+  ],
+  "breath": [
+    "breath-01.mp3"
   ]
 }

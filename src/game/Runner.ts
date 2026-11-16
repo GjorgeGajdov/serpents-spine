@@ -139,6 +139,8 @@ export class Runner {
    */
   footfalls = 0;
   landed = false;
+  /** Jumps so far, counted up as each one leaves the ground, so the game can play the effort of it. */
+  jumps = 0;
   /** Which footfall of the stride the runner is on (it changes as a foot comes down). */
   private foot = 0;
   /** Where the rings stand along the run (metres from the tail), in order: the game sets them from the obstacles. */
@@ -276,8 +278,10 @@ export class Runner {
     const jump = input.has(" ");
     const slide = input.has("s");
     const grounded = this.jumping < 0 && this.sliding < 0;
-    if (jump && !this.jumpHeld && grounded) this.jumping = 0;
-    else if (slide && !this.slideHeld && grounded) this.sliding = 0;
+    if (jump && !this.jumpHeld && grounded) {
+      this.jumping = 0;
+      this.jumps++;
+    } else if (slide && !this.slideHeld && grounded) this.sliding = 0;
     this.jumpHeld = jump;
     this.slideHeld = slide;
 

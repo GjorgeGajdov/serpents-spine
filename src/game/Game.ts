@@ -9,11 +9,16 @@ import {
 import { Sound } from "../audio/Sound";
 import { bootDone, bootProgress } from "../boot";
 import {
+  BREATH_FAST,
+  BREATH_HELD,
+  BREATH_VOLUME,
   EXPOSURE,
   EXPOSURE_END,
   FOOTSTEP_PITCH_SPREAD,
   FOOTSTEP_VOLUME,
   FOOTSTEP_VOLUME_SPREAD,
+  JUMP_EFFORT_SPREAD,
+  JUMP_EFFORT_VOLUME,
   MUTE_KEY,
   MUTE_STORAGE,
   OBSTACLE_GAP_LENGTH,
@@ -81,8 +86,9 @@ export class Game {
   private head = new Head();
   private hands = new Hands();
   private sound = new Sound();
-  /** The runner's footfalls already heard (see Runner.footfalls). */
+  /** The runner's footfalls and jumps already heard (see Runner.footfalls and Runner.jumps). */
   private heardSteps = 0;
+  private heardJumps = 0;
   private input = new Input((key, down) => {
     this.hud.setKey(key, down);
     if (key === MUTE_KEY && down) this.setMuted(!this.muted);
@@ -274,6 +280,7 @@ export class Game {
     this.runner.applyTo(this.camera, this.world.serpent);
     this.footsteps();
     this.wind(playing);
+    this.breath(playing);
     // The head turns on the frame's real time, so it can look round while a dev option holds the run still.
     this.head.update(frameDt, this.input.pointer);
     this.head.applyTo(this.camera);
@@ -326,6 +333,30 @@ export class Game {
     const over = this.hud.overMute(e.offsetX, e.offsetY);
     this.renderer.domElement.style.cursor = over ? "pointer" : this.cursor;
   };
+
+  /**
+   * The runner's breath: panting under the run, harder the faster they go; held in a jump (with the effort of it as
+   * they push off); silent in a fall or a tumble.
+   */
+  private breath(playing: boolean) {
+    if (this.runner.jumps !== this.heardJumps) {
+      this.heardJumps = this.runner.jumps;
+      const wander = 1 + (Math.random() * 2 - 1) * JUMP_EFFORT_SPREAD;
+      this.sound.play("jump-effort", {
+        volume: JUMP_EFFORT_VOLUME,
+        rate: wander,
+      });
+    }
+    const pace = Math.min(
+      1,
+      this.runner.speed / this.runner.settings.SPEED_FAST,
+    );
+    const airborne = this.runner.handsState.falling >= 0;
+    const held = this.runner.height > 0.05 ? BREATH_HELD : 1;
+    const volume =
+      playing && !airborne ? (BREATH_VOLUME + BREATH_FAST * pace) * held : 0;
+    this.sound.setLoop("breath", volume, 0.97 + 0.08 * pace, WIND_EASE);
+  }
 
   /**
    * The wind, high in the sky: always there once the run is on, louder and a little higher the faster the run, and
