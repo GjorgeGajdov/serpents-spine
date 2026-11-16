@@ -50,3 +50,21 @@ export const JUMP_TIME = 0.7;
  */
 export const SLIDE_TIME = 0.9;
 export const SLIDE_DROP = 0.95;
+
+/**
+ * Hitting a ring (not low enough in a slide to pass under it): it catches the runner at the stomach (at the legs, in
+ * a jump) and they fall forward over it, head first, in a full turn (the view: down to the road, over, and up again),
+ * and land on the far side, slowed.
+ * - RING_SLIDE_CLEAR: how far down into a slide (0 to 1, see SLIDE_DROP) the runner must be to pass under.
+ * - TUMBLE_TIME and TUMBLE_HEIGHT: how long the somersault takes (seconds) and how high it carries them (metres).
+ * - TUMBLE_SPEED: the share of their speed they keep.
+ * - TUMBLE_FALL_FROM: off to one side (drifted out or leaning, 0 at the spine to 1 at the most), past this the
+ *   somersault throws them over the edge and they fall; nearer the middle they land on their feet.
+ * - TUMBLE_KICK: how far a landing shoves the balance toward the side they were on (they can catch it).
+ */
+export const RING_SLIDE_CLEAR = 0.6;
+export const TUMBLE_TIME = 0.85;
+export const TUMBLE_HEIGHT = 0.8;
+export const TUMBLE_SPEED = 0.45;
+export const TUMBLE_FALL_FROM = 0.45;
+export const TUMBLE_KICK = 0.35;

@@ -24,6 +24,7 @@ import {
   FOV_PER_SPEED,
   JUMP_HEIGHT,
   JUMP_TIME,
+  RING_SLIDE_CLEAR,
   RUN_LENGTH,
   SLIDE_DROP,
   SLIDE_TIME,
@@ -32,6 +33,11 @@ import {
   SPEED_RUN,
   STEP_BOB,
   STEP_RATE,
+  TUMBLE_FALL_FROM,
+  TUMBLE_HEIGHT,
+  TUMBLE_KICK,
+  TUMBLE_SPEED,
+  TUMBLE_TIME,
 } from "../constants";
 import { Balance } from "./Balance";
 import type { Input } from "./Input";
@@ -83,6 +89,12 @@ export class Runner {
     JUMP_TIME,
     SLIDE_TIME,
     SLIDE_DROP,
+    RING_SLIDE_CLEAR,
+    TUMBLE_TIME,
+    TUMBLE_HEIGHT,
+    TUMBLE_SPEED,
+    TUMBLE_FALL_FROM,
+    TUMBLE_KICK,
     BALANCE_TIP,
     BALANCE_GUST,
     BALANCE_SLOPE,
@@ -129,6 +141,19 @@ export class Runner {
   landed = false;
   /** Which footfall of the stride the runner is on (it changes as a foot comes down). */
   private foot = 0;
+  /** Where the rings stand along the run (metres from the tail), in order: the game sets them from the obstacles. */
+  rings: readonly number[] = [];
+  /**
+   * Seconds into a somersault over a ring, or -1; which side the runner was on when it hit (-1 left, 1 right),
+   * whether it throws them over the edge, and how far round the view has turned (radians).
+   */
+  private tumbling = -1;
+  private tumbleSide = 1;
+  private tumbleFalls = false;
+  private spin = 0;
+  /** The height they were at when the ring caught them (in a jump it takes their legs), and how hard they land. */
+  private tumbleFrom = 0;
+  private tumbleHard = 1;
   /** Seconds into a jump and into a slide, or -1 when not in one. */
   private jumping = -1;
   private sliding = -1;
@@ -179,12 +204,18 @@ export class Runner {
     this.shake += dt * 36;
     if (this.falling >= 0) {
       this.fall(dt);
+    } else if (this.tumbling >= 0) {
+      this.tumble(dt);
     } else {
       const target = input.has("w") ? s.SPEED_FAST : s.SPEED_RUN;
       this.speed += (target - this.speed) * Math.min(1, dt * s.SPEED_RESPONSE);
       // The run ends behind the serpent's head (what happens there is still to come).
+      const before = this.travelled;
       this.travelled = Math.min(s.RUN_LENGTH, this.travelled + this.speed * dt);
       this.moves(dt, input);
+      if (this.low < s.RING_SLIDE_CLEAR && this.reachedRing(before)) {
+        this.startTumble();
+      }
       // Feet only fall on the ground. A foot comes down at each low point of the bob (sin(stride) = 0).
       if (this.jumping < 0 && this.sliding < 0) {
         this.stride +=
@@ -201,11 +232,11 @@ export class Runner {
       const b = this.balance.value;
       const lean = Math.sign(b) * Math.abs(b) ** s.BALANCE_LEAN_CURVE;
       const most = s.BALANCE_DRIFT_MAX * this.radius;
-      const before = this.across;
+      const wasAcross = this.across;
       this.across +=
         (s.BALANCE_DRIFT * lean - s.BALANCE_DRIFT_BACK * this.across) * dt;
       this.across = Math.max(-most, Math.min(most, this.across));
-      this.acrossRate = dt > 0 ? (this.across - before) / dt : 0;
+      this.acrossRate = dt > 0 ? (this.across - wasAcross) / dt : 0;
       // Off the spine, the back's curve tilts the footing that way.
       const tilt = this.across / this.radius;
 
@@ -222,7 +253,8 @@ export class Runner {
     const h = this.handsState;
     h.pace = this.speed / s.SPEED_RUN;
     h.balance = this.balance.value;
-    h.falling = this.falling;
+    // A somersault flails the arms as a fall does.
+    h.falling = this.falling >= 0 ? this.falling : this.tumbling;
     h.stride = this.stride;
   }
 
@@ -259,6 +291,68 @@ export class Runner {
         this.sliding = -1;
         this.low = 0;
       }
+    }
+  }
+
+  /** Whether the runner has just reached a ring, between `before` and now: it meets them a little before its middle. */
+  private reachedRing(before: number): boolean {
+    for (const at of this.rings) {
+      const contact = at - 0.6;
+      if (before < contact && this.travelled >= contact) return true;
+    }
+    return false;
+  }
+
+  /**
+   * A ring caught them, at the stomach (or the legs, in a jump): they fall forward over it, head first. Near the
+   * middle of the back they land on their feet, shaken toward the side they were on; off to one side, it throws them
+   * over the edge.
+   */
+  private startTumble() {
+    const s = this.settings;
+    const most = s.BALANCE_DRIFT_MAX * this.radius;
+    const off = Math.max(
+      Math.abs(this.balance.value),
+      most > 0 ? Math.abs(this.across) / most : 0,
+    );
+    this.tumbleSide =
+      Math.sign(this.across || this.balance.value) ||
+      (Math.random() < 0.5 ? -1 : 1);
+    this.tumbleFalls = off > s.TUMBLE_FALL_FROM;
+    // In a jump it takes their legs: the same somersault, from where they were in the air, and a rougher landing.
+    const jumping = this.jumping >= 0;
+    this.tumbleFrom = this.height;
+    this.tumbleHard = jumping ? 1.35 : 1;
+    this.settle();
+    this.tumbling = 0;
+    this.spin = 0;
+    // They carry on slowed, and slower still from a jump.
+    this.speed *= jumping ? s.TUMBLE_SPEED * 0.75 : s.TUMBLE_SPEED;
+  }
+
+  /** A tumble in progress: forward over the ring, head first (the view turning a full circle down), and down. */
+  private tumble(dt: number) {
+    const s = this.settings;
+    this.tumbling += dt;
+    const t = Math.min(1, this.tumbling / s.TUMBLE_TIME);
+    // On over the ring, with what speed they kept.
+    this.travelled = Math.min(s.RUN_LENGTH, this.travelled + this.speed * dt);
+    this.height = this.tumbleFrom * (1 - t) + 4 * s.TUMBLE_HEIGHT * t * (1 - t);
+    // Slow to start, quick through the middle, slow to finish, as a body turning over.
+    this.spin = 2 * Math.PI * (t * t * (3 - 2 * t));
+    // Thrown toward the edge, if that is where they were.
+    if (this.tumbleFalls) this.across += this.tumbleSide * 2.5 * dt;
+    if (t < 1) return;
+    this.tumbling = -1;
+    this.spin = 0;
+    this.height = 0;
+    this.footfalls++;
+    this.landed = true;
+    if (this.tumbleFalls) {
+      this.balance.value = this.tumbleSide;
+      this.startFall();
+    } else {
+      this.balance.kick(this.tumbleSide * s.TUMBLE_KICK * this.tumbleHard);
     }
   }
 
@@ -317,6 +411,8 @@ export class Runner {
     this.speed = s.FALL_RESTART_SPEED;
     // A fall sends the player back to the serpent's tail: the run starts over (the sky with it).
     this.travelled = 0;
+    this.tumbling = -1;
+    this.spin = 0;
   }
 
   /** Put the camera where the runner's eyes are: on the serpent's back, `travelled` metres along it. */
@@ -326,7 +422,10 @@ export class Runner {
     this.radius = track.radius;
     // Footfalls: the faster the run, the deeper the bob (none in the air or in a slide).
     const bob =
-      this.falling >= 0 || this.jumping >= 0 || this.sliding >= 0
+      this.falling >= 0 ||
+      this.jumping >= 0 ||
+      this.sliding >= 0 ||
+      this.tumbling >= 0
         ? 0
         : Math.abs(Math.sin(this.stride)) *
           s.STEP_BOB *
@@ -356,9 +455,13 @@ export class Runner {
     // Face the way the back runs, climbing and diving with it; look a little down the way ahead, lean into the
     // balance, and widen the view with speed.
     camera.rotation.y = Math.atan2(-under.forward.x, -under.forward.z);
-    // In a slide the body leans back, so the view tips up a little.
+    // In a slide the body leans back, so the view tips up a little. Over a ring they fall forward, head first: the
+    // view turns a full circle down (the road, then over, then up again).
     camera.rotation.x =
-      Math.asin(under.forward.y) - s.CAMERA_PITCH * DEG + 0.07 * this.low;
+      Math.asin(under.forward.y) -
+      s.CAMERA_PITCH * DEG +
+      0.07 * this.low -
+      this.spin;
     // Lean with the balance.
     camera.rotation.z = -lean * s.BALANCE_ROLL;
     // Near the end of the dial, a tremble: the warning before a fall.

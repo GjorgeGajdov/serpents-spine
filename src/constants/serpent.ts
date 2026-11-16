@@ -38,7 +38,7 @@ export const SERPENT_RISE2_WAVE = 150;
 export const SERPENT_ANISOTROPY = 8;
 
 /** How much of the body is drawn ahead of and behind the player, in metres. The far end fades into the haze. */
-export const SERPENT_AHEAD = 640;
+export const SERPENT_AHEAD = 800;
 export const SERPENT_BEHIND = 8;
 /**
  * How far ahead of the player the body is drawn in full, in metres: every sett and kerb a block of its own. Past

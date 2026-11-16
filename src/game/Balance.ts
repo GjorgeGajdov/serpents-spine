@@ -59,6 +59,12 @@ export class Balance {
     return false;
   }
 
+  /** A shove of `amount` along the dial (positive toward the right), as from a knock. It never tips them over alone. */
+  kick(amount: number) {
+    this.value = Math.max(-0.95, Math.min(0.95, this.value + amount));
+    this.rate += amount * 1.5;
+  }
+
   /** Back to the centre, still (after a fall). */
   reset() {
     this.value = 0;

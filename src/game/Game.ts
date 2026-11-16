@@ -103,6 +103,10 @@ export class Game {
   private showingDesign = false;
 
   constructor(private host: HTMLElement) {
+    // The runner meets the rings where the obstacles stand.
+    this.runner.rings = this.world.serpent.obstacles.list
+      .filter((o) => o.kind === "ring")
+      .map((o) => o.at);
     // The HUD is a second pass over the same frame, so the frame is cleared by hand.
     this.renderer.autoClear = false;
     // Turn, then look up or down, then lean: the order a head moves in.
