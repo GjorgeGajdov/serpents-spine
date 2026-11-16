@@ -16,6 +16,10 @@ export interface HudTexts {
   balanceKeys: string;
   slide: string;
   jump: string;
+  pause: string;
+  /** The pause card: its title, and the name of the move its keys make (carry on). */
+  paused: string;
+  resume: string;
 }
 
 /** A key cap in the key hints. */
@@ -27,8 +31,11 @@ export interface KeyCap {
   w: number;
 }
 
-/** Which part of the screen a piece is fixed to: the top (centred), the bottom-left or the bottom-right corner. */
-export type Anchor = "top" | "bl" | "br";
+/**
+ * Which part of the screen a piece is fixed to: the top (centred), the bottom-left or the bottom-right corner, or
+ * the middle of the screen both ways.
+ */
+export type Anchor = "top" | "bl" | "br" | "centre";
 
 /** An area of the design, in its own pixels: x0, y0, x1, y1. */
 export type Box = readonly [number, number, number, number];

@@ -22,8 +22,11 @@ Setup, scripts and the map of the code are in [README.md](README.md).
 ### What is on screen
 
 - **three.js and nothing else: no React, no UI framework** (owner's decision; React was removed).
-- **No title screen, no menus, no pause.** The page opens on the loading screen (plain HTML in `index.html`, driven
+- **No title screen, no menus.** The page opens on the loading screen (plain HTML in `index.html`, driven
   by `src/boot.ts`) and goes straight into the run when the game is ready.
+- **A bare pause, nothing more** (owner's decision, 2026-11-16): Esc pauses (so does leaving the window), Esc or
+  Enter carries on; the world freezes and dims under a small card. No pause menu. A mobile version is planned: its
+  controls (and how to pause there) are still to be worked out.
 - **The HUD is drawn by three.js** (`src/hud/`). `art/` paints the artwork with the 2D canvas API into textures, in
   the pixels of the design's screen (1672 x 941, `constants/hud.ts`); `Hud.ts` shows them as quads in a second
   render pass and owns what changes (speed, distance, needle, lit key caps).
@@ -42,7 +45,7 @@ Setup, scripts and the map of the code are in [README.md](README.md).
   - Not brass, lacquer or heavy ornament (tried once, rejected).
   - Flat: no curve. A bend like a curved screen was tried (Cyberpunk 2077's HUD as the reference) and dropped by
     the owner (2026-11-16) as not worth it.
-  - Not built yet, on purpose: a pause button and dragon figures on the dial.
+  - Not built yet, on purpose: a pause button on the HUD (Esc is the pause) and dragon figures on the dial.
 
 ### How the code is organised
 

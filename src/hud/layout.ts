@@ -1,6 +1,7 @@
 /**
  * How the HUD's design is fitted to the real screen: one scale fits the whole design. The top (the dial and the
- * read-outs) is centred on the screen; the bottom-left corner (the key hints) hugs its own corner.
+ * read-outs) is centred on the screen; the bottom-left corner (the key hints) hugs its own corner, and the pause
+ * card sits in the middle both ways.
  */
 import { DESIGN_H, DESIGN_W } from "../constants";
 import type { Anchor, View } from "./types";
@@ -13,7 +14,15 @@ export function viewFor(w: number, h: number, dpr: number): View {
 
 /** How far right of the screen's left edge an anchor's own x = 0 sits, in the design's pixels. */
 export const anchorX = (v: View, a: Anchor) =>
-  a === "top" ? (v.wd - DESIGN_W) / 2 : a === "bl" ? 0 : v.wd - DESIGN_W;
+  a === "top" || a === "centre"
+    ? (v.wd - DESIGN_W) / 2
+    : a === "bl"
+      ? 0
+      : v.wd - DESIGN_W;
+
+/** How far down from the screen's top edge an anchor's own y = 0 sits, in the design's pixels. */
+const anchorY = (v: View, a: Anchor) =>
+  a === "top" ? 0 : a === "centre" ? (v.hd - DESIGN_H) / 2 : v.hd - DESIGN_H;
 
 /**
  * Where a point of the design lands on the screen, in CSS pixels, written into `out` as x, y.
@@ -28,5 +37,5 @@ export function toScreen(
 ): void {
   const css = v.k / v.dpr;
   out.x = (x + anchorX(v, a)) * css;
-  out.y = (a === "top" ? y : v.hd - (DESIGN_H - y)) * css;
+  out.y = (y + anchorY(v, a)) * css;
 }

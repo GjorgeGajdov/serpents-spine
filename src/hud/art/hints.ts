@@ -8,7 +8,13 @@ import type { Ctx, HudTexts, KeyCap } from "../types";
 import { hair, scaleOf, text } from "./draw";
 
 /** The rows, from the top: the middle of each, in design pixels from the top of the screen. */
-const ROW = [DESIGN_H - 138, DESIGN_H - 110, DESIGN_H - 82, DESIGN_H - 54];
+const ROW = [
+  DESIGN_H - 166,
+  DESIGN_H - 138,
+  DESIGN_H - 110,
+  DESIGN_H - 82,
+  DESIGN_H - 54,
+];
 /** Where the caps start, and how tall they are. */
 const LEFT = 60;
 const CAP_H = 18;
@@ -20,6 +26,7 @@ export const KEYS = {
   a: { label: "A", s: LEFT, row: 2, w: 22 },
   d: { label: "D", s: LEFT + 27, row: 2, w: 22 },
   " ": { label: "SPACE", s: LEFT, row: 3, w: 58 },
+  escape: { label: "ESC", s: LEFT, row: 4, w: 34 },
 } as const satisfies Record<string, KeyCap>;
 export type KeyName = keyof typeof KEYS;
 
@@ -43,9 +50,21 @@ export function keyBox(
 
 function keyCap(ctx: Ctx, cap: KeyCap, lit: boolean) {
   const [x, y] = capCentre(cap);
+  paintCap(ctx, cap.label, x, y, cap.w, lit);
+}
+
+/** A key cap `w` wide, centred on (x, y), lettered `label`: dark with a gold edge, or lit jade while held. */
+export function paintCap(
+  ctx: Ctx,
+  label: string,
+  x: number,
+  y: number,
+  w: number,
+  lit = false,
+) {
   const k = scaleOf(ctx);
   ctx.beginPath();
-  ctx.roundRect(x - cap.w / 2, y - CAP_H / 2, cap.w, CAP_H, 3.4);
+  ctx.roundRect(x - w / 2, y - CAP_H / 2, w, CAP_H, 3.4);
   if (lit) {
     ctx.shadowColor = `rgba(${JADE},0.95)`;
     ctx.shadowBlur = 8 * k;
@@ -59,11 +78,11 @@ function keyCap(ctx: Ctx, cap: KeyCap, lit: boolean) {
     ctx.fill();
     hair(ctx, `rgba(${GOLD},0.82)`, 1.1);
   }
-  text(ctx, cap.label, x, y + 4.4, {
+  text(ctx, label, x, y + 4.4, {
     size: 12,
     weight: 600,
     align: "center",
-    spacing: cap.label.length > 1 ? 0.6 : 0,
+    spacing: label.length > 1 ? 0.6 : 0,
   });
 }
 
@@ -97,11 +116,11 @@ function shade(ctx: Ctx, x: number, y: number, rx: number, ry: number) {
 
 /** The bottom-left corner: a soft shade, the bracket, the key caps and the moves' names. */
 export function paintBottomLeft(ctx: Ctx, tx: HudTexts) {
-  shade(ctx, 150, ROW[1] + 14, 220, 105);
+  shade(ctx, 150, ROW[2], 220, 122);
 
   // The bracket: a gold line down the left of the rows, a key-fret at each end.
   const top = ROW[0] - 16;
-  const bottom = ROW[3] + 16;
+  const bottom = ROW[ROW.length - 1] + 16;
   ctx.beginPath();
   ctx.moveTo(LEFT - 16, top);
   ctx.lineTo(LEFT - 16, bottom);
@@ -111,7 +130,7 @@ export function paintBottomLeft(ctx: Ctx, tx: HudTexts) {
 
   for (const name of Object.keys(KEYS) as KeyName[])
     keyCap(ctx, KEYS[name], false);
-  const names = [tx.accelerate, tx.slide, tx.balanceKeys, tx.jump];
+  const names = [tx.accelerate, tx.slide, tx.balanceKeys, tx.jump, tx.pause];
   names.forEach((name, row) => {
     text(ctx, name.toUpperCase(), NAMES_AT, ROW[row] + 4.3, {
       size: 12,

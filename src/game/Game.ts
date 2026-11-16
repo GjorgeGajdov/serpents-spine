@@ -22,6 +22,9 @@ import {
   MUTE_KEY,
   MUTE_STORAGE,
   OBSTACLE_GAP_LENGTH,
+  PAUSE_DIM,
+  PAUSE_KEY,
+  RESUME_KEYS,
   SERPENT_HEAD_GAP,
   SPEED_RUN,
   WIND_EASE,
@@ -62,6 +65,9 @@ function hudTexts(): HudTexts {
     balanceKeys: t("control.balance"),
     slide: t("control.slide"),
     jump: t("control.jump"),
+    pause: t("control.pause"),
+    paused: t("pause.title"),
+    resume: t("pause.resume"),
   };
 }
 
@@ -71,7 +77,8 @@ function hudTexts(): HudTexts {
  * Each frame: the runner moves along the serpent's back (`Runner`, `World`), the head turns with the cursor
  * (`Head`), the world is drawn under its sky (`Sky`), and the HUD is drawn over it (`Hud`). The page opens on the
  * loading screen, which stays up while the HUD's fonts and the serpent load and the far sky is baked, then goes
- * straight into the run; there is no title or menu.
+ * straight into the run; there is no title or menu. Esc pauses the run (and so does leaving the window); Esc or
+ * Enter carries on.
  */
 export class Game {
   /** The game's own tunable numbers, named for their constants (the dev tools change them while it runs). */
@@ -91,8 +98,15 @@ export class Game {
   private heardJumps = 0;
   private input = new Input((key, down) => {
     this.hud.setKey(key, down);
-    if (key === MUTE_KEY && down) this.setMuted(!this.muted);
+    if (!down) return;
+    if (key === MUTE_KEY) this.setMuted(!this.muted);
+    else if (this.paused && RESUME_KEYS.includes(key)) this.setPaused(false);
+    else if (key === PAUSE_KEY) this.setPaused(true);
   }, this.renderer.domElement);
+  /** Whether the run is paused: everything stands still until the player carries on. */
+  private paused = false;
+  /** The game's own time in seconds: it runs while the game does, and stands still while paused. */
+  private clock = 0;
   /** Whether the sound is muted (the player's choice, kept in the browser). */
   private muted = false;
   /** The cursor over the game when it is not on the sound button: hidden in a built game (it turns the head). */
@@ -141,6 +155,8 @@ export class Game {
     );
     this.setMuted(readMuted());
     window.addEventListener("resize", this.resize);
+    // Leaving the window (another tab or app) pauses the run, so it never runs on unseen.
+    window.addEventListener("blur", this.onBlur);
     if (__DEBUG__) {
       this.applyDebugOptions();
       // Loaded on its own, and only in dev builds: production builds leave it out entirely.
@@ -259,12 +275,15 @@ export class Game {
   };
 
   private frame = (now: number) => {
-    // A held run stands still in time as well.
-    const frameDt = Math.min((now - this.last) / 1000, 0.1);
+    // A paused run stands still; a held one (dev) stands still in time as well.
+    const realDt = Math.min((now - this.last) / 1000, 0.1);
+    const frameDt = this.paused ? 0 : realDt;
+    this.clock += frameDt;
     const dt = this.held ? 0 : frameDt;
-    const time = this.held ? 0 : now;
+    const time = this.held ? 0 : this.clock;
     this.last = now;
     const playing = run.screen === "playing";
+    const running = playing && !this.paused;
     if (!this.started) this.load();
     // While playing, the sky keeps baking what it needs as the sun sinks, a thin piece a frame.
     else this.sky.bake(this.renderer);
@@ -273,18 +292,20 @@ export class Game {
       const { EXPOSURE: start, EXPOSURE_END: end } = this.settings;
       // A fall darkens the view before the player is put back.
       this.renderer.toneMappingExposure =
-        (start + (end - start) * this.sky.dusk) * (1 - this.runner.darkness);
+        (start + (end - start) * this.sky.dusk) *
+        (1 - this.runner.darkness) *
+        (this.paused ? PAUSE_DIM : 1);
     }
 
-    this.runner.update(dt, this.input, playing && !this.held);
+    this.runner.update(dt, this.input, running && !this.held);
     this.runner.applyTo(this.camera, this.world.serpent);
     this.footsteps();
-    this.wind(playing);
-    this.breath(playing);
+    this.wind(running);
+    this.breath(running);
     // The head turns on the frame's real time, so it can look round while a dev option holds the run still.
     this.head.update(frameDt, this.input.pointer);
     this.head.applyTo(this.camera);
-    this.hands.update(this.runner.handsState, now / 1000);
+    this.hands.update(this.runner.handsState, this.clock);
     if (__DEBUG__ && this.look) {
       this.camera.rotation.y -= (this.look.yaw * Math.PI) / 180;
       this.camera.rotation.x += (this.look.pitch * Math.PI) / 180;
@@ -293,7 +314,7 @@ export class Game {
       this.runner.travelled,
       this.runner.settings.RUN_LENGTH + SERPENT_HEAD_GAP,
     );
-    this.sky.update(this.camera, this.heightPx, time / 1000, run.distance);
+    this.sky.update(this.camera, this.heightPx, time, run.distance);
 
     this.renderer.clear();
     this.renderer.render(this.world.scene, this.camera);
@@ -312,6 +333,15 @@ export class Game {
     if (__DEBUG__) this.devTools?.frame(now);
     this.raf = requestAnimationFrame(this.frame);
   };
+
+  /** Pause the run or carry it on. Only a run in play can be paused. */
+  private setPaused(paused: boolean) {
+    if (paused && run.screen !== "playing") return;
+    this.paused = paused;
+    this.hud.setPaused(paused);
+  }
+
+  private onBlur = () => this.setPaused(true);
 
   /** Mute or unmute the sound, show it on the button, and remember it for next time. */
   private setMuted(muted: boolean) {
@@ -414,6 +444,7 @@ export class Game {
       this.onPointerMove,
     );
     window.removeEventListener("resize", this.resize);
+    window.removeEventListener("blur", this.onBlur);
     this.input.dispose();
     this.world.dispose();
     this.hands.dispose();

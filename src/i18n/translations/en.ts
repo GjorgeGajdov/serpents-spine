@@ -8,4 +8,7 @@ export const en = {
   "control.balance": "Balance",
   "control.slide": "Slide",
   "control.jump": "Jump",
+  "control.pause": "Pause",
+  "pause.title": "Paused",
+  "pause.resume": "Resume",
 } as const;

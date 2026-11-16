@@ -16,6 +16,7 @@ The arrow keys work the same as W, A, S and D.
 | S / ↓ | Slide: drop low for a moment, at full speed | Yes |
 | A / D, ← / → | Balance: keep the needle in the middle. As you lean you drift toward that side of the serpent's round back, which tips you further; the faster you run, the harder it is; at either end you fall | Yes |
 | Space | Jump | Yes |
+| Esc | Pause; Esc or Enter carries on. Leaving the window pauses too | Yes |
 | M | Mute or unmute the sound (or click the speaker button, bottom right); remembered for next time | Yes |
 | Mouse | Look around (the head turns toward the cursor, as far as a head turns; the cursor is hidden in the built game) | Yes |
 

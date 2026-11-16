@@ -10,6 +10,7 @@ import {
   paintKeyDown,
 } from "./art/hints";
 import { MUTE_BOX, MUTE_HIT, paintMute } from "./art/mute";
+import { PAUSE_BOX, paintPause } from "./art/pause";
 import {
   DISTANCE_BOX,
   SPEED_BOX,
@@ -30,6 +31,7 @@ const FONTS = HUD_FONT_WEIGHTS.map((w) => `${w} 20px "Chakra Petch"`);
  * The game's HUD, drawn by three.js as a second pass over the world (its own scene and orthographic camera, in
  * screen pixels). There is no mask: the balance dial (top middle), speed (top left), distance (top right) and the
  * key hints (bottom left) float over the world, with the sound button in the bottom-right corner; a soft shade darkens the top of the screen behind the first three.
+ * While the run is paused, a card in the middle of the screen says so.
  *
  * How it is built, and why:
  * - The artwork is painted into textures at the screen's exact pixel size (`art/`), and each texture is one quad
@@ -59,6 +61,8 @@ export class Hud {
   /** The sound button, as it looks with the sound on and muted (one shown at a time). */
   private soundOn: Layer;
   private soundOff: Layer;
+  /** The pause card, shown only while the run is paused. */
+  private pauseCard: Layer;
   private needle = new Needle();
 
   private shownSpeed = -1;
@@ -138,6 +142,12 @@ export class Hud {
     );
     this.soundOff.mesh.visible = false;
 
+    // The pause card, in the middle of the screen.
+    this.pauseCard = add(
+      new Layer("centre", PAUSE_BOX, (c) => paintPause(c, texts), 0),
+    );
+    this.pauseCard.mesh.visible = false;
+
     this.root.add(this.needle.pivot);
 
     // The first paint may happen before the fonts arrive: paint again when they do. A font that fails to load
@@ -171,6 +181,11 @@ export class Hud {
   setMuted(muted: boolean) {
     this.soundOn.mesh.visible = !muted;
     this.soundOff.mesh.visible = muted;
+  }
+
+  /** Show or hide the pause card. */
+  setPaused(paused: boolean) {
+    this.pauseCard.mesh.visible = paused;
   }
 
   /** Whether a point of the screen (CSS pixels from its top-left corner) is on the sound button. */
