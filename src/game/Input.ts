@@ -45,15 +45,27 @@ export class Input {
   private onMove = (e: PointerEvent) => {
     // A finger on a touch screen swipes; only a mouse turns the head.
     if (e.pointerType === "touch") return;
-    const box = this.surface.getBoundingClientRect();
-    this.pointer.x = ((e.clientX - box.left) / box.width) * 2 - 1;
-    this.pointer.y = ((e.clientY - box.top) / box.height) * 2 - 1;
+    this.track(e);
     this.pointer.inside = true;
   };
 
-  private onLeave = () => {
+  /**
+   * The cursor left the game: it keeps where it left, pinned to the edge it crossed (a quick exit can skip the last
+   * moves), so the head holds its look rather than swinging back to the middle.
+   */
+  private onLeave = (e: PointerEvent) => {
+    if (e.pointerType !== "touch") this.track(e);
     this.pointer.inside = false;
   };
+
+  /** Where the cursor is over the surface, -1 to 1 each way (clamped: it may be just off it). */
+  private track(e: PointerEvent) {
+    const box = this.surface.getBoundingClientRect();
+    const x = ((e.clientX - box.left) / box.width) * 2 - 1;
+    const y = ((e.clientY - box.top) / box.height) * 2 - 1;
+    this.pointer.x = Math.max(-1, Math.min(1, x));
+    this.pointer.y = Math.max(-1, Math.min(1, y));
+  }
 
   /** The window lost focus: its key-ups will not come, so let go of everything. */
   private onBlur = () => {

@@ -19,7 +19,7 @@ function pastMiddle(v: number, still: number): number {
 /**
  * The player's head, turned by the cursor: where the cursor is on the window is where the head looks, as far as a
  * head turns (not all the way round). It eases toward the cursor rather than snapping, keeps still near the
- * middle, and comes back to straight ahead when the cursor leaves the game.
+ * middle, and holds its look when the cursor leaves the game (so coming back in does not swing it again).
  *
  * The HUD is a mask on the face, so it does not move: the world turns behind it.
  */
@@ -39,8 +39,9 @@ export class Head {
   /** Follow the cursor for `dt` seconds. */
   update(dt: number, pointer: Pointer) {
     const s = this.settings;
-    const x = pointer.inside ? pastMiddle(pointer.x, s.LOOK_DEADZONE) : 0;
-    const y = pointer.inside ? pastMiddle(pointer.y, s.LOOK_DEADZONE) : 0;
+    // The cursor's last place, inside the game or where it left it.
+    const x = pastMiddle(pointer.x, s.LOOK_DEADZONE);
+    const y = pastMiddle(pointer.y, s.LOOK_DEADZONE);
     // The cursor to the right turns the head right; the cursor up (y below 0) tips it up.
     const yaw = -x * s.LOOK_YAW * DEG;
     const pitch = (y < 0 ? -y * s.LOOK_UP : -y * s.LOOK_DOWN) * DEG;
