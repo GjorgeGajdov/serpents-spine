@@ -16,6 +16,7 @@ import {
   FOOTSTEP_VOLUME_SPREAD,
   MUTE_KEY,
   MUTE_STORAGE,
+  OBSTACLE_GAP_LENGTH,
   SERPENT_HEAD_GAP,
   SPEED_RUN,
   WIND_EASE,
@@ -111,6 +112,8 @@ export class Game {
     this.runner.rings = this.world.serpent.obstacles.list
       .filter((o) => o.kind === "ring")
       .map((o) => o.at);
+    this.runner.gaps = this.world.serpent.obstacles.gaps;
+    this.runner.gapLength = OBSTACLE_GAP_LENGTH;
     // The HUD is a second pass over the same frame, so the frame is cleared by hand.
     this.renderer.autoClear = false;
     // Turn, then look up or down, then lean: the order a head moves in.

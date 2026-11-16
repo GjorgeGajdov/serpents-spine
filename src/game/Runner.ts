@@ -143,6 +143,15 @@ export class Runner {
   private foot = 0;
   /** Where the rings stand along the run (metres from the tail), in order: the game sets them from the obstacles. */
   rings: readonly number[] = [];
+  /** Where the gaps in the body start (metres from the tail), in order, and how long each is: set by the game. */
+  gaps: readonly number[] = [];
+  gapLength = 4;
+  /**
+   * Whether the fall in progress is into a gap (straight down between its broken faces, not over the side), and how
+   * far on it can carry them before the far face stops them (metres).
+   */
+  private gapFall = false;
+  private fallRoom = 0;
   /**
    * Seconds into a somersault over a ring, or -1; which side the runner was on when it hit (-1 left, 1 right),
    * whether it throws them over the edge, and how far round the view has turned (radians).
@@ -215,6 +224,9 @@ export class Runner {
       this.moves(dt, input);
       if (this.low < s.RING_SLIDE_CLEAR && this.reachedRing(before)) {
         this.startTumble();
+      } else if (this.jumping < 0 && this.overGap()) {
+        // Feet on nothing: down into the gap.
+        this.startGapFall();
       }
       // Feet only fall on the ground. A foot comes down at each low point of the bob (sin(stride) = 0).
       if (this.jumping < 0 && this.sliding < 0) {
@@ -356,6 +368,36 @@ export class Runner {
     }
   }
 
+  /** Whether the runner is over a gap (a little in from its broken lips, which still hold a foot). */
+  private overGap(): boolean {
+    for (const at of this.gaps) {
+      if (
+        this.travelled > at + 0.15 &&
+        this.travelled < at + this.gapLength - 0.15
+      )
+        return true;
+    }
+    return false;
+  }
+
+  /**
+   * Down into a gap: straight down between its broken faces, no hop and no slide over the side; the run's momentum
+   * carries them on until the far face stops them, and the view tips down into the drop.
+   */
+  private startGapFall() {
+    this.startFall();
+    this.gapFall = true;
+    this.fallSide = 0;
+    this.acrossRate = 0;
+    this.fallDropRate = 0.5;
+    let end = this.travelled;
+    for (const at of this.gaps) {
+      if (this.travelled >= at && this.travelled < at + this.gapLength)
+        end = at + this.gapLength;
+    }
+    this.fallRoom = Math.max(0, end - 0.6 - this.travelled);
+  }
+
   /** Stop any jump or slide (a fall, or the run starting over). */
   private settle() {
     this.jumping = -1;
@@ -387,15 +429,21 @@ export class Runner {
   private fall(dt: number) {
     const s = this.settings;
     this.falling += dt;
-    // On forward with the run's momentum: the air hardly slows it, so a fast fall goes far ahead.
+    // On forward with the run's momentum: the air hardly slows it, so a fast fall goes far ahead. In a gap, the far
+    // broken face stops it.
     this.fallForward += this.fallSpeed * dt;
     this.fallSpeed *= Math.exp(-dt / 5);
+    if (this.gapFall && this.fallForward >= this.fallRoom) {
+      this.fallForward = this.fallRoom;
+      this.fallSpeed = 0;
+    }
     // Gravity pulls them on over the side: with the forward speed, the path runs diagonally.
     this.acrossRate += this.fallSide * 4.5 * dt;
     this.across += this.acrossRate * dt;
     // Up off the back with the hop, then down; faster once clear of the flank.
     const pull = (2 * s.FALL_DROP) / (s.FALL_TIME * s.FALL_TIME);
-    const clear = Math.abs(this.across) > this.radius * 0.95 ? 1.6 : 0.8;
+    const clear =
+      this.gapFall || Math.abs(this.across) > this.radius * 0.95 ? 1.6 : 0.8;
     this.fallDropRate += pull * clear * dt;
     this.fallDrop += this.fallDropRate * dt;
     // The tumble carries on the lean's roll, and speeds up.
@@ -404,6 +452,7 @@ export class Runner {
     this.darkness = smooth(s.FALL_TIME * 0.55, s.FALL_TIME, this.falling);
     if (this.falling < s.FALL_TIME) return;
     this.falling = -1;
+    this.gapFall = false;
     this.darkness = 0;
     this.balance.reset();
     this.across = 0;
