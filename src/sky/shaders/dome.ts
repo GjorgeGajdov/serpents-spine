@@ -49,6 +49,8 @@ vec3 skyColor(vec3 dir, bool withDisc) {
   vec3 turned = vec3(dir.x * cloudTurn.x + dir.z * cloudTurn.y, dir.y, -dir.x * cloudTurn.y + dir.z * cloudTurn.x);
   vec4 start = textureCube(cloudStart, turned);
   vec4 end = textureCube(cloudEnd, turned);
+  // Dusk's light on the clouds, a little greyed: rose and mauve rather than a flat red.
+  end.rgb = mix(vec3(dot(end.rgb, vec3(0.2126, 0.7152, 0.0722))), end.rgb, DUSK_CLOUD_SATURATION);
   vec4 clouds = vec4(start.rgb * startSunScale * (1.0 - cloudBlend) + end.rgb * cloudBlend, mix(start.a, end.a, cloudBlend));
   vec3 color = textureCube(airMap, dir).rgb * clouds.a + clouds.rgb;
   float ang = acos(clamp(dot(dir, sunDir), -1.0, 1.0));
@@ -73,15 +75,17 @@ float layer(vec2 p, float scale, float footprint, int channel) {
   return channel == 0 ? n.r : channel == 1 ? n.g : channel == 2 ? n.b : n.a;
 }
 
-/** The height of the billows at p, 0 (the bottom of the slab) to 1 (its top). */
+/** The height of the billows at p, 0 (the bottom of the slab) to 1 (its top), blurred to no sharper than SEA_SOFTNESS. */
 float seaHeight(vec2 p, float footprint) {
   p += wind;
+  footprint = max(footprint, SEA_SOFTNESS);
   float bank = layer(p, SEA_BANK, footprint, 0);
   float billow = layer(p, SEA_BILLOW, footprint, 1);
   float small = layer(p, SEA_BILLOW * 0.29, footprint, 2);
   float fine = layer(p, SEA_BILLOW * 0.083, footprint, 3);
   float cover = smoothstep(0.28, 0.72, bank);
-  float h = cover * 0.42 + billow * 0.5 + small * 0.2 + fine * 0.03 - 0.17;
+  // The small and fine billowing scaled by SEA_DETAIL, about its middle, so the sea's mean height stays the same.
+  float h = cover * 0.42 + billow * 0.5 + ((small - 0.5) * 0.2 + (fine - 0.5) * 0.03) * SEA_DETAIL - 0.055;
   return clamp(h, 0.0, 1.0);
 }
 
@@ -141,8 +145,8 @@ void main() {
         h = seaHeight(p.xz, footprint);
         // The billow's slope, from a softened copy of the field and over a width that grows with distance, so
         // the light on it stays smooth instead of fizzing at every pixel.
-        float soft = footprint * 3.0 + 4.0;
-        float e = max(10.0, footprint * 3.0);
+        float soft = footprint * 3.0 + SEA_SOFTNESS * 2.0;
+        float e = max(SEA_SOFTNESS, footprint * 3.0);
         float hc = seaHeight(p.xz, soft);
         float hx = seaHeight(p.xz + vec2(e, 0.0), soft);
         float hz = seaHeight(p.xz + vec2(0.0, e), soft);
@@ -157,7 +161,7 @@ void main() {
           occluded += max(0.0, above) / SEA_THICKNESS;
           s *= 2.0;
         }
-        float shadow = exp(-occluded * 5.0);
+        float shadow = exp(-occluded * 5.0 * SEA_SHADOW);
 
         float wrap = clamp((dot(n, sunDir) + 0.12) / 1.12, 0.0, 1.0);
         float mu = dot(dir, sunDir);
@@ -166,19 +170,30 @@ void main() {
         vec3 ambient = mix(shadeLight, skyLight, n.y * 0.5 + 0.5) * mix(0.45, 1.0, h);
         sea = sunLight * (wrap * 1.6 + rim * phaseHG(mu, 0.55) * 3.0) * shadow + ambient;
         // Deep in the valleys the cloud is dim and blue.
-        sea = mix(sea, shadeLight, (1.0 - h) * 0.35);
+        sea = mix(sea, shadeLight, (1.0 - h) * 0.2);
       } else {
-        // A gap in the sea: only the dim depths below.
+        // A gap in the sea: soft blue depths below.
         t = t1;
-        sea = shadeLight * 0.7;
+        sea = mix(shadeLight, skyLight, 0.5);
       }
+      sea *= SEA_TINT;
 
       // Haze: far billows fade into the baked air (sampled no lower than the horizon's band).
       vec3 hazeDir = normalize(vec3(dir.x, max(dir.y, -0.03), dir.z));
       vec3 haze = skyColor(hazeDir, false);
-      float fade = 1.0 - exp(-t / SEA_HAZE);
+      float fade = 1.0 - (1.0 - SEA_MIST) * exp(-t / SEA_HAZE);
       color = mix(sea, haze, fade);
     }
+  }
+
+  // The horizon's mist: the far clouds' feet and the edge of the sea sink into the haze the sea fades into.
+  // Above it, a broader, gentler haze: the farther, lower clouds paler and softer, as distance does.
+  float mistAt = 1.0 - smoothstep(0.0, HORIZON_MIST, abs(dir.y));
+  float hazeAt = dir.y > 0.0 ? 1.0 - smoothstep(0.0, HORIZON_HAZE, dir.y) : 0.0;
+  if (mistAt > 0.0 || hazeAt > 0.0) {
+    vec3 mist = skyColor(normalize(vec3(dir.x, -0.03, dir.z)), false);
+    color = mix(color, mist, hazeAt * hazeAt * HORIZON_HAZE_AMOUNT);
+    color = mix(color, mist, mistAt * mistAt * HORIZON_MIST_AMOUNT);
   }
 
   gl_FragColor = vec4(color, 1.0);

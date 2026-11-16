@@ -43,7 +43,7 @@ export const SKY_ALTITUDE_KM = 2.2;
 
 /** The sea of clouds: how far below the player its tops are, and how deep the billows go, in metres. */
 export const SEA_DEPTH = 240;
-export const SEA_THICKNESS = 200;
+export const SEA_THICKNESS = 150;
 /** The size of its largest banks and of its billows, in metres. */
 export const SEA_BANK_SIZE = 7000;
 export const SEA_BILLOW_SIZE = 1800;
@@ -55,14 +55,44 @@ export const SEA_WIND_X = 2.5;
 export const SEA_WIND_Z = 4;
 /** How far the haze lets you see into the sea, in metres: past about three times this, only haze is left. */
 export const SEA_HAZE = 5200;
+/**
+ * How soft the sea is: nothing in it is sharper than SEA_SOFTNESS metres (its billows blurred to that, and the light
+ * on them smoothed over it); how much of the small, fine billowing is kept (0 to 1); how dark the low sun's shadows
+ * are (0 none, 1 full); a veil of haze over it even close by (0 to 1); and a cool tint over its light, colour by
+ * colour, so it reads soft and a little blue rather than crisp.
+ */
+export const SEA_SOFTNESS = 10;
+export const SEA_DETAIL = 0.8;
+export const SEA_SHADOW = 0.6;
+export const SEA_MIST = 0.2;
+export const SEA_TINT = [0.76, 0.9, 1.32] as const;
+/**
+ * The mist along the horizon, where the far clouds stand on the sea: how tall the band is (as the height of a view
+ * direction, about radians: 0.03 is under 2 degrees) and how thick it is at the horizon (0 to 1). The towers' feet
+ * sink into the same haze the far sea fades into, so the two meet without a line.
+ */
+export const HORIZON_MIST = 0.045;
+export const HORIZON_MIST_AMOUNT = 0.85;
+/**
+ * Aerial perspective over the far clouds: above the mist, a broader, gentler haze rising from the horizon (how high
+ * it reaches, as the height of a view direction, and how much at its foot), so the farther, lower clouds are paler
+ * and softer, as distance does.
+ */
+export const HORIZON_HAZE = 0.2;
+export const HORIZON_HAZE_AMOUNT = 0.4;
+/**
+ * How much colour the dusk light leaves in the far clouds (1 as baked, 0 grey): the afterglow reads rose and mauve
+ * rather than a flat, saturated red.
+ */
+export const DUSK_CLOUD_SATURATION = 0.6;
 
 /**
  * The light on the live sea of clouds and the wisps, in the same units as the baked sky: the low sun (softer than
  * the bare sunlight, as light that has wandered through cloud), the sky above, the shade below.
  */
 export const SEA_SUN_LIGHT = [2.4, 1.15, 0.55] as const;
-export const SEA_SKY_LIGHT = [0.3, 0.29, 0.56] as const;
-export const SEA_SHADE_LIGHT = [0.12, 0.09, 0.2] as const;
+export const SEA_SKY_LIGHT = [0.28, 0.32, 0.62] as const;
+export const SEA_SHADE_LIGHT = [0.11, 0.11, 0.24] as const;
 /** The same three at dusk, when the sun has set: the last red glow on the clouds, and a deep blue sky. */
 export const SEA_SUN_LIGHT_END = [0.45, 0.1, 0.05] as const;
 export const SEA_SKY_LIGHT_END = [0.07, 0.07, 0.17] as const;
