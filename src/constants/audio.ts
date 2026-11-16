@@ -1,6 +1,6 @@
 /**
- * Sound. Effects are generated with Stable Audio 3 (the owner's local Audio Studio) and imported by
- * scripts/import-sfx.mjs into public/sfx/, listed in its manifest.
+ * Sound. Effects are generated with Stable Audio 3 (the owner's local Audio Studio), the wind comes from the Sonniss
+ * GDC 2026 bundle; scripts/import-sfx.mjs brings them into public/sfx/, listed in its manifest.
  */
 
 /** The list of sound effects and their takes. */
@@ -19,3 +19,12 @@ export const MUTE_STORAGE = "serpents-spine.muted";
 export const FOOTSTEP_VOLUME = 0.45;
 export const FOOTSTEP_PITCH_SPREAD = 0.08;
 export const FOOTSTEP_VOLUME_SPREAD = 0.2;
+
+/**
+ * The wind: always there, high in the sky. Its loudness at an easy run, how much louder (and a little higher) it gets
+ * running flat out, and how loud it rises in a fall or a tumble. It eases between levels over WIND_EASE seconds.
+ */
+export const WIND_VOLUME = 0.3;
+export const WIND_FAST = 0.25;
+export const WIND_FALL = 0.85;
+export const WIND_EASE = 0.4;

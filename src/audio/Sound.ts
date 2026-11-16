@@ -18,6 +18,16 @@ export class Sound {
   private master = this.context.createGain();
   private takes = new Map<string, AudioBuffer[]>();
   private last = new Map<string, number>();
+  /** The loops playing (started on their first setLoop once loaded and awake): their level and speed. */
+  private loops = new Map<
+    string,
+    {
+      gain: GainNode;
+      source: AudioBufferSourceNode;
+      volume: number;
+      rate: number;
+    }
+  >();
 
   constructor() {
     this.master.gain.value = MASTER_VOLUME;
@@ -59,6 +69,37 @@ export class Sound {
   /** Silence everything, or let it be heard again. */
   setMuted(muted: boolean) {
     this.master.gain.value = muted ? 0 : MASTER_VOLUME;
+  }
+
+  /**
+   * Keep `sound` looping, easing toward `volume` and `rate` over `ease` seconds. Call it each frame; it starts the
+   * loop the first time it can (loaded and awake), and only touches the audio when the level has really changed.
+   */
+  setLoop(sound: string, volume: number, rate: number, ease: number) {
+    if (this.context.state !== "running") return;
+    let loop = this.loops.get(sound);
+    if (!loop) {
+      const buffer = this.takes.get(sound)?.[0];
+      if (!buffer) return;
+      const source = this.context.createBufferSource();
+      source.buffer = buffer;
+      source.loop = true;
+      const gain = this.context.createGain();
+      gain.gain.value = 0;
+      source.connect(gain).connect(this.master);
+      source.start();
+      loop = { gain, source, volume: -1, rate: 1 };
+      this.loops.set(sound, loop);
+    }
+    const now = this.context.currentTime;
+    if (Math.abs(volume - loop.volume) > 0.005) {
+      loop.volume = volume;
+      loop.gain.gain.setTargetAtTime(volume, now, ease);
+    }
+    if (Math.abs(rate - loop.rate) > 0.005) {
+      loop.rate = rate;
+      loop.source.playbackRate.setTargetAtTime(rate, now, ease);
+    }
   }
 
   /** Play one take of `sound`. Dropped if the sound has not loaded or the audio is not awake yet. */

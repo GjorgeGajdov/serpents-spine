@@ -48,13 +48,21 @@ blender -b --factory-startup --python tools/blender/hands.py -- public/models/ha
 
 ## Sounds
 
-For now there is one sound: the player's footsteps, a step each time a foot comes down (and a heavier one on
-landing from a jump), each a little different in pitch and loudness. The takes are generated locally with Stable
+Two sounds for now: the player's footsteps, a step each time a foot comes down (and a heavier one on landing from a
+jump), each a little different in pitch and loudness; and the wind, high in the sky, always there, louder the faster
+the run and rushing up in a fall. The wind is a seamless loop cut from "Extreme Winds Vol. 1" in the Sonniss GDC 2026
+bundle (royalty-free, commercial use, no attribution). The takes are generated locally with Stable
 Audio 3 in the owner's Audio Studio (job `audio-studio/jobs/serpents-spine-sfx.json`; Stability AI Community
 License) and imported into `public/sfx/<sound>/`, with `public/sfx/manifest.json`, by
 `node scripts/import-sfx.mjs`: each take is trimmed to the sound itself, made mono, levelled and faded out, and takes
 that came out silent or with two hits in them are left out. More takes: run the job again in Audio Studio
 (`py -m uv run audio-studio batch jobs/serpents-spine-sfx.json`), then the import.
+
+The sound files in `public/sfx/` are not covered by the project's MIT license; each keeps its own. The wind is
+from the Sonniss GDC 2026 bundle (its license allows use in personal and commercial projects without attribution,
+but not selling the sounds on their own, claiming their authorship, or using them to train AI). The footsteps were
+generated with Stable Audio 3 under the Stability AI Community License (free for commercial use below its revenue
+threshold).
 
 ## How the code is laid out
 

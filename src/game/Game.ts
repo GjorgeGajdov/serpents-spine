@@ -18,6 +18,10 @@ import {
   MUTE_STORAGE,
   SERPENT_HEAD_GAP,
   SPEED_RUN,
+  WIND_EASE,
+  WIND_FALL,
+  WIND_FAST,
+  WIND_VOLUME,
 } from "../constants";
 import type { DevTools } from "../debug/DevTools";
 import { REFERENCE_URL, debugOptions } from "../debug/options";
@@ -266,6 +270,7 @@ export class Game {
     this.runner.update(dt, this.input, playing && !this.held);
     this.runner.applyTo(this.camera, this.world.serpent);
     this.footsteps();
+    this.wind(playing);
     // The head turns on the frame's real time, so it can look round while a dev option holds the run still.
     this.head.update(frameDt, this.input.pointer);
     this.head.applyTo(this.camera);
@@ -318,6 +323,29 @@ export class Game {
     const over = this.hud.overMute(e.offsetX, e.offsetY);
     this.renderer.domElement.style.cursor = over ? "pointer" : this.cursor;
   };
+
+  /**
+   * The wind, high in the sky: always there once the run is on, louder and a little higher the faster the run, and
+   * rushing up in a fall or a tumble.
+   */
+  private wind(playing: boolean) {
+    const pace = Math.min(
+      1,
+      this.runner.speed / this.runner.settings.SPEED_FAST,
+    );
+    const tumbling = this.runner.handsState.falling >= 0;
+    const volume = !playing
+      ? 0
+      : tumbling
+        ? WIND_FALL
+        : WIND_VOLUME + WIND_FAST * pace;
+    this.sound.setLoop(
+      "wind",
+      volume,
+      0.92 + 0.16 * (tumbling ? 1 : pace),
+      WIND_EASE,
+    );
+  }
 
   /** A step for each footfall since the last frame: louder and a little higher flat out, a landing heavier. */
   private footsteps() {

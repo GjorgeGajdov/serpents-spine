@@ -5,5 +5,8 @@
     "footstep-03.wav",
     "footstep-04.wav",
     "footstep-05.wav"
+  ],
+  "wind": [
+    "wind-01.mp3"
   ]
 }

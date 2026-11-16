@@ -1,12 +1,16 @@
-// Imports the game's sound effects from Audio Studio's library (the owner's local Stable Audio 3 tool) into
-// public/sfx/<sound>/, ready to play: each take trimmed to the sound itself, mono, levelled and faded out.
+// Imports the game's sounds into public/sfx/<sound>/, ready to play, and lists them in public/sfx/manifest.json.
 //
 //   node scripts/import-sfx.mjs [library folder]
 //
-// The library defaults to ../audio-studio/library/serpents-spine (its job: audio-studio/jobs/serpents-spine-sfx.json).
-// Takes that came out silent, or with more than one hit in them, are left out. Plain Node, no dependencies: it
-// reads and writes PCM and float WAV itself.
+// - Short effects come from Audio Studio's library (the owner's local Stable Audio 3 tool; it defaults to
+//   ../audio-studio/library/serpents-spine, job audio-studio/jobs/serpents-spine-sfx.json): each take trimmed to the
+//   sound itself, mono, levelled and faded out; takes that came out silent, or with more than one hit, are left out.
+// - Loops (the wind) come from the Sonniss GDC 2026 bundle (royalty-free, commercial, no attribution; set SONNISS to
+//   its unpacked folder): the steadiest stretch of the recording, its end crossfaded into its start so it loops
+//   without a seam, levelled and encoded to MP3. That step needs ffmpeg: Dust to Life's ffmpeg-static, or set FFMPEG.
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 
 /** The sounds to import: how long each is kept from its start, in seconds, and how long its fade-out is. */
@@ -47,22 +51,26 @@ function readWav(file) {
   const step = bits / 8;
   const frames = Math.floor(data.length / (step * channels));
   const mono = new Float32Array(frames);
+  const each = Array.from({ length: channels }, () => new Float32Array(frames));
   for (let i = 0; i < frames; i++) {
     let sum = 0;
     for (let c = 0; c < channels; c++) {
       const o = (i * channels + c) * step;
+      let v;
       if (format === 3)
-        sum += bits === 64 ? data.readDoubleLE(o) : data.readFloatLE(o);
-      else if (bits === 16) sum += data.readInt16LE(o) / 32768;
-      else if (bits === 24) sum += data.readIntLE(o, 3) / 8388608;
-      else sum += data.readInt32LE(o) / 2147483648;
+        v = bits === 64 ? data.readDoubleLE(o) : data.readFloatLE(o);
+      else if (bits === 16) v = data.readInt16LE(o) / 32768;
+      else if (bits === 24) v = data.readIntLE(o, 3) / 8388608;
+      else v = data.readInt32LE(o) / 2147483648;
+      each[c][i] = v;
+      sum += v;
     }
     mono[i] = sum / channels;
   }
-  return { rate, samples: mono };
+  return { rate, samples: mono, channels: each };
 }
 
-function writeWav(file, rate, samples) {
+function writeWav(file, rate, samples, channels = 1) {
   const data = Buffer.alloc(samples.length * 2);
   samples.forEach((s, i) =>
     data.writeInt16LE(Math.round(Math.max(-1, Math.min(1, s)) * 32767), i * 2),
@@ -73,10 +81,10 @@ function writeWav(file, rate, samples) {
   head.write("WAVEfmt ", 8);
   head.writeUInt32LE(16, 16);
   head.writeUInt16LE(1, 20);
-  head.writeUInt16LE(1, 22);
+  head.writeUInt16LE(channels, 22);
   head.writeUInt32LE(rate, 24);
-  head.writeUInt32LE(rate * 2, 28);
-  head.writeUInt16LE(2, 32);
+  head.writeUInt32LE(rate * 2 * channels, 28);
+  head.writeUInt16LE(2 * channels, 32);
   head.writeUInt16LE(16, 34);
   head.write("data", 36);
   head.writeUInt32LE(data.length, 40);
@@ -148,6 +156,133 @@ for (const [sound, { keep, fade }] of Object.entries(SOUNDS)) {
     );
   }
   manifest[sound] = kept;
+}
+
+// ---------- Loops, from the Sonniss bundle ----------
+
+/**
+ * The loops: the recording, how long the loop is and how long its end crossfades into its start (seconds), and its
+ * loudness (RMS, about -24 dBFS: a bed under everything else, the game sets its level).
+ */
+const LOOPS = {
+  wind: {
+    file: "344 Audio - Extreme Winds Vol. 1/WINDDsgn_EXT, Eye Of The Storm_344 Audio_Extreme Winds Vol 1.wav",
+    seconds: 30,
+    crossfade: 4,
+    rms: 0.063,
+  },
+};
+const sonniss = path.resolve(
+  process.env.SONNISS ?? "../../ideas/Dust to Life/Sonniss",
+);
+const ffmpeg = path.resolve(
+  process.env.FFMPEG ?? "../dust-to-life/node_modules/ffmpeg-static/ffmpeg.exe",
+);
+
+function ff(args) {
+  const r = spawnSync(
+    ffmpeg,
+    ["-hide_banner", "-loglevel", "error", "-y", ...args],
+    { encoding: "utf8" },
+  );
+  if (r.status !== 0) throw new Error(`ffmpeg failed: ${r.stderr}`);
+}
+
+if (!fs.existsSync(ffmpeg) || !fs.existsSync(sonniss)) {
+  console.log(
+    "loops skipped: ffmpeg or the Sonniss folder not found (set FFMPEG and SONNISS)",
+  );
+} else {
+  for (const [sound, { file, seconds, crossfade, rms }] of Object.entries(
+    LOOPS,
+  )) {
+    const tmp = path.join(os.tmpdir(), `serpents-spine-${sound}.wav`);
+    ff([
+      "-i",
+      path.join(sonniss, file),
+      "-ac",
+      "2",
+      "-ar",
+      "44100",
+      "-c:a",
+      "pcm_f32le",
+      tmp,
+    ]);
+    const { rate, samples, channels } = readWav(tmp);
+    // The steadiest stretch: per-second loudness, and the window whose loudness varies least (not the very start or
+    // end, where recordings fade).
+    const per = [];
+    for (let i = 0; i + rate <= samples.length; i += rate) {
+      let e = 0;
+      for (let j = i; j < i + rate; j++) e += samples[j] * samples[j];
+      per.push(Math.sqrt(e / rate));
+    }
+    const span = seconds + crossfade;
+    let best = 2;
+    let bestScore = Number.POSITIVE_INFINITY;
+    for (let start = 2; start + span < per.length - 2; start++) {
+      const w = per.slice(start, start + span);
+      const mean = w.reduce((a, b) => a + b, 0) / w.length;
+      const spread = Math.sqrt(
+        w.reduce((a, b) => a + (b - mean) ** 2, 0) / w.length,
+      );
+      const score = spread / mean;
+      if (score < bestScore) {
+        bestScore = score;
+        best = start;
+      }
+    }
+    // The loop: the window, its last `crossfade` seconds faded into its first (equal power), so the end meets the start.
+    const n = seconds * rate;
+    const f = crossfade * rate;
+    const from = best * rate;
+    const loop = channels.map((ch) => {
+      const outCh = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        let v = ch[from + i];
+        if (i < f) {
+          const t = i / f;
+          v = v * Math.sqrt(t) + ch[from + n + i] * Math.sqrt(1 - t);
+        }
+        outCh[i] = v;
+      }
+      return outCh;
+    });
+    // Levelled to the loudness asked for, never clipping.
+    let e = 0;
+    let peak = 0;
+    for (const ch of loop)
+      for (const v of ch) {
+        e += v * v;
+        peak = Math.max(peak, Math.abs(v));
+      }
+    const level = Math.sqrt(e / (n * loop.length));
+    const gain = Math.min(rms / level, 0.95 / peak);
+    const interleaved = new Float32Array(n * loop.length);
+    for (let i = 0; i < n; i++)
+      for (let c = 0; c < loop.length; c++)
+        interleaved[i * loop.length + c] = loop[c][i] * gain;
+    const wav = path.join(os.tmpdir(), `serpents-spine-${sound}-loop.wav`);
+    writeWav(wav, rate, interleaved, loop.length);
+    fs.rmSync(path.join(out, sound), { recursive: true, force: true });
+    fs.mkdirSync(path.join(out, sound), { recursive: true });
+    const name = `${sound}-01.mp3`;
+    ff([
+      "-i",
+      wav,
+      "-c:a",
+      "libmp3lame",
+      "-b:a",
+      "128k",
+      path.join(out, sound, name),
+    ]);
+    fs.rmSync(tmp);
+    fs.rmSync(wav);
+    manifest[sound] = [name];
+    console.log(
+      `${file} -> ${sound}/${name} (${seconds} s from ${best} s, loudness varies ${(bestScore * 100).toFixed(0)}%)`,
+    );
+  }
 }
 fs.writeFileSync(
   path.join(out, "manifest.json"),
