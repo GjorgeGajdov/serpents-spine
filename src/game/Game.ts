@@ -113,6 +113,8 @@ export class Game {
   private heardSteps = 0;
   private heardJumps = 0;
   private heardSlides = 0;
+  /** How settled the runner is, standing still: 0 running, easing to 1 over a few seconds (the breath calms). */
+  private rest = 0;
   private heardWallHits = 0;
   private input = new Input((key, down) => {
     this.hud.setKey(key, down);
@@ -353,7 +355,7 @@ export class Game {
     this.wallHit();
     this.slide();
     this.wind(running);
-    this.breath(running);
+    this.breath(running, dt);
     // The head turns on the frame's real time, so it can look round while a dev option holds the run still.
     this.head.update(frameDt, this.input.pointer);
     this.head.applyTo(this.camera);
@@ -443,7 +445,7 @@ export class Game {
    * The runner's breath: panting under the run, harder the faster they go; held in a jump (with the effort of it as
    * they push off); silent in a fall or a tumble.
    */
-  private breath(playing: boolean) {
+  private breath(playing: boolean, dt: number) {
     if (this.runner.jumps !== this.heardJumps) {
       this.heardJumps = this.runner.jumps;
       const wander = 1 + (Math.random() * 2 - 1) * JUMP_EFFORT_SPREAD;
@@ -458,9 +460,20 @@ export class Game {
     );
     const airborne = this.runner.handsState.falling >= 0;
     const held = this.runner.height > 0.05 ? BREATH_HELD : 1;
+    // Standing still (at the head), the panting calms over a few seconds, quieter and slower.
+    const still = this.runner.speed < 0.05 ? 1 : 0;
+    this.rest += (still - this.rest) * (1 - Math.exp(-dt / 2.5));
+    const calm = 1 - 0.75 * this.rest;
     const volume =
-      playing && !airborne ? (BREATH_VOLUME + BREATH_FAST * pace) * held : 0;
-    this.sound.setLoop("breath", volume, 0.97 + 0.08 * pace, WIND_EASE);
+      playing && !airborne
+        ? (BREATH_VOLUME + BREATH_FAST * pace) * held * calm
+        : 0;
+    this.sound.setLoop(
+      "breath",
+      volume,
+      (0.97 + 0.08 * pace) * (1 - 0.12 * this.rest),
+      WIND_EASE,
+    );
   }
 
   /**

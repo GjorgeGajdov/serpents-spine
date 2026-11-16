@@ -20,11 +20,16 @@ import {
   HANDS_FRONT_Y,
   HANDS_FRONT_Z,
   HANDS_ROLL,
+  HANDS_RUN_PACE,
   HANDS_SWING,
   HANDS_THUMB_ACROSS,
   HANDS_THUMB_FOLD,
   HANDS_TILT_BACK,
   HANDS_TILT_FRONT,
+  HANDS_WALK_PACE,
+  HANDS_WALK_TILT,
+  HANDS_WALK_Y,
+  HANDS_WALK_Z,
   HANDS_X,
   HANDS_Y,
   HANDS_Z,
@@ -127,6 +132,11 @@ export class Hands {
     HANDS_THUMB_FOLD,
     HANDS_BRACE_FROM,
     HANDS_BRACE,
+    HANDS_RUN_PACE,
+    HANDS_WALK_PACE,
+    HANDS_WALK_Y,
+    HANDS_WALK_Z,
+    HANDS_WALK_TILT,
   };
   readonly object = new Group();
   readonly ready: Promise<void>;
@@ -276,7 +286,12 @@ export class Hands {
 
       // Running: the wrist travels its curve, from down and back (u = -1) through the middle to up toward the chest
       // (u = 1), the forearm tipping from a little down to up, angled in.
-      const u = swing * s.HANDS_SWING * Math.min(1.15, reach / 0.75);
+      // A walk swings less, and standing the arms settle at the middle of the swing.
+      const u =
+        swing *
+        s.HANDS_SWING *
+        Math.min(1.15, reach / 0.75) *
+        Math.min(1, state.pace * 2.5);
       runWrist.set(
         sign * (s.HANDS_X - s.HANDS_CROSS * Math.max(0, u)),
         through(s.HANDS_BACK_Y, s.HANDS_Y, s.HANDS_FRONT_Y, u),
@@ -291,7 +306,19 @@ export class Hands {
         s.HANDS_TILT_FRONT,
         u,
       );
-      runDir.set(-sign * 0.3, Math.sin(tilt), -Math.cos(tilt)).normalize();
+      // Slowing to a walk, the arms come down out of the running pose to hang below the view.
+      const walk = smooth(s.HANDS_RUN_PACE, s.HANDS_WALK_PACE, state.pace);
+      runWrist.x += (sign * (s.HANDS_X + 0.03) - runWrist.x) * walk;
+      runWrist.y += (s.HANDS_WALK_Y - runWrist.y) * walk;
+      runWrist.z += (-s.HANDS_WALK_Z - runWrist.z) * walk;
+      const reachDown = tilt + (s.HANDS_WALK_TILT - tilt) * walk;
+      runDir
+        .set(
+          -sign * 0.3 * (1 - walk),
+          Math.sin(reachDown),
+          -Math.cos(reachDown),
+        )
+        .normalize();
       runElbow.copy(runWrist).addScaledVector(runDir, -FOREARM);
 
       const fwd = 0;

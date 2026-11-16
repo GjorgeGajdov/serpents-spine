@@ -35,6 +35,16 @@ export const HANDS_CROSS = 0.05;
 export const HANDS_TILT_FRONT = 0.95;
 export const HANDS_TILT_BACK = -0.05;
 export const HANDS_SWING = 1;
+/**
+ * Walking: below HANDS_RUN_PACE (speed over an easy run's) the arms leave the running pose, and by HANDS_WALK_PACE they
+ * hang as a walker's do, elbows straightened, forearms down, the hands below the view: the wrist HANDS_WALK_Y below
+ * the eyes and HANDS_WALK_Z ahead, the forearm pointing HANDS_WALK_TILT from level (radians; negative is down).
+ */
+export const HANDS_RUN_PACE = 0.6;
+export const HANDS_WALK_PACE = 0.3;
+export const HANDS_WALK_Y = -0.62;
+export const HANDS_WALK_Z = 0.06;
+export const HANDS_WALK_TILT = -1.25;
 /** How far the hands are turned palms-in (radians; 0 is palms down; negative turns the thumbs up), as a runner holds them. */
 export const HANDS_ROLL = -1.15;
 /** How closed the hands are while running: a relaxed fist (radians a finger joint). */

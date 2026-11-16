@@ -12,6 +12,17 @@ export const SPEED_FAST = 16;
 export const SPEED_RESPONSE = 3;
 
 /**
+ * Arriving at the head: from ARRIVE_FROM metres before the end of the run the runner slows, whatever the player does
+ * (W no longer speeds up, no jump or slide starts, the balance calms so nothing can tip them off), to a walk at
+ * ARRIVE_WALK_SPEED metres a second by ARRIVE_WALK_AT metres before the end, walks on, and over the last ARRIVE_STOP
+ * metres comes to a stop exactly at the end.
+ */
+export const ARRIVE_FROM = 45;
+export const ARRIVE_WALK_AT = 10;
+export const ARRIVE_WALK_SPEED = 1.4;
+export const ARRIVE_STOP = 2;
+
+/**
  * Balance (see game/Balance.ts). It is -1 to 1 across the dial; at either end the player falls off. All of these
  * are scaled by speed: at an easy run as given, gentler when slow, much harder flat out (by speed / SPEED_RUN to
  * the power BALANCE_SPEED_POWER).

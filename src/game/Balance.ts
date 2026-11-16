@@ -66,6 +66,13 @@ export class Balance {
   }
 
   /** Back to the centre, still (after a fall). */
+  /** Ease the lean back toward the middle by `share` (0 to 1) of the way, and slow its swing as much. */
+  calm(share: number) {
+    const k = Math.min(1, Math.max(0, share));
+    this.value -= this.value * k;
+    this.rate -= this.rate * k;
+  }
+
   reset() {
     this.value = 0;
     this.rate = 0;

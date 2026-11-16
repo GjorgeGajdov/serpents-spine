@@ -1,5 +1,9 @@
 import { type PerspectiveCamera, Vector3 } from "three";
 import {
+  ARRIVE_FROM,
+  ARRIVE_STOP,
+  ARRIVE_WALK_AT,
+  ARRIVE_WALK_SPEED,
   BALANCE_DAMP,
   BALANCE_DRIFT,
   BALANCE_DRIFT_BACK,
@@ -105,6 +109,10 @@ export class Runner {
     SPEED_RUN,
     SPEED_FAST,
     SPEED_RESPONSE,
+    ARRIVE_FROM,
+    ARRIVE_WALK_AT,
+    ARRIVE_WALK_SPEED,
+    ARRIVE_STOP,
     JUMP_HEIGHT,
     JUMP_TIME,
     SLIDE_TIME,
@@ -161,6 +169,8 @@ export class Runner {
   landed = false;
   /** Jumps so far, counted up as each one leaves the ground, so the game can play the effort of it. */
   jumps = 0;
+  /** The speed the runner had as the arrival began (it slows from there to a walk), or -1 before it. */
+  private arriveSpeed = -1;
   /** Slides so far, counted up as each one starts, so the game can play the scrape of it. */
   slides = 0;
   /** Times the runner has hit a gap's far face, and how hard the last one was (0 to 1), for the sound of it. */
@@ -247,12 +257,17 @@ export class Runner {
     } else if (this.tumbling >= 0) {
       this.tumble(dt);
     } else {
-      const target = input.has("w") ? s.SPEED_FAST : s.SPEED_RUN;
+      // Arriving: from ARRIVE_FROM metres out the runner slows to a walk and walks on to a stop at the end.
+      const arrive = this.arriving();
+      const target =
+        input.has("w") && arrive === 0 ? s.SPEED_FAST : s.SPEED_RUN;
       this.speed += (target - this.speed) * Math.min(1, dt * s.SPEED_RESPONSE);
-      // The run ends behind the serpent's head (what happens there is still to come).
+      if (arrive > 0) this.speed = Math.min(this.speed, this.arrivalSpeed());
+      // The run ends behind the serpent's head, standing.
       const before = this.travelled;
       this.travelled = Math.min(s.RUN_LENGTH, this.travelled + this.speed * dt);
-      this.moves(dt, input);
+      if (this.travelled >= s.RUN_LENGTH - 0.005) this.speed = 0;
+      this.moves(dt, input, arrive > 0);
       if (this.low < s.RING_SLIDE_CLEAR && this.reachedRing(before)) {
         this.startTumble();
       } else if (this.jumping < 0 && this.overGap()) {
@@ -280,8 +295,9 @@ export class Runner {
         (s.BALANCE_DRIFT * lean - s.BALANCE_DRIFT_BACK * this.across) * dt;
       this.across = Math.max(-most, Math.min(most, this.across));
       this.acrossRate = dt > 0 ? (this.across - wasAcross) / dt : 0;
-      // Off the spine, the back's curve tilts the footing that way.
-      const tilt = this.across / this.radius;
+      // Off the spine, the back's curve tilts the footing that way. Arriving, they drift back to the spine.
+      this.across *= 1 - Math.min(1, dt * 2 * arrive);
+      const tilt = (this.across / this.radius) * (1 - arrive);
 
       // A and D, and the device's tilt on a touch screen.
       const push = Math.max(
@@ -291,9 +307,19 @@ export class Runner {
           (input.has("d") ? 1 : 0) - (input.has("a") ? 1 : 0) + input.lean,
         ),
       );
-      if (this.balance.update(dt, this.speed, tilt, push)) {
+      // Arriving, the wind and the tip fade (they grow with speed, so pass less of it) and the needle eases back
+      // to the middle: nothing can tip the runner off as they come to a stop.
+      if (
+        this.balance.update(
+          dt,
+          this.speed * (1 - arrive),
+          tilt,
+          push * (1 - arrive),
+        )
+      ) {
         this.startFall();
       }
+      if (arrive > 0) this.balance.calm(dt * 3 * arrive);
     }
 
     // The distance is where the player is: the faster the run, the sooner the head (and the sunset).
@@ -308,11 +334,52 @@ export class Runner {
     h.stride = this.stride;
   }
 
-  /** Jumping and sliding: each starts when its key goes down, from the ground, and runs its course. */
-  private moves(dt: number, input: Input) {
+  /**
+   * How far into the arrival the runner is: 0 before ARRIVE_FROM metres from the end, 1 by ARRIVE_WALK_AT. As it
+   * begins, the speed then is kept, to slow from.
+   */
+  private arriving(): number {
     const s = this.settings;
-    const jump = input.has(" ");
-    const slide = input.has("s");
+    const toEnd = s.RUN_LENGTH - this.travelled;
+    if (toEnd > s.ARRIVE_FROM) {
+      this.arriveSpeed = -1;
+      return 0;
+    }
+    if (this.arriveSpeed < 0)
+      this.arriveSpeed = Math.max(this.speed, s.ARRIVE_WALK_SPEED);
+    return smooth(s.ARRIVE_FROM, s.ARRIVE_WALK_AT, toEnd);
+  }
+
+  /**
+   * The most the speed may be in the arrival, by the distance left: eased from the speed at its start down to a walk
+   * by ARRIVE_WALK_AT, a steady walk, then over the last ARRIVE_STOP metres slowing evenly to nothing exactly at the
+   * end (as speed = sqrt(distance) does).
+   */
+  private arrivalSpeed(): number {
+    const s = this.settings;
+    const toEnd = Math.max(0, s.RUN_LENGTH - this.travelled);
+    const walkAt = Math.max(0.5, s.ARRIVE_WALK_AT);
+    if (toEnd <= walkAt) {
+      const stop = Math.max(0.1, s.ARRIVE_STOP);
+      return Math.max(
+        0.15,
+        s.ARRIVE_WALK_SPEED * Math.sqrt(Math.min(1, toEnd / stop)),
+      );
+    }
+    const ease = smooth(walkAt, Math.max(walkAt + 0.5, s.ARRIVE_FROM), toEnd);
+    return (
+      s.ARRIVE_WALK_SPEED + (this.arriveSpeed - s.ARRIVE_WALK_SPEED) * ease
+    );
+  }
+
+  /**
+   * Jumping and sliding: each starts when its key goes down, from the ground, and runs its course. `arriving`, no
+   * new one starts.
+   */
+  private moves(dt: number, input: Input, arriving = false) {
+    const s = this.settings;
+    const jump = input.has(" ") && !arriving;
+    const slide = input.has("s") && !arriving;
     const grounded = this.jumping < 0 && this.sliding < 0;
     if (jump && !this.jumpHeld && grounded) {
       this.jumping = 0;
