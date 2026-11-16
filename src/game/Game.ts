@@ -4,6 +4,7 @@ import {
   PerspectiveCamera,
   SRGBColorSpace,
   TextureLoader,
+  Vector3,
   WebGLRenderer,
 } from "three";
 import { Sound } from "../audio/Sound";
@@ -26,6 +27,7 @@ import {
   PAUSE_KEY,
   RESUME_KEYS,
   SERPENT_HEAD_GAP,
+  SERPENT_LOOK_FROM,
   SPEED_RUN,
   WIND_EASE,
   WIND_FALL,
@@ -45,6 +47,9 @@ import { Input } from "./Input";
 import { Runner } from "./Runner";
 import { World } from "./World";
 import { run } from "./run";
+
+/** Scratch, so nothing is allocated per frame. */
+const lookDir = new Vector3();
 
 /** Whether the player muted the sound on an earlier visit. */
 function readMuted(): boolean {
@@ -299,6 +304,7 @@ export class Game {
 
     this.runner.update(dt, this.input, running && !this.held);
     this.runner.applyTo(this.camera, this.world.serpent);
+    this.lookAtHead();
     this.footsteps();
     this.wind(running);
     this.breath(running);
@@ -313,6 +319,7 @@ export class Game {
     this.world.update(
       this.runner.travelled,
       this.runner.settings.RUN_LENGTH + SERPENT_HEAD_GAP,
+      this.camera.position,
     );
     this.sky.update(this.camera, this.heightPx, time, run.distance);
 
@@ -342,6 +349,28 @@ export class Game {
   }
 
   private onBlur = () => this.setPaused(true);
+
+  /**
+   * Over the last stretch of the run, the view turns up toward the serpent's eyes, until at the end it looks into
+   * them (the cursor can still look round from there).
+   */
+  private lookAtHead() {
+    const toEnd = this.runner.settings.RUN_LENGTH - this.runner.travelled;
+    const t = Math.min(1, Math.max(0, 1 - toEnd / SERPENT_LOOK_FROM));
+    const w = t * t * (3 - 2 * t);
+    if (w <= 0 || this.runner.handsState.falling >= 0) return;
+    const to = lookDir.subVectors(
+      this.world.serpent.gaze,
+      this.camera.position,
+    );
+    const yaw = Math.atan2(-to.x, -to.z);
+    const pitch = Math.atan2(to.y, Math.hypot(to.x, to.z));
+    // The shorter way round.
+    let turn = yaw - this.camera.rotation.y;
+    turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+    this.camera.rotation.y += turn * w;
+    this.camera.rotation.x += (pitch - this.camera.rotation.x) * w;
+  }
 
   /** Mute or unmute the sound, show it on the button, and remember it for next time. */
   private setMuted(muted: boolean) {

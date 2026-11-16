@@ -13,17 +13,28 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import {
   GAP_SLOTS,
   OBSTACLE_GAP_LENGTH,
+  RUN_LENGTH,
   SERPENT_AHEAD,
   SERPENT_ANISOTROPY,
   SERPENT_BEHIND,
+  SERPENT_CALM,
+  SERPENT_CURVE_CLIMB,
+  SERPENT_CURVE_RADIUS,
+  SERPENT_CURVE_TURN,
+  SERPENT_EYES_GLOW,
+  SERPENT_EYES_GLOW_END,
+  SERPENT_EYES_NEAR,
   SERPENT_FILE,
+  SERPENT_FINAL_STRAIGHT,
   SERPENT_HAZE,
+  SERPENT_HEAD_GAP,
   SERPENT_NEAR,
   SERPENT_NEAR_FADE,
   SERPENT_RISE,
   SERPENT_RISE2,
   SERPENT_RISE2_WAVE,
   SERPENT_RISE_WAVE,
+  SERPENT_SEGMENT,
   SERPENT_SWAY,
   SERPENT_SWAY_WAVE,
   SERPENT_WIGGLE,
@@ -46,6 +57,13 @@ const CAPACITY = 256;
 /** Scratch values, so nothing is allocated per frame. */
 const ahead = new Vector3();
 const behind = new Vector3();
+const DEG = Math.PI / 180;
+
+/** GLSL's smoothstep: 0 below a, 1 above b, eased between. */
+function smoothstep(a: number, b: number, x: number): number {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+}
 
 /**
  * The serpent: an ancient stone statue of a serpent-dragon, hanging in the sky by no means anyone can see. Its body
@@ -70,6 +88,11 @@ export class Serpent {
     SERPENT_RISE_WAVE,
     SERPENT_RISE2,
     SERPENT_RISE2_WAVE,
+    SERPENT_CALM,
+    SERPENT_CURVE_RADIUS,
+    SERPENT_CURVE_TURN,
+    SERPENT_CURVE_CLIMB,
+    SERPENT_FINAL_STRAIGHT,
     SERPENT_AHEAD,
     SERPENT_NEAR,
     SERPENT_NEAR_FADE,
@@ -91,6 +114,13 @@ export class Serpent {
   private nearHandOver = { value: new Vector3(0, 0, 0) };
   private farHandOver = { value: new Vector3(0, 0, 1) };
   private head: SerpentHead;
+  /**
+   * Where the head stands, in metres along: where a segment ends (so the head meets the body without a gap) at the
+   * end of the run. The last curve is worked back from here.
+   */
+  private headAt =
+    Math.floor((RUN_LENGTH + SERPENT_HEAD_GAP) / SERPENT_SEGMENT) *
+    SERPENT_SEGMENT;
   /** The obstacles on its back (spine ridges and rib rings). */
   readonly obstacles: Obstacles;
   private placeAt = (s: number, out: SerpentFrame) => this.place(s, out);
@@ -99,6 +129,8 @@ export class Serpent {
     serpentLength: { value: 8 },
     serpentSway: { value: new Vector4() },
     serpentRise: { value: new Vector4() },
+    serpentEnd: { value: new Vector4() },
+    serpentCalm: { value: SERPENT_CALM },
     serpentAir: { value: null as Texture | null },
     serpentPlayer: { value: 0 },
     serpentFade: { value: new Vector2() },
@@ -190,6 +222,16 @@ export class Serpent {
     material.customProgramCacheKey = () => "serpent";
   }
 
+  /** Where the last curve starts, in metres along: worked back from the head. */
+  private curveStart(): number {
+    const k = this.settings;
+    return (
+      this.headAt -
+      k.SERPENT_FINAL_STRAIGHT -
+      k.SERPENT_CURVE_RADIUS * k.SERPENT_CURVE_TURN * DEG
+    );
+  }
+
   /**
    * The path's centre line at `s` metres along it: written into `out`. The same path as serpentPath in the
    * shader, which must stay in step with it.
@@ -200,12 +242,31 @@ export class Serpent {
     const wiggle = (2 * Math.PI) / k.SERPENT_WIGGLE_WAVE;
     const rise = (2 * Math.PI) / k.SERPENT_RISE_WAVE;
     const rise2 = (2 * Math.PI) / k.SERPENT_RISE2_WAVE;
+    const start = this.curveStart();
+    if (s <= start) {
+      // The winding dies away before the last curve.
+      const calm = 1 - smoothstep(start - k.SERPENT_CALM, start, s);
+      return out.set(
+        calm *
+          (k.SERPENT_SWAY * Math.sin(s * sway + 1.3) +
+            k.SERPENT_WIGGLE * Math.sin(s * wiggle + 0.4)),
+        calm *
+          (k.SERPENT_RISE * Math.sin(s * rise) +
+            k.SERPENT_RISE2 * Math.sin(s * rise2 + 2.0)),
+        -s,
+      );
+    }
+    // The last curve, to the left, climbing; then straight on to the head.
+    const radius = k.SERPENT_CURVE_RADIUS;
+    const turn = k.SERPENT_CURVE_TURN * DEG;
+    const arc = radius * turn;
+    const u = s - start;
+    const a = Math.min(u, arc) / radius;
+    const on = Math.max(u - arc, 0);
     return out.set(
-      k.SERPENT_SWAY * Math.sin(s * sway + 1.3) +
-        k.SERPENT_WIGGLE * Math.sin(s * wiggle + 0.4),
-      k.SERPENT_RISE * Math.sin(s * rise) +
-        k.SERPENT_RISE2 * Math.sin(s * rise2 + 2.0),
-      -s,
+      radius * (Math.cos(a) - 1) - on * Math.sin(turn),
+      k.SERPENT_CURVE_CLIMB * smoothstep(0, arc, u),
+      -start - radius * Math.sin(a) - on * Math.cos(turn),
     );
   }
 
@@ -220,10 +281,21 @@ export class Serpent {
     out.up.crossVectors(out.right, out.forward);
   }
 
-  /** Each frame: draw the stretch round the player, `player` metres along, up to the head at `wantHeadAt` metres. */
-  update(player: number, wantHeadAt: number) {
-    // The head joins the body where a segment ends, so there is no gap between them.
-    const headAt = Math.floor(wantHeadAt / this.length) * this.length;
+  /** Where the head's eyes look from, in the world (for the view at the end of the run). */
+  get gaze(): Vector3 {
+    return this.head.gaze;
+  }
+
+  /**
+   * Each frame: draw the stretch round the player, `player` metres along, up to the head at `wantHeadAt` metres;
+   * `eye` is where the camera is.
+   */
+  update(player: number, wantHeadAt: number, eye: Vector3) {
+    // The head joins the body where a segment ends, so there is no gap between them. Rounded by the segment's
+    // known length, not the loaded model's: the last curve is worked back from here, and the obstacles are placed
+    // along it while the model may still be loading, so it must not move once they are.
+    const headAt = Math.floor(wantHeadAt / SERPENT_SEGMENT) * SERPENT_SEGMENT;
+    this.headAt = headAt;
     const k = this.settings;
     const u = this.uniforms;
     // Segments by number: the near ones from just behind the player, the far ones after them, all ending where the
@@ -256,7 +328,13 @@ export class Serpent {
     for (const mesh of this.near) mesh.count = Math.max(0, split - first);
     for (const mesh of this.far)
       mesh.count = Math.min(CAPACITY, Math.max(0, end - farStart));
-    this.head.update(headAt, this.placeAt);
+    // The eyes glow brighter as the runner nears the end of the run.
+    const toEnd = headAt - SERPENT_HEAD_GAP - player;
+    const glow =
+      SERPENT_EYES_GLOW +
+      (SERPENT_EYES_GLOW_END - SERPENT_EYES_GLOW) *
+        smoothstep(SERPENT_EYES_NEAR, 0, toEnd);
+    this.head.update(headAt, this.placeAt, eye, glow);
     // The gaps from just behind the player on, for the shader to cut.
     const gaps = this.obstacles.gaps;
     const slots = u.serpentGaps.value;
@@ -279,6 +357,13 @@ export class Serpent {
       k.SERPENT_WIGGLE,
       (2 * Math.PI) / k.SERPENT_WIGGLE_WAVE,
     );
+    u.serpentEnd.value.set(
+      this.curveStart(),
+      k.SERPENT_CURVE_RADIUS,
+      k.SERPENT_CURVE_TURN * DEG,
+      k.SERPENT_CURVE_CLIMB,
+    );
+    u.serpentCalm.value = Math.max(1, k.SERPENT_CALM);
     u.serpentRise.value.set(
       k.SERPENT_RISE,
       (2 * Math.PI) / k.SERPENT_RISE_WAVE,

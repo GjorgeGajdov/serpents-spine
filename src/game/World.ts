@@ -1,4 +1,4 @@
-import { Scene, type Texture } from "three";
+import { Scene, type Texture, type Vector3 } from "three";
 import type { Sky } from "../sky/Sky";
 import { Serpent } from "./Serpent";
 
@@ -20,9 +20,12 @@ export class World {
     this.ready = this.serpent.ready;
   }
 
-  /** Each frame: the serpent round the player, `player` metres along it, its head `headAt` metres along; the sky's light as it is now. */
-  update(player: number, headAt: number) {
-    this.serpent.update(player, headAt);
+  /**
+   * Each frame: the serpent round the player, `player` metres along it, its head `headAt` metres along, seen from
+   * `eye`; the sky's light as it is now.
+   */
+  update(player: number, headAt: number, eye: Vector3) {
+    this.serpent.update(player, headAt, eye);
     this.scene.environment = this.sky.environment;
     this.scene.environmentIntensity = this.sky.settings.SKY_LIGHT;
   }

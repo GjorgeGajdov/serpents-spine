@@ -1,5 +1,6 @@
 import {
   Group,
+  InstancedBufferAttribute,
   InstancedMesh,
   Matrix4,
   type Mesh,
@@ -118,6 +119,11 @@ export class Obstacles {
         mesh.setMatrixAt(i, basis);
       });
       mesh.instanceMatrix.needsUpdate = true;
+      // Each instance's place along the path, for the haze and the fade (the path is not a straight line).
+      part.geometry.setAttribute(
+        "obstacleAt",
+        new InstancedBufferAttribute(new Float32Array(at), 1),
+      );
       mesh.frustumCulled = false;
       mesh.count = 0;
       this.meshes.push({ mesh, at });
@@ -143,7 +149,10 @@ export class Obstacles {
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, this.uniforms);
       shader.vertexShader = shader.vertexShader
-        .replace("#include <common>", `#include <common>\n${SERPENT_VERT_HEAD}`)
+        .replace(
+          "#include <common>",
+          `#include <common>\n${SERPENT_VERT_HEAD}\nattribute float obstacleAt;`,
+        )
         .replace(
           "#include <begin_vertex>",
           `#include <begin_vertex>\n${OBSTACLE_PLACE}`,

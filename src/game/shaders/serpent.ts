@@ -15,6 +15,10 @@ uniform float serpentLength;
 uniform vec4 serpentSway;
 /** Rise: amplitude, wave number; the second, shorter rise: amplitude, wave number. */
 uniform vec4 serpentRise;
+/** The way to the head: where the last curve starts (metres along), its radius, its turn (radians), its climb. */
+uniform vec4 serpentEnd;
+/** Over how many metres before the last curve the winding dies away. */
+uniform float serpentCalm;
 varying vec3 vSerpentWorld;
 varying float vSerpentS;
 `;
@@ -22,9 +26,21 @@ varying float vSerpentS;
 export const SERPENT_VERT_HEAD = /* glsl */ `
 ${COMMON}
 vec3 serpentPath(float s) {
+  float start = serpentEnd.x;
+  float calm = 1.0 - smoothstep(start - serpentCalm, start, s);
   float x = serpentSway.x * sin(s * serpentSway.y + 1.3) + serpentSway.z * sin(s * serpentSway.w + 0.4);
   float y = serpentRise.x * sin(s * serpentRise.y) + serpentRise.z * sin(s * serpentRise.w + 2.0);
-  return vec3(x, y, -s);
+  if (s <= start) return vec3(x * calm, y * calm, -s);
+  // The last curve, to the left, climbing; then straight on to the head.
+  float radius = serpentEnd.y;
+  float turn = serpentEnd.z;
+  float arc = radius * turn;
+  float u = s - start;
+  float a = min(u, arc) / radius;
+  vec3 p = vec3(radius * (cos(a) - 1.0), 0.0, -start - radius * sin(a));
+  p += max(u - arc, 0.0) * vec3(-sin(turn), 0.0, -cos(turn));
+  p.y = serpentEnd.w * smoothstep(0.0, arc, u);
+  return p;
 }
 `;
 
@@ -55,11 +71,11 @@ vSerpentS = serpentHeadAt - transformed.z;
 
 /**
  * After <begin_vertex>, for the obstacles (each instance placed by its own matrix, not bent): where it is in the
- * world, and how far along the path (the path runs along -z, so that is -z).
+ * world, and how far along the path (the instance's own place along it, plus the model's -z, which runs along it).
  */
 export const OBSTACLE_PLACE = /* glsl */ `
 vSerpentWorld = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
-vSerpentS = -vSerpentWorld.z;
+vSerpentS = obstacleAt - transformed.z;
 `;
 
 /**

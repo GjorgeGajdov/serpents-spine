@@ -1,630 +1,840 @@
-"""Builds the serpent's head in Blender, as a GLB: a Chinese dragon's head at the end of the body, carved in stone.
+"""Builds the serpent's head in Blender, as a GLB: a Chinese dragon (lóng) carved in stone, rearing at the end of
+the body and turned round to look back at the runner coming up its back.
 
-A long scaled skull and snout, heavy brows over smooth dark eyes, flared nostrils, two antler horns sweeping
-back, a mane down the neck, long whiskers trailing from the lip, teeth, and a lower jaw with a beard; all
-weathered stone, mossy where it faces the sky. The jaw is its own node, hinged where it meets the skull, so the
-game can set how far it is open.
+What it is:
+- The neck rises from the end of the body (where the road ends against its chest), curves round to the right and
+  back on itself, and holds the head high, facing back down the road: at the end of the run the statue looks at the
+  player.
+- The head is a lóng's, not a snake's: a long, square snout with a big upturned nose and curling nostrils, a domed
+  brow with the chimu lump on it, bulging eyes under heavy brows with flame-like tufts, cheekbones, cow's ears, deer
+  antlers with tines, an open mouth (fangs, a row of teeth, a curling tongue), long whiskers trailing from the
+  upper lip, a flame-like mane from the cheeks and down the neck, and a beard under the chin.
+- All of it is one carved block of weathered stone: the forms are signed distances (tools/blender/sdf.py), blended
+  smoothly into each other and carved, then meshed. The eyes are separate inlays (their own material, so the game
+  can light them).
 
 Run it headless:
 
-    blender -b --factory-startup --python tools/blender/serpent_head.py -- public/models/serpent-head.glb
+    blender -b --factory-startup --python tools/blender/serpent_head.py -- preview <folder> [voxel]
+    blender -b --factory-startup --python tools/blender/serpent_head.py -- export public/models/serpent-head.glb
 
-Blender's axes: x right, y toward the snout (the way the player runs), z up. The neck is at y = 0, a circle of the
-body's radius, so the head joins the last segment of the body (tools/blender/serpent.py) without a seam. The export
-turns y into the game's -z.
+`preview` renders shape views into <folder> (quick, coarse voxels); `export` builds, bakes and exports the model.
 
-Nodes: "head" (skull, eyes, teeth, horns, mane, whiskers) and its child "jaw" (at the hinge: jaw, its teeth and the
-beard). Rotating "jaw" about its x axis opens the mouth (negative opens).
+Blender's axes: x right, y along the body toward the head (the way the player runs), z up. The origin is the body's
+centre line where the body ends (the game puts it there). The export turns y into the game's -z.
 """
 
 import math
+import os
 import sys
+import time
 
-import bmesh
 import bpy
-from mathutils import Vector
+import numpy as np
 
-# ---------- Size (metres) ----------
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from sdf import (  # noqa: E402
+    Chain,
+    Ellipsoid,
+    Frame,
+    Lumpy,
+    Model,
+    Torus,
+    at,
+    catmull,
+    curve_frames,
+    norm,
+    taper,
+    vec,
+)
+from stone_bake import bake, smart_unwrap  # noqa: E402
 
-# The body's radius, where the head joins it (must match RADIUS in serpent.py).
-NECK_R = 5.5
-LENGTH = 24.0
-# The mouth's line, below the skull's centre, and where the jaw hinges (fraction of the length).
-MOUTH_Z = -1.2
-HINGE_T = 0.33
+# ---------- Where it stands (metres) ----------
 
-# Parts, for the skin's colours (stored on the vertices as "part").
-SKIN, MOUTH, BELLY = 0.0, 1.0, 2.0
+# The body's radius where the neck rises from it (must match RADIUS in serpent.py).
+BODY_R = 5.5
+# How far before the neck the run ends (the game's SERPENT_HEAD_GAP), and the runner's eye above the road: the eyes
+# are carved looking there.
+GAZE_GAP = 65.0
+EYE_HEIGHT = 1.7
+GAZE = vec(0.0, -GAZE_GAP, BODY_R + EYE_HEIGHT)
 
+# The neck's centre line, from inside the end of the body, up, round to the right and back, and its radius there.
+NECK = [
+    (0.0, -4.0, 0.0),
+    (0.0, 2.0, 0.6),
+    (0.4, 7.6, 3.4),
+    (2.8, 12.0, 8.8),
+    (7.2, 13.9, 14.4),
+    (11.6, 12.3, 19.0),
+    (14.0, 8.5, 22.2),
+]
+NECK_R = [6.1, 6.0, 5.6, 5.0, 4.7, 4.4, 4.2]
 
-def smoothstep(a, b, x):
-    t = min(1.0, max(0.0, (x - a) / (b - a)))
-    return t * t * (3 - 2 * t)
+# The back of the skull, where the neck goes in; the head looks from there at the runner.
+HEAD_AT = vec(14.2, 6.5, 23.4)
+# Where the face is turned: between where the runner stops and the end of the curve before the last straight (the
+# body curves in from the head's left), so the runner sees the face coming round the curve as well. The eyes
+# themselves look at GAZE. Then the head is cocked a little, its crown toward the runner's left (degrees).
+FACE_TOWARD = vec(5.0, -72.0, 5.0)
+HEAD_TILT = 11.0
+# How far the jaw stands open, in degrees.
+JAW_OPEN = 32.0
+# The eyes (in the head's space): the right one's centre, and their radius; the left is its mirror.
+EYE = vec(3.15, 11.2, 4.1)
+EYE_R = 1.42
+# Which way the eye sockets open: forward and out, a little up.
+EYE_AXIS = norm(vec(0.62, 0.74, 0.18))
 
-
-def mix(a, b, t):
-    return a + (b - a) * t
-
-
-class Builder:
-    """A bmesh with a per-vertex "part"."""
-
-    def __init__(self):
-        self.bm = bmesh.new()
-        self.part = self.bm.verts.layers.float.new("part")
-
-    def loft(self, rings, around, ring_at, part_at=None, cap_end=True, cap_start=False):
-        """
-        A skin through rings of points: ring_at(t, a) gives the point at t (0 to 1 along) and angle a (0 at the top,
-        round toward +x). part_at(t, a) gives each vertex's part.
-        """
-        grid = []
-        for j in range(rings + 1):
-            t = j / rings
-            row = []
-            for i in range(around):
-                a = 2 * math.pi * i / around
-                v = self.bm.verts.new(ring_at(t, a))
-                v[self.part] = part_at(t, a) if part_at else SKIN
-                row.append(v)
-            grid.append(row)
-        for j in range(rings):
-            for i in range(around):
-                f = self.bm.faces.new(
-                    (grid[j][i], grid[j][(i + 1) % around], grid[j + 1][(i + 1) % around], grid[j + 1][i])
-                )
-                f.smooth = True
-        if cap_start:
-            self.bm.faces.new(list(reversed(grid[0]))).smooth = True
-        if cap_end:
-            end = grid[-1]
-            centre = sum((v.co for v in end), Vector()) / len(end)
-            tip = self.bm.verts.new(centre)
-            tip[self.part] = end[0][self.part]
-            for i in range(around):
-                self.bm.faces.new((end[i], end[(i + 1) % around], tip)).smooth = True
-        return grid
-
-    def tube(self, points, radius, around=8, part=SKIN, flat=1.0):
-        """A tapered tube through points (a Catmull-Rom curve); radius(t) for t in 0..1; flat squashes it."""
-        pts = [Vector(p) for p in points]
-        steps = max(8, 4 * (len(pts) - 1))
-        samples = []
-        for r in range(steps + 1):
-            t = r / steps * (len(pts) - 1)
-            i = min(int(t), len(pts) - 2)
-            f = t - i
-            a, b = pts[i], pts[i + 1]
-            p0 = pts[max(i - 1, 0)]
-            p3 = pts[min(i + 2, len(pts) - 1)]
-            samples.append(
-                0.5
-                * (
-                    2 * a
-                    + (b - p0) * f
-                    + (2 * p0 - 5 * a + 4 * b - p3) * f * f
-                    + (3 * a - p0 - 3 * b + p3) * f * f * f
-                )
-            )
-        side = Vector((1, 0, 0))
-        rings = []
-        for n, p in enumerate(samples):
-            ahead = (samples[min(n + 1, steps)] - samples[max(n - 1, 0)]).normalized()
-            up = ahead.cross(side)
-            if up.length < 1e-4:
-                up = ahead.orthogonal()
-            up.normalize()
-            side = up.cross(ahead).normalized()
-            r = radius(n / steps)
-            ring = []
-            for k in range(around):
-                ang = 2 * math.pi * k / around
-                v = self.bm.verts.new(p + (side * math.cos(ang) * flat + up * math.sin(ang)) * r)
-                v[self.part] = part
-                ring.append(v)
-            rings.append(ring)
-        for a, b in zip(rings, rings[1:]):
-            for k in range(around):
-                self.bm.faces.new((a[k], a[(k + 1) % around], b[(k + 1) % around], b[k])).smooth = True
-        tip = self.bm.verts.new(samples[-1] + (samples[-1] - samples[-2]).normalized() * radius(1.0))
-        tip[self.part] = part
-        for k in range(around):
-            self.bm.faces.new((rings[-1][k], rings[-1][(k + 1) % around], tip)).smooth = True
-        self.bm.faces.new(list(reversed(rings[0])))
-
-    def cone(self, base, tip, r, around=6, part=SKIN):
-        """A tooth: a cone from base to tip."""
-        base, tip = Vector(base), Vector(tip)
-        axis = (tip - base).normalized()
-        side = axis.orthogonal().normalized()
-        up = axis.cross(side)
-        ring = []
-        for k in range(around):
-            ang = 2 * math.pi * k / around
-            v = self.bm.verts.new(base + (side * math.cos(ang) + up * math.sin(ang)) * r)
-            v[self.part] = part
-            ring.append(v)
-        t = self.bm.verts.new(tip)
-        t[self.part] = part
-        for k in range(around):
-            self.bm.faces.new((ring[k], ring[(k + 1) % around], t)).smooth = True
-        self.bm.faces.new(list(reversed(ring)))
-
-    def blade(self, base, out, back, height, width, thick, part=SKIN, curl=1.6):
-        """A fin like the body's spikes: out from base along `out`, swept toward `back`."""
-        out, back = Vector(out).normalized(), Vector(back).normalized()
-        steps, around = 10, 8
-        rings = []
-        for k in range(steps + 1):
-            f = k / steps
-            centre = Vector(base) + out * (height * f) + back * (curl * f**1.7)
-            w = width * (1 - f) ** 0.85 * 0.5 + 0.015
-            t = thick * (1 - f) * 0.5 + 0.01
-            along = (back + out * (0.6 * f)).normalized()
-            across = out.cross(along).normalized()
-            ring = []
-            for i in range(around):
-                a = 2 * math.pi * i / around
-                v = self.bm.verts.new(centre + along * (math.cos(a) * w) + across * (math.sin(a) * t))
-                v[self.part] = part
-                ring.append(v)
-            rings.append(ring)
-        for a, b in zip(rings, rings[1:]):
-            for i in range(around):
-                self.bm.faces.new((a[i], a[(i + 1) % around], b[(i + 1) % around], b[i])).smooth = True
-        tip = self.bm.verts.new(rings[-1][0].co.lerp(rings[-1][around // 2].co, 0.5))
-        tip[self.part] = part
-        for i in range(around):
-            self.bm.faces.new((rings[-1][i], rings[-1][(i + 1) % around], tip)).smooth = True
-        self.bm.faces.new(list(reversed(rings[0])))
+GROUPS = ["skin", "belly", "hair", "horn", "tooth", "mouth", "rock"]
 
 
-# ---------- The skull ----------
+def head_frame():
+    """The head's own space: x to its right, y along the snout, z up its face. It faces FACE_TOWARD, cocked."""
+    eyes = HEAD_AT + vec(0, 0, 4.0)
+    return Frame.looking(HEAD_AT, FACE_TOWARD - eyes, (0, 0, 1)).then(at((0, 0, 0), ry=HEAD_TILT))
 
 
-def width(t):
-    """Half the skull's width at t: full at the neck, broad cheeks, a long narrowing snout."""
-    w = mix(NECK_R, 6.0, smoothstep(0.0, 0.35, t))
-    w = mix(w, 2.6, smoothstep(0.42, 0.9, t))
-    return mix(w, 1.6, smoothstep(0.9, 1.0, t))
+def lock(points, r0, r1=0.05, strands=3, width=None, thin=(1, 0, 0), per=6, swell=0.25, frame=None, mirror=False, **_):
+    """
+    A flame-like lock of mane (or beard, or brow tuft): a bundle of round strands side by side along a curve, each
+    swelling a little and tapering to a point, fanning apart toward the tips (the middle one longest), so it reads as
+    carved hair with grooves between the strands. `thin` is the way the lock faces (its strands lie across it).
+    Returns its chains, in the space the points are in.
+    """
+    pts = catmull(points, per)
+    n = len(pts)
+    t_dir, _, _ = curve_frames(pts)
+    thin = norm(thin)
+    across = np.array([norm(np.cross(thin, t)) for t in t_dir])
+    t = np.linspace(0, 1, n)[:, None]
+    if strands == 1:
+        return [Chain(pts, taper(n, r0, r1, 0.8, swell), frame=frame, mirror=mirror)]
+    sr = r0 / (0.35 + 0.45 * strands)
+    width = width if width is not None else sr * 1.45 * (strands - 1)
+    chains = []
+    for k in range(strands):
+        f = k / (strands - 1) - 0.5
+        # Close together at the root, fanning out toward the tip; the outer strands curl a little away.
+        spread = width * f * (0.8 + 0.5 * t**1.6)
+        wave = np.sin(t * math.pi * 2.0 + k * 1.7) * sr * 0.25
+        p = pts + across * (spread + wave) + thin * (np.abs(f) * sr * 0.6)
+        keep = n - int(round(abs(f) * 2 * (n * 0.14)))
+        # Thick most of the way, then drawn to a point: carved hair, not grass.
+        rad = taper(keep, sr * (1.0 - 0.2 * abs(f)), r1, 2.2, swell)
+        chains.append(Chain(p[:keep], rad, frame=frame, mirror=mirror))
+    return chains
 
 
-def top(t):
-    """The skull's height above the centre at t: the brow highest, sloping down the snout."""
-    h = mix(NECK_R, 6.2, smoothstep(0.0, 0.42, t))
-    h = mix(h, 2.2, smoothstep(0.5, 0.92, t))
-    return mix(h, 1.4, smoothstep(0.92, 1.0, t))
+def eye_basis():
+    """Round each eye: its axis (out of the socket), and two directions across it (out to the side, and up)."""
+    v = EYE_AXIS
+    u1 = norm(np.cross(v, vec(0, 0, 1)))
+    if u1[0] < 0:
+        u1 = -u1
+    u2 = norm(np.cross(v, u1))
+    if u2[2] < 0:
+        u2 = -u2
+    return v, u1, u2
 
 
-def underside(t):
-    """How far below the centre the skull goes at t: the neck's full circle, then the palate above the jaw."""
-    return mix(NECK_R, -MOUTH_Z, smoothstep(HINGE_T - 0.08, HINGE_T + 0.1, t))
+def eye_lids(m, H):
+    """Heavy lids round each eye: a thick upper one, a thinner lower one, and a crease above."""
+    v, u1, u2 = eye_basis()
+    centre = EYE + v * 0.35
+
+    def arc(a0, a1, r, n=9):
+        return np.array([centre + r * (math.cos(a) * u1 + math.sin(a) * u2) for a in np.radians(np.linspace(a0, a1, n))], dtype=np.float32)
+
+    upper = catmull(arc(-15, 195, EYE_R * 1.05), 3)
+    m.add(Chain(upper, taper(len(upper), 0.36, 0.36, swell=0.35), frame=H, mirror=True), k=0.35)
+    lower = catmull(arc(200, 340, EYE_R * 1.02, 7), 3)
+    m.add(Chain(lower, taper(len(lower), 0.26, 0.26, swell=0.3), frame=H, mirror=True), k=0.35)
+    crease = catmull(arc(20, 170, EYE_R * 1.5, 7) - v * 0.3, 3)
+    m.add(Chain(crease, taper(len(crease), 0.2, 0.2, swell=0.4), frame=H, mirror=True), k=0.4)
 
 
-def skull_point(t, a):
-    y = t * LENGTH
-    s, c = math.sin(a), math.cos(a)
-    # Squarer toward the snout, round at the neck.
-    p = mix(1.0, 0.7, smoothstep(0.3, 0.9, t))
-    sx = math.copysign(abs(s) ** p, s)
-    x = width(t) * sx
-    if c >= 0:
-        z = top(t) * math.copysign(abs(c) ** p, c)
-        # Brows: ridges over the eyes.
-        from_top = a if a < math.pi else 2 * math.pi - a
-        brow = math.exp(-(((t - 0.48) / 0.08) ** 2)) * math.exp(-(((from_top - 0.95) / 0.3) ** 2))
-        z += 2.4 * brow
-        x += math.copysign(0.8 * brow, s)
-        # Nostrils: two swellings on the snout's top.
-        nose = math.exp(-(((t - 0.9) / 0.035) ** 2)) * math.exp(-(((abs(math.atan2(s, c))) - 0.45) / 0.18) ** 2)
-        z += 0.6 * nose
-    else:
-        z = -underside(t) * abs(c) ** p
-    return Vector((x, y, z))
+def build():
+    m = Model()
+    H = head_frame()
+    # The lower jaw's space: from the hinge, opened down.
+    hinge = (0, 6.0, -1.2)
+    J = H.then(at(hinge, rx=-JAW_OPEN))
 
+    # ----- The neck, from the body up into the head -----
+    neck_pts = catmull(NECK + [tuple(H.world((0, -1.4, -2.4)))], 6)
+    neck_r = np.interp(np.linspace(0, 1, len(neck_pts)), np.linspace(0, 1, len(NECK_R) + 1), NECK_R + [3.9]).astype(np.float32)
+    m.add(Chain(neck_pts, neck_r), k=1.0)
+    tangents, sides, ups = curve_frames(neck_pts)
+    # The belly's broad plates, a flat strip down the neck's underside.
+    belly = neck_pts - ups * (neck_r[:, None] * 0.8)
+    m.add(Chain(belly[3:-4], neck_r[3:-4] * 0.42, flat=0.45, thin=ups[3:-4]), k=0.8, group="belly")
 
-def skull_part(t, a):
-    if math.cos(a) < -0.2 and t > HINGE_T:
-        return MOUTH
-    return SKIN
+    # The rock the neck rises from: the same broken floating-island underside as the body's.
+    m.add(Lumpy(Ellipsoid((6.6, 7.0, 5.6), at((0, -1.0, -3.8))), 0.6, 0.55, 1.0), k=2.0, group="rock")
+    m.add(Lumpy(Ellipsoid((3.2, 3.6, 4.4), at((1.4, 0.0, -8.6))), 0.5, 0.7, 2.0), k=1.5, group="rock")
+    m.add(Lumpy(Ellipsoid((2.2, 2.4, 3.4), at((-2.8, -2.4, -9.2))), 0.4, 0.8, 3.0), k=1.2, group="rock")
 
+    # ----- The skull -----
+    m.add(Ellipsoid((3.6, 3.6, 3.8), at((0, 1.0, 1.6)), H), k=1.5)  # back of the skull
+    m.add(Ellipsoid((4.0, 4.8, 4.0), at((0, 4.4, 3.2)), H), k=1.6)  # cranium
+    m.add(Ellipsoid((3.3, 3.4, 2.5), at((0, 8.0, 4.7)), H), k=1.5)  # forehead
+    m.add(Ellipsoid((1.6, 2.2, 1.3), at((0, 7.6, 7.0), rx=-8), H), k=1.0)  # the chimu lump on the brow
+    # Cheekbones: a ridge from under each eye back to the jaw.
+    m.add(Chain(catmull([(3.0, 11.4, 2.5), (3.8, 9.0, 1.9), (4.1, 6.4, 1.3), (3.9, 4.0, 1.1)], 4), taper(13, 1.0, 1.35), frame=H, mirror=True), k=1.0)
+    m.add(Ellipsoid((1.9, 2.8, 2.6), at((3.4, 5.0, -0.5)), H, mirror=True), k=1.5)  # jaw muscles
 
-# ---------- The jaw (in the hinge's own space) ----------
+    # The snout: long and square, the bridge ridged with plates, dipping before the nose.
+    m.add(Ellipsoid((3.0, 3.1, 2.4), at((0, 11.6, 1.9)), H), k=1.8)
+    m.add(Ellipsoid((2.7, 3.1, 2.0), at((0, 14.6, 1.5)), H), k=1.8)
+    m.add(Ellipsoid((2.5, 2.5, 1.9), at((0, 17.4, 1.5)), H), k=1.6)
+    m.add(Chain(catmull([(0, 9.6, 5.3), (0, 12.4, 4.1), (0, 15.5, 3.5), (0, 17.5, 3.7)], 5), taper(16, 1.05, 0.75), frame=H), k=1.0)
+    for y, z in ((11.0, 4.75), (12.4, 4.3), (13.8, 3.95), (15.2, 3.75), (16.5, 3.75)):
+        m.add(Ellipsoid((0.75, 0.6, 0.38), at((0, y, z), rx=-12), H), k=0.3)
+    # A ridge each side from the nostril back to the eye.
+    m.add(Chain(catmull([(1.9, 18.1, 3.15), (2.4, 15.6, 2.95), (2.9, 13.2, 3.1), (3.15, 11.9, 3.4)], 4), taper(13, 0.5, 0.6), frame=H, mirror=True), k=0.7)
+    # The nose: a broad pad and two wings, turned up at the tip.
+    m.add(Ellipsoid((1.6, 1.15, 0.8), at((0, 18.6, 3.3)), H), k=0.6)
+    m.add(Ellipsoid((1.25, 1.35, 0.85), at((1.55, 19.0, 3.05), rz=-15, ry=12), H, mirror=True), k=0.6)
+    # The upper lip: a thick rolled edge from the corner of the mouth to under the nose, curling up in front.
+    lip = [(3.4, 7.6, -0.9), (3.2, 10.0, -0.75), (3.0, 13.0, -0.7), (2.85, 15.6, -0.55), (2.6, 18.0, -0.2), (1.9, 19.9, 0.3), (0.8, 20.6, 0.75), (0.0, 20.75, 0.85)]
+    m.add(Chain(catmull(lip, 5), taper(36, 0.7, 0.85), frame=H, mirror=True), k=0.6)
+    # A curl at each corner of the mouth.
+    m.add(Torus(0.6, 0.28, at((3.55, 7.3, -0.8), ry=90), H, mirror=True), k=0.4)
 
-HINGE = Vector((0.0, HINGE_T * LENGTH, MOUTH_Z))
+    # The cheeks closing the back of the mouth, and the throat under the skull.
+    m.add(Ellipsoid((1.6, 2.2, 2.3), at((3.3, 6.4, -1.9)), H, mirror=True), k=1.1)
+    m.add(Ellipsoid((3.0, 3.6, 3.0), at((0, 4.0, -2.6)), H), k=2.0)
 
+    # ----- The lower jaw (opened) -----
+    m.add(Ellipsoid((3.3, 4.6, 1.7), at((0, 3.8, -1.3)), J), k=1.8)
+    m.add(Ellipsoid((2.8, 4.2, 1.45), at((0, 8.2, -1.15)), J), k=1.8)
+    m.add(Ellipsoid((2.25, 3.2, 1.3), at((0, 11.8, -0.95)), J), k=1.5)
+    m.add(Ellipsoid((2.0, 1.7, 1.45), at((0, 13.8, -0.85)), J), k=1.1)  # chin
+    jaw_lip = [(3.2, 1.2, -0.1), (2.95, 5.0, 0.0), (2.55, 9.4, 0.1), (1.95, 12.8, 0.2), (0.9, 14.4, 0.3), (0.0, 14.7, 0.35)]
+    m.add(Chain(catmull(jaw_lip, 5), taper(26, 0.58, 0.55), frame=J, mirror=True), k=0.5)
+    # A ridge along each side of the jaw.
+    m.add(Chain(catmull([(3.0, 1.0, -1.6), (2.8, 5.0, -1.7), (2.3, 9.5, -1.5), (1.6, 13.0, -1.2)], 4), taper(13, 0.55, 0.4), frame=J, mirror=True), k=0.8)
 
-def jaw_point(t, a):
-    """The jaw from the hinge (t = 0) to the chin (t = 1), as a slab under the mouth's line."""
-    span = (1.0 - HINGE_T - 0.04) * LENGTH
-    y = t * span
-    w = width(HINGE_T + t * (1 - HINGE_T - 0.04)) * 0.9
-    depth = mix(3.2, 1.3, smoothstep(0.0, 1.0, t))
-    s, c = math.sin(a), math.cos(a)
-    x = w * math.copysign(abs(s) ** 0.8, s)
-    # Flat on top (the mouth), round underneath.
-    z = -depth * 0.5 * (1 - c) if c < 0 else -0.15 * (1 - c)
-    return Vector((x, y, z))
+    # ----- Carving: the mouth, the nostrils, the eye sockets -----
+    mouth_mid = H.then(at(hinge, rx=-JAW_OPEN / 2))
+    m.carve(Ellipsoid((2.35, 6.4, 1.6), at((0, 6.6, -0.2)), mouth_mid), k=0.9, group="mouth")
+    m.carve(Ellipsoid((2.0, 5.6, 0.9), at((0, 7.4, 0.55)), J), k=0.6, group="mouth")  # the jaw's trough
+    m.carve(Ellipsoid((0.55, 0.85, 0.42), at((1.6, 19.75, 3.55), rx=40, ry=20, rz=-12), H, mirror=True), k=0.25, group="mouth")
+    m.carve(Ellipsoid((EYE_R + 0.08,) * 3, at(tuple(EYE)), H, mirror=True), k=0.3, group="mouth")
 
+    # ----- Around the eyes: lids, and heavy brows with flame crests -----
+    eye_lids(m, H)
+    brow = EYE + vec(-0.35, -0.5, 1.65)
+    m.add(Ellipsoid((1.55, 2.6, 0.9), at(tuple(brow), rx=-6, ry=22), H, mirror=True), k=0.8)
+    for off, s in ((vec(-0.7, 0.7, 0.1), 1.0), (vec(0.0, -0.2, 0.2), 0.88), (vec(0.65, -1.1, 0.0), 0.75)):
+        b = brow + off
+        pts = [b, b + vec(0.3, -1.0, 1.3) * s, b + vec(0.9, -2.6, 2.3) * s, b + vec(1.6, -4.4, 2.7) * s, b + vec(2.2, -6.0, 2.3) * s, b + vec(2.4, -6.7, 1.5) * s]
+        for c in lock(pts, 0.95 * s, strands=3, thin=(0.85, 0.15, 0.5), per=5, frame=H, mirror=True):
+            m.add(c, k=0.18, group="hair")
+    # The nostrils' curling rims.
+    scroll = catmull([(0.95, 19.2, 3.75), (1.3, 20.35, 3.75), (2.05, 20.4, 3.55), (2.5, 19.7, 3.3), (2.4, 18.9, 3.2), (2.0, 18.7, 3.35)], 4)
+    m.add(Chain(scroll, taper(len(scroll), 0.26, 0.2, swell=0.3), frame=H, mirror=True), k=0.2)
 
-def jaw_part(t, a):
-    if math.cos(a) > 0.2:
-        return MOUTH
-    if math.cos(a) < -0.5:
-        return BELLY
-    return SKIN
+    # ----- Teeth and tongue -----
+    # Upper: two great fangs behind the nose, small front teeth, a row along each side.
+    m.add(Chain(catmull([(2.2, 17.8, -0.3), (2.2, 17.7, -1.9), (1.95, 17.1, -3.3)], 4), taper(9, 0.55, 0.05), frame=H, mirror=True), k=0.15, group="tooth")
+    for x, y in ((0.45, 20.1), (1.3, 19.7)):
+        m.add(Chain([(x, y, 0.1), (x, y - 0.1, -1.3)], [0.28, 0.06], frame=H, mirror=True), k=0.1, group="tooth")
+    for y in np.arange(8.6, 16.6, 1.15):
+        x = 2.95 - 0.045 * (y - 8.6)
+        m.add(Chain([(x, y, -0.5), (x, y + 0.05, -1.45)], [0.25, 0.05], frame=H, mirror=True), k=0.1, group="tooth")
+    # Lower: two fangs at the chin, a row along each side.
+    m.add(Chain(catmull([(1.8, 13.4, 0.1), (1.85, 13.6, 1.4), (1.65, 14.0, 2.8)], 4), taper(9, 0.48, 0.05), frame=J, mirror=True), k=0.15, group="tooth")
+    for y in np.arange(2.4, 12.4, 1.15):
+        x = 2.75 - 0.07 * y
+        m.add(Chain([(x, y, 0.1), (x, y + 0.05, 0.95)], [0.23, 0.05], frame=J, mirror=True), k=0.1, group="tooth")
+    # The tongue: out over the lower teeth and curling up.
+    tongue = catmull([(0, 4.0, -0.3), (0, 8.0, -0.1), (0, 12.0, 0.3), (0, 15.2, 1.1), (0, 17.0, 2.3), (0, 17.5, 3.6), (0, 17.0, 4.4), (0, 16.2, 4.3)], 5)
+    m.add(Chain(tongue, taper(len(tongue), 1.05, 0.36), frame=J, flat=0.42, thin=(0, 0, 1)), k=0.5, group="mouth")
 
+    # ----- Horns: deer antlers sweeping back and out, with tines -----
+    horn = catmull([(2.0, 5.0, 6.2), (2.5, 3.8, 8.4), (3.3, 1.9, 10.2), (4.3, -0.8, 11.6), (5.3, -4.0, 12.4), (5.9, -7.4, 12.5), (6.0, -10.6, 13.3), (5.6, -12.6, 14.6)], 5)
+    m.add(Chain(horn, taper(len(horn), 1.3, 0.2, 0.7), frame=H, mirror=True), k=0.8, group="horn")
+    for pts, r0 in (
+        ([(3.3, 1.9, 10.2), (3.5, 2.8, 11.8), (3.6, 3.8, 13.2), (3.4, 4.5, 14.3)], 0.65),
+        ([(5.3, -4.0, 12.4), (6.0, -3.6, 14.0), (6.4, -2.8, 15.6), (6.3, -2.1, 16.7)], 0.55),
+        ([(5.9, -8.6, 12.7), (6.9, -8.8, 14.0), (7.6, -8.5, 15.2)], 0.4),
+    ):
+        c = catmull(pts, 5)
+        m.add(Chain(c, taper(len(c), r0, 0.12), frame=H, mirror=True), k=0.35, group="horn")
+    # The burr at each antler's root.
+    m.add(Torus(1.15, 0.36, at((2.25, 4.35, 7.2), rx=-30, ry=12), H, mirror=True), k=0.3, group="horn")
 
-# ---------- Building ----------
+    # ----- Ears: a cow's, cupped, pointing back -----
+    ear = catmull([(3.5, 3.6, 5.2), (4.6, 2.5, 6.0), (5.6, 1.1, 6.4), (6.2, -0.1, 6.2)], 4)
+    m.add(Chain(ear, np.array([0.8, 0.95, 1.0, 0.95, 0.85, 0.7, 0.55, 0.4, 0.28, 0.2, 0.15, 0.12, 0.1], dtype=np.float32), frame=H, mirror=True, flat=0.38, thin=(0.25, 0.35, 0.9)), k=0.6)
 
+    # ----- The mane: a fan of flames round the back of the face, sweeping back -----
+    for layer, (y0, ring, length, r0, count) in enumerate(((5.6, 4.1, 1.0, 1.15, 7), (7.4, 3.6, 0.7, 0.85, 6))):
+        for i, theta in enumerate(np.radians(np.linspace(-62, 78, count))):
+            out = vec(math.cos(theta), 0, math.sin(theta))
+            swirl = vec(-math.sin(theta), 0, math.cos(theta)) * (0.5 if i % 2 else -0.5)
+            root = vec(0, y0, 1.3) + vec(ring * math.cos(theta), 0, ring * 0.9 * math.sin(theta))
+            back = vec(0, -1, 0)
+            L = length * (1.0 + 0.12 * math.sin(i * 2.3 + layer))
+            pts = [
+                root,
+                root + out * 1.5 * L + back * 1.0 * L,
+                root + out * 3.0 * L + back * 3.0 * L + swirl * 0.6 * L,
+                root + out * 4.2 * L + back * 5.4 * L - swirl * 0.3 * L,
+                root + out * 4.7 * L + back * 7.4 * L + swirl * 0.5 * L,
+                root + out * 4.3 * L + back * 8.4 * L + swirl * 1.2 * L,
+            ]
+            # Each lock grows from a root that melts into the skin; its strands stay crisp.
+            m.add(Ellipsoid((r0 * 0.9, r0 * 1.3, r0 * 0.9), at(tuple(root + out * 0.4)), H, mirror=True), k=0.5, group="hair")
+            for c in lock(pts, r0 * 1.15, strands=4 if layer == 0 else 3, thin=out, frame=H, mirror=True):
+                m.add(c, k=0.16, group="hair")
 
-def build_skull():
-    b = Builder()
-    b.loft(56, 48, skull_point, skull_part, cap_start=True)
-    return b
+    # ----- The beard: locks down from the chin, swept back -----
+    for pts, r0, mirror in (
+        ([(0.0, 13.3, -1.9), (0.0, 12.5, -3.7), (0.0, 11.0, -5.4), (0.0, 9.2, -6.5), (0.0, 7.8, -6.7), (0.0, 7.0, -6.1)], 0.85, False),
+        ([(1.2, 12.8, -1.8), (1.7, 11.8, -3.6), (2.1, 10.0, -5.0), (2.3, 8.2, -5.7), (2.1, 7.0, -5.4)], 0.75, True),
+        ([(2.3, 11.0, -1.9), (2.9, 9.8, -3.3), (3.3, 8.0, -4.2), (3.4, 6.4, -4.4)], 0.65, True),
+    ):
+        for c in lock(pts, r0 * 1.1, strands=3, thin=(1.0, 0.0, 0.0), frame=J, mirror=mirror):
+            m.add(c, k=0.16, group="hair")
 
+    # ----- Whiskers: long barbels from the upper lip, trailing back past the cheeks and curling -----
+    whisker = catmull(
+        [(2.3, 17.8, 0.9), (4.6, 18.6, 1.4), (7.0, 18.0, 1.2), (9.6, 15.6, 0.2), (11.6, 12.0, -1.2), (12.6, 8.0, -2.0), (12.8, 4.0, -1.8), (12.0, 1.2, -0.6), (10.8, 0.4, 0.6), (10.2, 1.4, 1.4), (10.6, 2.4, 1.6)],
+        5,
+    )
+    m.add(Chain(whisker, taper(len(whisker), 0.52, 0.14, 0.7), frame=H, mirror=True), k=0.35, group="hair")
 
-def build_eyes():
-    b = Builder()
-    for side in (-1, 1):
-        t = 0.5
-        # On the skull's side, under the brow, standing half out of it.
-        centre = Vector((side * width(t) * 0.92, t * LENGTH, 2.1))
-        made = bmesh.ops.create_uvsphere(b.bm, u_segments=16, v_segments=10, radius=0.85)
-        for v in made["verts"]:
-            v.co = Vector((v.co.x * 0.8, v.co.y, v.co.z * 0.75)) + centre
-    for f in b.bm.faces:
-        f.smooth = True
-    return b
-
-
-def build_teeth():
-    b = Builder()
-    for side in (-1, 1):
-        for k in range(9):
-            t = mix(0.5, 0.93, k / 8)
-            x = side * width(t) * 0.82
-            base = (x, t * LENGTH, MOUTH_Z + 0.2)
-            long = 1.9 if k == 7 else 0.9
-            b.cone(base, (x * 0.97, t * LENGTH + 0.1, MOUTH_Z - long), 0.28 if k == 7 else 0.2)
-    return b
-
-
-def build_gold():
-    """Horns, mane and whiskers."""
-    b = Builder()
-    for side in (-1, 1):
-        # Antler horns: from the back of the skull, sweeping back and up, with a tine part way.
-        root = Vector((side * 2.3, 0.36 * LENGTH, top(0.36) - 0.4))
-        horn = [
-            root,
-            root + Vector((side * 0.8, -2.0, 2.6)),
-            root + Vector((side * 1.6, -5.5, 4.6)),
-            root + Vector((side * 2.0, -9.5, 5.6)),
-            root + Vector((side * 2.2, -13.0, 5.4)),
-        ]
-        b.tube(horn, lambda t: mix(0.75, 0.08, t), around=10)
-        fork = root + Vector((side * 1.3, -4.5, 4.1))
-        b.tube([fork, fork + Vector((side * 1.2, -0.5, 2.6)), fork + Vector((side * 1.6, -1.8, 4.2))], lambda t: mix(0.4, 0.05, t))
-        # Whiskers: from the upper lip, out to the side and trailing back, drooping.
-        lip = Vector((side * width(0.9) * 0.95, 0.9 * LENGTH, 0.0))
-        whisker = [
-            lip,
-            lip + Vector((side * 3.0, -1.5, -0.6)),
-            lip + Vector((side * 6.5, -5.0, -2.0)),
-            lip + Vector((side * 8.5, -10.0, -3.6)),
-            lip + Vector((side * 9.0, -15.0, -4.2)),
-        ]
-        b.tube(whisker, lambda t: mix(0.32, 0.04, t), around=7)
-        # Cheek frills: fins swept back from the cheeks.
-        for k in range(3):
-            t = 0.3 - 0.06 * k
-            base = Vector((side * width(t) * 0.92, t * LENGTH, 1.0 - 0.6 * k))
-            b.blade(base, (side * 1.0, 0.0, 0.25), (0, -1, 0), 3.4 - 0.4 * k, 2.0, 0.35, curl=2.4)
-    # The mane: blades down the top of the skull and the neck.
-    for k in range(7):
-        t = 0.42 - 0.06 * k
-        y = t * LENGTH
-        z = top(t) - 0.25
-        b.blade((0, y, z), (0, -0.25, 1), (0, -1, 0), 3.6 + 0.3 * k, 2.4, 0.4, curl=2.6)
+    # ----- The mane down the neck's back, and a collar of it where the neck leaves the body -----
+    n = len(neck_pts)
+    for i in range(6, n - 8, 3):
+        c, t, s, u, r = neck_pts[i], tangents[i], sides[i], ups[i], neck_r[i]
         for side in (-1, 1):
-            b.blade((side * 2.0, y - 0.5, z - 0.8), (side * 0.6, -0.2, 1), (0, -1, 0), 2.8, 1.8, 0.32, curl=2.2)
-    return b
+            root = c + u * (r * 0.8) + s * (side * r * 0.32)
+            out = norm(u * 0.8 + s * side * 0.6)
+            pts = [root, root + out * 1.6 - t * 1.2, root + out * 3.0 - t * 3.0, root + out * 3.6 - t * 5.0, root + out * 3.2 - t * 6.4]
+            for ch in lock(pts, 1.05, strands=3, thin=s * side, per=5):
+                m.add(ch, k=0.16, group="hair")
+    for a in np.radians(np.arange(-110, 111, 22)):
+        c, t, s, u, r = neck_pts[4], tangents[4], sides[4], ups[4], neck_r[4]
+        out = norm(u * math.cos(a) + s * math.sin(a))
+        root = c + out * (r * 0.95)
+        pts = [root, root + out * 1.4 - t * 1.2, root + out * 2.0 - t * 3.0, root + out * 1.8 - t * 4.6]
+        for ch in lock(pts, 0.95, strands=3, thin=out, per=4):
+            m.add(ch, k=0.16, group="hair")
+    return m
 
 
-def build_jaw():
-    b = Builder()
-    b.loft(36, 36, jaw_point, jaw_part)
-    return b
+def eye_centres():
+    """The eyes' centres in the model, right then left."""
+    h = head_frame()
+    return [h.world(EYE), h.world(EYE * vec(-1, 1, 1))]
 
 
-def build_jaw_teeth():
-    b = Builder()
-    span = (1.0 - HINGE_T - 0.04) * LENGTH
-    for side in (-1, 1):
-        for k in range(8):
-            f = mix(0.3, 0.93, k / 7)
-            w = width(HINGE_T + f * (1 - HINGE_T - 0.04)) * 0.9 * 0.8
-            y = f * span
-            long = 1.5 if k == 6 else 0.75
-            b.cone((side * w, y, -0.1), (side * w * 0.96, y + 0.1, long), 0.24 if k == 6 else 0.18)
-    return b
+# ---------- Blender ----------
 
 
-def build_beard():
-    b = Builder()
-    span = (1.0 - HINGE_T - 0.04) * LENGTH
-    for k in range(5):
-        f = 0.55 + 0.1 * k
-        y = f * span
-        for side in (-1, 0, 1):
-            depth = mix(3.2, 1.3, f)
-            base = (side * 1.0, y, -depth * 0.95)
-            b.blade(base, (side * 0.3, -0.3, -1), (0, -1, 0), 2.6 + 0.3 * k, 1.6, 0.3, curl=2.0)
-    return b
-
-
-def to_object(builder, name, parent=None):
-    mesh = bpy.data.meshes.new(name)
-    builder.bm.to_mesh(mesh)
-    builder.bm.free()
-    obj = bpy.data.objects.new(name, mesh)
+def to_mesh(points, quads, name):
+    """A Blender mesh from numpy points and quads, faces turned outward."""
+    p = points.astype(np.float32)
+    q = quads.astype(np.int32)
+    # Signed volume: if negative, the quads wind inward; turn them round.
+    a, b, c = p[q[:, 0]], p[q[:, 1]], p[q[:, 2]]
+    if np.einsum("ij,ij->i", a, np.cross(b, c)).sum() < 0:
+        q = q[:, ::-1].copy()
+    me = bpy.data.meshes.new(name)
+    me.vertices.add(len(p))
+    me.vertices.foreach_set("co", p.ravel())
+    me.loops.add(len(q) * 4)
+    me.loops.foreach_set("vertex_index", q.ravel())
+    me.polygons.add(len(q))
+    me.polygons.foreach_set("loop_start", np.arange(0, len(q) * 4, 4, dtype=np.int32))
+    me.update(calc_edges=True)
+    me.shade_smooth()
+    obj = bpy.data.objects.new(name, me)
     bpy.context.collection.objects.link(obj)
-    if parent is not None:
-        obj.parent = parent
     return obj
 
 
-# ---------- Materials ----------
+def colour_groups(obj, model):
+    """A colour per group on the vertices, to see the parts in the preview."""
+    me = obj.data
+    co = np.empty(len(me.vertices) * 3, dtype=np.float32)
+    me.vertices.foreach_get("co", co)
+    which = model.groups(co.reshape(-1, 3), GROUPS)
+    palette = np.array(
+        [(0.55, 0.55, 0.52), (0.75, 0.7, 0.55), (0.45, 0.6, 0.45), (0.6, 0.45, 0.3), (0.95, 0.92, 0.85), (0.5, 0.15, 0.15), (0.35, 0.3, 0.25)],
+        dtype=np.float32,
+    )
+    col = np.concatenate([palette[which], np.ones((len(which), 1), np.float32)], axis=1)
+    attr = me.color_attributes.new("group", "FLOAT_COLOR", "POINT")
+    attr.data.foreach_set("color", col.ravel())
+    return which
 
 
-def skin_material(name):
-    """
-    Carved stone scales over the whole skin: weathered grey plates with worn, paler edges, a darker belly and mouth,
-    and moss on the surfaces that face the sky, like the body's (tools/blender/serpent.py).
-    """
-    mat = bpy.data.materials.new(name)
-    mat.use_nodes = True
-    nodes, links = mat.node_tree.nodes, mat.node_tree.links
-    nodes.clear()
-    out = nodes.new("ShaderNodeOutputMaterial")
-    bsdf = nodes.new("ShaderNodeBsdfPrincipled")
-    links.new(bsdf.outputs[0], out.inputs[0])
-    coord = nodes.new("ShaderNodeTexCoord")
-
-    cells = nodes.new("ShaderNodeTexVoronoi")
-    cells.feature = "F1"
-    cells.inputs["Scale"].default_value = 1.9
-    links.new(coord.outputs["Object"], cells.inputs["Vector"])
-    edges = nodes.new("ShaderNodeTexVoronoi")
-    edges.feature = "DISTANCE_TO_EDGE"
-    edges.inputs["Scale"].default_value = 1.9
-    links.new(coord.outputs["Object"], edges.inputs["Vector"])
-
-    # Each plate's own shade of weathered stone, cool grey to warm.
-    shade = nodes.new("ShaderNodeMix")
-    shade.data_type = "RGBA"
-    links.new(cells.outputs["Color"], shade.inputs[0])
-    shade.inputs[6].default_value = (0.19, 0.19, 0.18, 1)
-    shade.inputs[7].default_value = (0.29, 0.25, 0.20, 1)
-
-    # Worn, paler edges where plates meet.
-    rim = nodes.new("ShaderNodeMapRange")
-    rim.clamp = True
-    links.new(edges.outputs["Distance"], rim.inputs["Value"])
-    rim.inputs["From Min"].default_value = 0.0
-    rim.inputs["From Max"].default_value = 0.05
-    rim.inputs["To Min"].default_value = 0.45
-    rim.inputs["To Max"].default_value = 0.0
-    worn = nodes.new("ShaderNodeMix")
-    worn.data_type = "RGBA"
-    links.new(rim.outputs[0], worn.inputs[0])
-    links.new(shade.outputs[2], worn.inputs[6])
-    worn.inputs[7].default_value = (0.40, 0.38, 0.34, 1)
-
-    # Moss where the stone faces the sky, in patches.
-    normal = nodes.new("ShaderNodeNewGeometry")
-    up = nodes.new("ShaderNodeSeparateXYZ")
-    links.new(normal.outputs["Normal"], up.inputs[0])
-    patches = nodes.new("ShaderNodeTexNoise")
-    patches.inputs["Scale"].default_value = 0.45
-    patches.inputs["Detail"].default_value = 6.0
-    links.new(coord.outputs["Object"], patches.inputs["Vector"])
-    facing = nodes.new("ShaderNodeMath")
-    facing.operation = "MULTIPLY_ADD"
-    links.new(up.outputs["Z"], facing.inputs[0])
-    facing.inputs[1].default_value = 0.35
-    links.new(patches.outputs["Fac"], facing.inputs[2])
-    moss_amount = nodes.new("ShaderNodeMapRange")
-    moss_amount.clamp = True
-    links.new(facing.outputs[0], moss_amount.inputs["Value"])
-    moss_amount.inputs["From Min"].default_value = 0.68
-    moss_amount.inputs["From Max"].default_value = 0.82
-    moss = nodes.new("ShaderNodeMix")
-    moss.data_type = "RGBA"
-    links.new(moss_amount.outputs[0], moss.inputs[0])
-    links.new(worn.outputs[2], moss.inputs[6])
-    moss.inputs[7].default_value = (0.08, 0.12, 0.02, 1)
-
-    # Parts: the mouth and the belly darker stone.
-    part = nodes.new("ShaderNodeAttribute")
-    part.attribute_name = "part"
-    is_mouth = nodes.new("ShaderNodeMath")
-    is_mouth.operation = "COMPARE"
-    links.new(part.outputs["Fac"], is_mouth.inputs[0])
-    is_mouth.inputs[1].default_value = MOUTH
-    is_mouth.inputs[2].default_value = 0.5
-    is_belly = nodes.new("ShaderNodeMath")
-    is_belly.operation = "COMPARE"
-    links.new(part.outputs["Fac"], is_belly.inputs[0])
-    is_belly.inputs[1].default_value = BELLY
-    is_belly.inputs[2].default_value = 0.5
-    belly = nodes.new("ShaderNodeMix")
-    belly.data_type = "RGBA"
-    links.new(is_belly.outputs[0], belly.inputs[0])
-    links.new(moss.outputs[2], belly.inputs[6])
-    belly.inputs[7].default_value = (0.14, 0.135, 0.12, 1)
-    mouth = nodes.new("ShaderNodeMix")
-    mouth.data_type = "RGBA"
-    links.new(is_mouth.outputs[0], mouth.inputs[0])
-    links.new(belly.outputs[2], mouth.inputs[6])
-    mouth.inputs[7].default_value = (0.05, 0.045, 0.04, 1)
-    links.new(mouth.outputs[2], bsdf.inputs["Base Color"])
-
-    rough = nodes.new("ShaderNodeMapRange")
-    rough.clamp = True
-    links.new(rim.outputs[0], rough.inputs["Value"])
-    rough.inputs["To Min"].default_value = 0.9
-    rough.inputs["To Max"].default_value = 0.78
-    links.new(rough.outputs[0], bsdf.inputs["Roughness"])
-
-    # Relief: each plate domed, sunk at its edges.
-    height = nodes.new("ShaderNodeMapRange")
-    height.clamp = True
-    links.new(edges.outputs["Distance"], height.inputs["Value"])
-    height.inputs["From Min"].default_value = 0.0
-    height.inputs["From Max"].default_value = 0.25
-    bump = nodes.new("ShaderNodeBump")
-    bump.inputs["Strength"].default_value = 0.9
-    bump.inputs["Distance"].default_value = 0.08
-    links.new(height.outputs[0], bump.inputs["Height"])
-    links.new(bump.outputs[0], bsdf.inputs["Normal"])
-    return mat
+def body_stub():
+    """A plain stand-in for the end of the body, for the preview: a tube of the body's radius along y, and a road."""
+    bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=BODY_R, depth=90, location=(0, -45, 0), rotation=(math.pi / 2, 0, 0))
+    return bpy.context.active_object
 
 
-def plain_material(name, colour, metallic, roughness, emission=None, strength=0.0):
-    mat = bpy.data.materials.new(name)
-    mat.use_nodes = True
-    bsdf = mat.node_tree.nodes["Principled BSDF"]
-    bsdf.inputs["Base Color"].default_value = (*colour, 1.0)
-    bsdf.inputs["Metallic"].default_value = metallic
-    bsdf.inputs["Roughness"].default_value = roughness
-    if emission:
-        bsdf.inputs["Emission Color"].default_value = (*emission, 1.0)
-        bsdf.inputs["Emission Strength"].default_value = strength
-    return mat
-
-
-def unwrap(obj):
-    for o in bpy.context.selected_objects:
-        o.select_set(False)
-    bpy.context.view_layer.objects.active = obj
-    obj.select_set(True)
-    bpy.ops.object.mode_set(mode="EDIT")
-    bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.004)
-    bpy.ops.object.mode_set(mode="OBJECT")
-
-
-def bake(obj, mat, size):
-    """Bake the skin's procedural look into images (colour, roughness, normals) and use those instead."""
+def render_views(folder, target, only=None, workbench=True):
+    """Pictures from a few places round the statue: shape views (the parts coloured), or with its own materials."""
     scene = bpy.context.scene
-    scene.render.engine = "CYCLES"
-    scene.cycles.device = "CPU"
-    scene.cycles.samples = 2
-    nodes = mat.node_tree.nodes
+    if workbench:
+        scene.render.engine = "BLENDER_WORKBENCH"
+        scene.display.shading.light = "STUDIO"
+        scene.display.shading.color_type = "VERTEX"
+        scene.display.shading.show_cavity = True
+        scene.display.shading.cavity_type = "BOTH"
+        scene.display.shading.show_shadows = True
+    scene.render.resolution_x = 1280
+    scene.render.resolution_y = 720
+    cam = bpy.data.cameras.new("cam")
+    cam_obj = bpy.data.objects.new("cam", cam)
+    bpy.context.collection.objects.link(cam_obj)
+    scene.camera = cam_obj
+    h = head_frame()
+    face = h.world((0, 12, 3))
+    views = {
+        # Where the runner stops, looking at the face (the game's field of view is 70 degrees up and down).
+        "runner": (GAZE, target, 70, True),
+        # In front of the face, close.
+        "face": (h.world((0, 42, 6)), face, 40, True),
+        # Three-quarter, from the runner's right.
+        "three_quarter": (h.world((26, 30, 8)), h.world((0, 8, 1)), 45, True),
+        # The head side on.
+        "profile": (h.world((44, 8, 4)), h.world((0, 6, 2)), 40, True),
+        # The whole statue from off to the side, as from the loop.
+        "overview": (vec(70, -55, 30), vec(6, 2, 8), 45, True),
+        # Straight from the right side, and from far down the road.
+        "side": (vec(110, 0, 14), vec(0, 0, 14), 30, True),
+        "approach": (vec(0, -160, BODY_R + EYE_HEIGHT), vec(6, 0, 16), 30, True),
+    }
+    for name, (pos, look, fov, _) in views.items():
+        if only and name not in only:
+            continue
+        cam_obj.location = tuple(float(v) for v in pos)
+        d = norm(np.asarray(look) - np.asarray(pos))
+        cam_obj.rotation_euler = (math.atan2(math.hypot(d[0], d[1]), -d[2]), 0, math.atan2(d[1], d[0]) - math.pi / 2)
+        cam.angle = math.radians(fov) if name != "runner" else math.radians(fov) * 1280 / 720
+        cam.sensor_fit = "VERTICAL" if name == "runner" else "AUTO"
+        if name == "runner":
+            cam.angle = math.radians(fov)
+        scene.render.filepath = os.path.join(folder, f"{name}.png")
+        bpy.ops.render.render(write_still=True)
+        print("rendered", scene.render.filepath, flush=True)
+
+
+# ---------- Export: the stone, baked ----------
+
+# The body's stone and moss (tools/blender/serpent.py), so the head is the same statue.
+STONE = (0.27, 0.25, 0.22)
+STONE_COOL = (0.21, 0.205, 0.195)
+STONE_WARM = (0.32, 0.27, 0.2)
+STONE_PALE = (0.4, 0.38, 0.34)
+ROCK = (0.17, 0.155, 0.135)
+MOSS_DARK = (0.03, 0.055, 0.01)
+MOSS = (0.085, 0.13, 0.018)
+GRASS = (0.16, 0.21, 0.03)
+
+# Each group's stone: colour, roughness, and whether it is carved with scales.
+LOOK = {
+    "skin": (STONE, 0.86, 1.0),
+    "belly": (STONE_PALE, 0.8, 0.0),
+    "hair": (STONE_COOL, 0.9, 0.0),
+    "horn": (STONE_WARM, 0.78, 0.0),
+    "tooth": ((0.5, 0.47, 0.41), 0.6, 0.0),
+    "mouth": ((0.075, 0.06, 0.055), 0.9, 0.0),
+    "rock": (ROCK, 0.95, 0.0),
+}
+
+# Voxel size of the carved surface baked from, and the game mesh's triangles (near, and far off).
+HIGH_VOXEL = float(os.environ.get("HEAD_VOXEL", "0.07"))
+NEAR_TRIANGLES = 150000
+FAR_TRIANGLES = 18000
+# Textures: colour and normals (the roughness is half this, see stone_bake.py), and the eyes'.
+TEXTURE = int(os.environ.get("HEAD_TEXTURE", "4096"))
+EYE_TEXTURE = 512
+# The eyes: amber inlays with a slit pupil.
+IRIS = (0.85, 0.42, 0.06)
+IRIS_DEEP = (0.35, 0.09, 0.02)
+
+
+def select_only(obj):
     for o in bpy.context.selected_objects:
         o.select_set(False)
     obj.select_set(True)
     bpy.context.view_layer.objects.active = obj
-    images = {}
 
-    def run(kind, name, px, non_color, **kw):
-        img = bpy.data.images.new(name, px, px)
-        if non_color:
-            img.colorspace_settings.name = "Non-Color"
-        node = nodes.new("ShaderNodeTexImage")
-        node.image = img
-        nodes.active = node
-        node.select = True
-        bpy.ops.object.bake(type=kind, margin=8, use_clear=True, **kw)
-        img.pack()
-        nodes.remove(node)
-        images[name] = img
-        print("baked", name, flush=True)
 
-    run("DIFFUSE", f"{mat.name}_base_color", size, False, pass_filter={"COLOR"})
-    run("ROUGHNESS", f"{mat.name}_roughness", size // 2, True)
-    run("NORMAL", f"{mat.name}_normal", size, True, normal_space="TANGENT")
-    nodes.clear()
-    links = mat.node_tree.links
-    out = nodes.new("ShaderNodeOutputMaterial")
-    bsdf = nodes.new("ShaderNodeBsdfPrincipled")
-    links.new(bsdf.outputs[0], out.inputs[0])
-
-    def tex(name):
-        t = nodes.new("ShaderNodeTexImage")
-        t.image = images[f"{mat.name}_{name}"]
-        return t
-
-    links.new(tex("base_color").outputs[0], bsdf.inputs["Base Color"])
-    links.new(tex("roughness").outputs[0], bsdf.inputs["Roughness"])
-    nmap = nodes.new("ShaderNodeNormalMap")
-    links.new(tex("normal").outputs[0], nmap.inputs["Color"])
-    links.new(nmap.outputs[0], bsdf.inputs["Normal"])
-    bsdf.inputs["Metallic"].default_value = 0.0
+def apply_modifier(obj, kind, **settings):
+    mod = obj.modifiers.new(kind.lower(), kind)
+    for key, value in settings.items():
+        setattr(mod, key, value)
+    select_only(obj)
+    bpy.ops.object.modifier_apply(modifier=mod.name)
 
 
 def triangles(obj):
     return sum(len(p.vertices) - 2 for p in obj.data.polygons)
 
 
-def main():
-    out_path = sys.argv[sys.argv.index("--") + 1 :][0]
-    bpy.ops.object.select_all(action="SELECT")
-    bpy.ops.object.delete()
+def weather(obj):
+    """The stone's surface worn uneven: a gentle, broad lumpiness pushed in and out along the normals."""
+    tex = bpy.data.textures.new("weather", "CLOUDS")
+    tex.noise_scale = 1.6
+    tex.noise_depth = 3
+    apply_modifier(obj, "DISPLACE", texture=tex, strength=0.07, mid_level=0.5, texture_coords="GLOBAL")
 
-    head = bpy.data.objects.new("head", None)
-    bpy.context.collection.objects.link(head)
-    jaw = bpy.data.objects.new("jaw", None)
-    bpy.context.collection.objects.link(jaw)
-    jaw.parent = head
-    jaw.location = HINGE
 
-    # All stone: the horns, mane and beard a darker carving, the teeth paler, the eyes smooth dark stone.
-    gold = plain_material("head_gold", (0.17, 0.16, 0.14), 0.0, 0.88)
-    ivory = plain_material("head_teeth", (0.36, 0.34, 0.30), 0.0, 0.8)
-    eye = plain_material("head_eyes", (0.07, 0.065, 0.06), 0.0, 0.45)
+def paint(obj, model):
+    """Each vertex's stone (colour, roughness) and whether it is scaled, from the group it belongs to."""
+    me = obj.data
+    co = np.empty(len(me.vertices) * 3, dtype=np.float32)
+    me.vertices.foreach_get("co", co)
+    which = model.groups(co.reshape(-1, 3), GROUPS)
+    colours = np.array([LOOK[g][0] for g in GROUPS], dtype=np.float32)
+    rough = np.array([LOOK[g][1] for g in GROUPS], dtype=np.float32)
+    scaly = np.array([LOOK[g][2] for g in GROUPS], dtype=np.float32)
+    col = np.concatenate([colours[which], np.ones((len(which), 1), np.float32)], axis=1)
+    me.color_attributes.new("colour", "FLOAT_COLOR", "POINT").data.foreach_set("color", col.ravel())
+    me.attributes.new("rough", "FLOAT", "POINT").data.foreach_set("value", rough[which])
+    me.attributes.new("scaly", "FLOAT", "POINT").data.foreach_set("value", scaly[which])
 
-    skull = to_object(build_skull(), "head_skin", head)
-    skin = skin_material("head_skin")
-    skull.data.materials.append(skin)
-    unwrap(skull)
-    bake(skull, skin, 2048)
 
-    jaw_skin = to_object(build_jaw(), "jaw_skin", jaw)
-    jaw_mat = skin_material("jaw_skin")
-    jaw_skin.data.materials.append(jaw_mat)
-    unwrap(jaw_skin)
-    bake(jaw_skin, jaw_mat, 1024)
+class Nodes:
+    """A little help building a node tree."""
 
-    parts = [skull, jaw_skin]
-    for builder, name, mat, parent in (
-        (build_eyes(), "head_eyes", eye, head),
-        (build_teeth(), "head_teeth", ivory, head),
-        (build_gold(), "head_gold", gold, head),
-        (build_jaw_teeth(), "jaw_teeth", ivory, jaw),
-        (build_beard(), "jaw_gold", gold, jaw),
-    ):
-        obj = to_object(builder, name, parent)
+    def __init__(self, mat):
+        self.nodes, self.links = mat.node_tree.nodes, mat.node_tree.links
+
+    def new(self, kind, **inputs):
+        n = self.nodes.new(kind)
+        for k, v in inputs.items():
+            self.set(n.inputs[k], v)
+        return n
+
+    def set(self, sock, v):
+        if hasattr(v, "bl_idname") or hasattr(v, "is_output"):
+            self.links.new(v, sock)
+        else:
+            sock.default_value = v
+
+    def math(self, op, a, b=0.0, clamp=False):
+        n = self.nodes.new("ShaderNodeMath")
+        n.operation = op
+        n.use_clamp = clamp
+        self.set(n.inputs[0], a)
+        self.set(n.inputs[1], b)
+        return n.outputs[0]
+
+    def ramp(self, v, lo, hi, out_lo=0.0, out_hi=1.0):
+        n = self.nodes.new("ShaderNodeMapRange")
+        n.clamp = True
+        n.interpolation_type = "SMOOTHSTEP"
+        self.set(n.inputs["Value"], v)
+        n.inputs["From Min"].default_value = lo
+        n.inputs["From Max"].default_value = hi
+        n.inputs["To Min"].default_value = out_lo
+        n.inputs["To Max"].default_value = out_hi
+        return n.outputs[0]
+
+    def mix(self, a, b, fac):
+        n = self.nodes.new("ShaderNodeMix")
+        n.data_type = "RGBA"
+        self.set(n.inputs[0], fac)
+        self.set(n.inputs[6], a if not isinstance(a, tuple) else (*a, 1.0))
+        self.set(n.inputs[7], b if not isinstance(b, tuple) else (*b, 1.0))
+        return n.outputs[2]
+
+    def noise(self, vec, scale, detail=4.0):
+        n = self.nodes.new("ShaderNodeTexNoise")
+        n.inputs["Scale"].default_value = scale
+        n.inputs["Detail"].default_value = detail
+        self.set(n.inputs["Vector"], vec)
+        return n.outputs["Fac"]
+
+    def voronoi(self, vec, scale, feature="F1", output="Distance"):
+        n = self.nodes.new("ShaderNodeTexVoronoi")
+        n.feature = feature
+        n.inputs["Scale"].default_value = scale
+        self.set(n.inputs["Vector"], vec)
+        return n.outputs[output]
+
+
+def stone_material():
+    """
+    The look baked into the head: each part's stone, a grain over it, scales carved on the skin, dark in the
+    crevices, moss on what faces the sky and in its hollows, pale lichen spots; and the relief of the scales and of
+    pitted stone.
+    """
+    mat = bpy.data.materials.new("head_stone")
+    mat.use_nodes = True
+    mat.node_tree.nodes.clear()
+    n = Nodes(mat)
+    out = n.new("ShaderNodeOutputMaterial")
+    bsdf = n.new("ShaderNodeBsdfPrincipled")
+    n.links.new(bsdf.outputs[0], out.inputs[0])
+    coord = n.new("ShaderNodeTexCoord").outputs["Object"]
+    geo = n.new("ShaderNodeNewGeometry")
+    up = n.new("ShaderNodeSeparateXYZ")
+    n.links.new(geo.outputs["Normal"], up.inputs[0])
+    colour = n.new("ShaderNodeAttribute")
+    colour.attribute_name = "colour"
+    rough = n.new("ShaderNodeAttribute")
+    rough.attribute_name = "rough"
+    scaly = n.new("ShaderNodeAttribute")
+    scaly.attribute_name = "scaly"
+
+    # Grain: each patch of stone a little lighter or darker, cooler or warmer.
+    grain = n.noise(coord, 0.45, 3.0)
+    base = n.mix(colour.outputs["Color"], STONE_WARM, n.ramp(grain, 0.4, 0.7, 0.0, 0.3))
+    base = n.mix(base, STONE_COOL, n.ramp(n.noise(coord, 1.4, 3.0), 0.45, 0.7, 0.0, 0.25))
+
+    # Scales: domed plates with sunken seams, on the skin only.
+    edge = n.voronoi(coord, 1.7, "DISTANCE_TO_EDGE")
+    seam = n.math("MULTIPLY", n.ramp(edge, 0.0, 0.07, 1.0, 0.0), scaly.outputs["Fac"])
+    base = n.mix(base, STONE_PALE, n.math("MULTIPLY", n.ramp(edge, 0.06, 0.25), n.math("MULTIPLY", scaly.outputs["Fac"], 0.25)))
+    base = n.mix(base, (0.09, 0.085, 0.075), n.math("MULTIPLY", seam, 0.45))
+
+    # Moss: on what faces the sky, in patches, and creeping into the hollows.
+    patches = n.noise(coord, 0.35, 6.0)
+    sky = n.ramp(up.outputs["Z"], 0.25, 0.85)
+    moss_amount = n.math("MULTIPLY", sky, n.ramp(patches, 0.42, 0.6))
+    moss = n.mix(MOSS_DARK, MOSS, n.noise(coord, 1.3, 4.0))
+    moss = n.mix(moss, GRASS, n.ramp(n.noise(coord, 3.1, 3.0), 0.55, 0.75))
+    base = n.mix(base, moss, moss_amount)
+
+    # Lichen: pale spots here and there.
+    spots = n.ramp(n.voronoi(coord, 2.6), 0.18, 0.1)
+    lichen = n.math("MULTIPLY", spots, n.ramp(n.noise(coord, 0.6, 2.0), 0.55, 0.7))
+    base = n.mix(base, (0.48, 0.46, 0.36), n.math("MULTIPLY", lichen, 0.5))
+    n.links.new(base, bsdf.inputs["Base Color"])
+
+    n.links.new(n.math("ADD", rough.outputs["Fac"], n.math("MULTIPLY", moss_amount, 0.1), clamp=True), bsdf.inputs["Roughness"])
+
+    # Relief: the scales domed, their seams sunk; the stone pitted all over.
+    dome = n.math("MULTIPLY", n.ramp(edge, 0.0, 0.3), scaly.outputs["Fac"])
+    pits = n.math("MULTIPLY", n.ramp(n.voronoi(coord, 9.0), 0.0, 0.25), 0.25)
+    height = n.math("ADD", n.math("ADD", dome, pits), n.math("MULTIPLY", n.noise(coord, 6.0, 8.0), 0.25))
+    bump = n.new("ShaderNodeBump", Strength=0.55, Distance=0.1)
+    n.links.new(height, bump.inputs["Height"])
+    n.links.new(bump.outputs[0], bsdf.inputs["Normal"])
+    return mat
+
+
+def game_mesh(high, name, tris):
+    """A lighter copy of the carved surface for the game, unwrapped for its textures."""
+    me = high.data.copy()
+    obj = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(obj)
+    for attr in ("colour", "rough", "scaly"):
+        if attr in me.attributes:
+            me.attributes.remove(me.attributes[attr])
+    apply_modifier(obj, "DECIMATE", ratio=min(1.0, tris / max(1, triangles(obj))))
+    me.validate()
+    me.shade_smooth()
+    print(f"{name}: {triangles(obj)} triangles", flush=True)
+    return obj
+
+
+def bake_ao_into(low, size):
+    """Ambient occlusion on the game mesh, multiplied into its baked colour, so hollows stay dark in any light."""
+    scene = bpy.context.scene
+    scene.world = scene.world or bpy.data.worlds.new("world")
+    scene.world.light_settings.distance = 4.0
+    scene.cycles.samples = 96
+    mat = low.data.materials[0]
+    img = bpy.data.images.new("head_ao", size, size)
+    img.colorspace_settings.name = "Non-Color"
+    node = mat.node_tree.nodes.new("ShaderNodeTexImage")
+    node.image = img
+    mat.node_tree.nodes.active = node
+    select_only(low)
+    bpy.ops.object.bake(type="AO", margin=8, use_clear=True)
+    mat.node_tree.nodes.remove(node)
+    colour = bpy.data.images["head_base_color"]
+    w, h = colour.size
+    ao = np.array(img.pixels[:], dtype=np.float32).reshape(size, size, 4)[:, :, 0]
+    # Smooth away the bake's sampling noise (occlusion is soft anyway): a few box blurs, then up to the colour's size.
+    for _ in range(3):
+        for axis in (0, 1):
+            ao = (np.roll(ao, -2, axis) + np.roll(ao, -1, axis) + ao + np.roll(ao, 1, axis) + np.roll(ao, 2, axis)) / 5
+    ao = np.repeat(np.repeat(ao, w // size, axis=0), h // size, axis=1)
+    px = np.array(colour.pixels[:], dtype=np.float32).reshape(h, w, 4)
+    px[:, :, :3] *= (0.35 + 0.65 * ao)[:, :, None]
+    colour.pixels[:] = px.ravel()
+    colour.pack()
+    bpy.data.images.remove(img)
+    print("baked ao", flush=True)
+
+
+def eye_material():
+    """The eyes: polished amber inlays, a slit pupil, glowing faintly (the game sets how much)."""
+    size = EYE_TEXTURE
+    # Each eye is a UV sphere whose pole looks out: v runs from the back (0) to the front (1).
+    u = (np.arange(size) + 0.5) / size
+    v = (np.arange(size // 2) + 0.5) / (size // 2)
+    uu, vv = np.meshgrid(u, v)
+    theta = np.pi * (1 - vv)  # angle from the front
+    phi = 2 * np.pi * uu
+    across = np.sin(theta) * np.cos(phi)
+    r = np.sin(theta) * (vv > 0.5)
+    iris = (theta < 1.15).astype(np.float32)
+    ring = np.clip((theta - 0.35) / 0.8, 0, 1)
+    rgb = np.zeros((size // 2, size, 3), np.float32)
+    deep, bright = np.array(IRIS_DEEP), np.array(IRIS)
+    rgb[:] = np.array((0.05, 0.045, 0.04))
+    iris_rgb = bright[None, None, :] * (1 - ring[..., None]) + deep[None, None, :] * ring[..., None]
+    rgb = rgb * (1 - iris[..., None]) + iris_rgb * iris[..., None]
+    pupil = ((np.abs(across) < 0.09 * np.clip(1 - r / 0.75, 0.15, 1)) & (r < 0.7) & (vv > 0.5)).astype(np.float32)
+    rgb = rgb * (1 - pupil[..., None]) + 0.01 * pupil[..., None]
+    glow = rgb * iris[..., None] * (1 - pupil[..., None])
+
+    def image(name, px):
+        img = bpy.data.images.new(name, size, size // 2)
+        img.pixels[:] = np.concatenate([px, np.ones(px.shape[:2] + (1,), np.float32)], axis=2).ravel()
+        img.pack()
+        return img
+
+    mat = bpy.data.materials.new("head_eyes")
+    mat.use_nodes = True
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    bsdf = nodes["Principled BSDF"]
+    base = nodes.new("ShaderNodeTexImage")
+    base.image = image("head_eyes_color", rgb)
+    links.new(base.outputs[0], bsdf.inputs["Base Color"])
+    emit = nodes.new("ShaderNodeTexImage")
+    emit.image = image("head_eyes_glow", glow)
+    links.new(emit.outputs[0], bsdf.inputs["Emission Color"])
+    bsdf.inputs["Emission Strength"].default_value = 1.0
+    bsdf.inputs["Roughness"].default_value = 0.22
+    return mat
+
+
+def make_eyes():
+    """Two inlaid eyes, each turned to look at where the runner stops."""
+    mat = eye_material()
+    h = head_frame()
+    right = h.axes[:, 0]
+    eyes = []
+    for name, centre in zip(("eye_r", "eye_l"), eye_centres()):
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=EYE_R, segments=48, ring_count=24)
+        obj = bpy.context.active_object
+        obj.name = name
+        obj.data.name = name
         obj.data.materials.append(mat)
-        parts.append(obj)
+        obj.data.shade_smooth()
+        look = norm(GAZE - centre)
+        x = norm(right - look * float(right @ look))
+        y = np.cross(look, x)
+        m = np.eye(4)
+        m[:3, 0], m[:3, 1], m[:3, 2], m[:3, 3] = x, y, look, centre
+        from mathutils import Matrix
 
-    for o in parts:
-        print(o.name, triangles(o), "triangles", flush=True)
-    print(f"head: {sum(triangles(o) for o in parts)} triangles", flush=True)
+        obj.matrix_world = Matrix(m.tolist())
+        eyes.append(obj)
+    return eyes
 
-    bpy.ops.object.select_all(action="SELECT")
+
+def export(out_path, model):
+    t0 = time.time()
+    points, quads = model.mesh(HIGH_VOXEL)
+    high = to_mesh(points, quads, "head_high")
+    del points, quads
+    print(f"carved: {len(high.data.polygons)} faces ({time.time() - t0:.0f}s)", flush=True)
+    weather(high)
+    paint(high, model)
+    print(f"painted ({time.time() - t0:.0f}s)", flush=True)
+    high.data.materials.append(stone_material())
+
+    low = game_mesh(high, "head", NEAR_TRIANGLES)
+    low.data.materials.append(bpy.data.materials.new("head"))
+    low.data.materials[0].use_nodes = True
+    smart_unwrap(low)
+    print(f"unwrapped ({time.time() - t0:.0f}s)", flush=True)
+    bake(low, low.data.materials[0], (TEXTURE, TEXTURE), "head", sources=(high,))
+    bake_ao_into(low, TEXTURE // 2)
+    print(f"baked ({time.time() - t0:.0f}s)", flush=True)
+
+    far = game_mesh(low, "head_far", FAR_TRIANGLES)
+    far.data.materials.clear()
+    far.data.materials.append(low.data.materials[0])
+    eyes = make_eyes()
+    gaze = bpy.data.objects.new("gaze", None)
+    bpy.context.collection.objects.link(gaze)
+    gaze.location = tuple(float(v) for v in (eye_centres()[0] + eye_centres()[1]) / 2)
+
+    bpy.data.objects.remove(high)
+    for o in bpy.context.selected_objects:
+        o.select_set(False)
+    for o in [low, far, gaze, *eyes]:
+        o.select_set(True)
     bpy.ops.export_scene.gltf(
         filepath=out_path,
         export_format="GLB",
         use_selection=True,
         export_yup=True,
         export_extras=True,
+        export_tangents=True,
         export_image_format="JPEG",
+        export_jpeg_quality=88,
         export_apply=False,
     )
-    print("exported", out_path, flush=True)
+    print(f"exported {out_path} ({time.time() - t0:.0f}s)", flush=True)
+    return low, eyes
+
+
+def render_look(folder, objs):
+    """The baked statue in a low, warm sun and a dusk sky, from where the runner stops and from the side."""
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"
+    scene.cycles.samples = 64
+    scene.cycles.use_denoising = True
+    scene.world.use_nodes = True
+    bg = scene.world.node_tree.nodes["Background"]
+    bg.inputs["Color"].default_value = (0.45, 0.4, 0.55, 1)
+    bg.inputs["Strength"].default_value = 0.8
+    sun = bpy.data.lights.new("sun", "SUN")
+    sun.energy = 3.0
+    sun.color = (1.0, 0.72, 0.5)
+    sun_obj = bpy.data.objects.new("sun", sun)
+    bpy.context.collection.objects.link(sun_obj)
+    sun_obj.rotation_euler = (math.radians(75), 0, math.radians(150))
+    body_stub()
+    render_views(folder, head_frame().world((0, 10, 3)), only=("runner", "face", "three_quarter", "overview", "approach"), workbench=False)
+
+
+def main():
+    args = sys.argv[sys.argv.index("--") + 1 :]
+    mode = args[0]
+    bpy.ops.object.select_all(action="SELECT")
+    bpy.ops.object.delete()
+    t0 = time.time()
+    model = build()
+    print(f"built {len(model.steps)} steps in {time.time() - t0:.1f}s", flush=True)
+    if mode == "preview":
+        folder = args[1]
+        voxel = float(args[2]) if len(args) > 2 else 0.14
+        points, quads = model.mesh(voxel)
+        print(f"meshed in {time.time() - t0:.1f}s", flush=True)
+        obj = to_mesh(points, quads, "head")
+        colour_groups(obj, model)
+        print(f"coloured in {time.time() - t0:.1f}s", flush=True)
+        for c in eye_centres():
+            bpy.ops.mesh.primitive_uv_sphere_add(radius=EYE_R, location=tuple(float(v) for v in c), segments=32, ring_count=16)
+            bpy.context.active_object.data.color_attributes.new("group", "FLOAT_COLOR", "POINT")
+        stub = body_stub()
+        stub.data.color_attributes.new("group", "FLOAT_COLOR", "POINT")
+        h = head_frame()
+        render_views(folder, h.world((0, 10, 3)))
+    elif mode == "export":
+        export(args[1], model)
+        if len(args) > 2:
+            render_look(args[2], None)
 
 
 main()

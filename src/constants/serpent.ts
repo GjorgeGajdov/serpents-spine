@@ -3,16 +3,45 @@
  * runs along. One segment of it is built in Blender (tools/blender/serpent.py; its length and radius come with it)
  * and repeated along the serpent's path, bent to it on the GPU.
  *
- * The path winds left and right and rises and dips. It is stone: it never moves, so the same body is there on every
- * run.
+ * The path winds left and right and rises and dips; toward the head the winding dies away and the body sweeps round in
+ * one wide, climbing curve. It is stone: it never moves, so the same body is there on every run.
  */
 
 /** The segment, built by tools/blender/serpent.py. */
 export const SERPENT_FILE = "models/serpent-segment.glb";
-/** The head, built by tools/blender/serpent_head.py. It stands at the end of the run. */
+/**
+ * The head, built by tools/blender/serpent_head.py: the neck rears from the end of the body and turns round, so the
+ * head looks back down the road at the runner. It stands at the end of the run.
+ */
 export const SERPENT_HEAD_FILE = "models/serpent-head.glb";
-/** How far past the end of the run the head's neck is, in metres: the run stops this far short, before its mane. */
-export const SERPENT_HEAD_GAP = 14;
+/**
+ * How far past the end of the run the neck rises, in metres: the run stops this far short, under the head's gaze.
+ * Must match GAZE_GAP in tools/blender/serpent_head.py (the eyes are carved looking there).
+ */
+export const SERPENT_HEAD_GAP = 65;
+/** Past this distance from the camera, in metres, the head is drawn in its lighter version. */
+export const SERPENT_HEAD_FAR = 320;
+/**
+ * How brightly the head's amber eyes glow: from afar, and when the runner reaches the end (rising over the last
+ * SERPENT_EYES_NEAR metres of the run).
+ */
+export const SERPENT_EYES_GLOW = 0.6;
+export const SERPENT_EYES_GLOW_END = 2.2;
+export const SERPENT_EYES_NEAR = 300;
+/** Over the last this many metres of the run the view turns up toward the head's eyes, until it looks into them. */
+export const SERPENT_LOOK_FROM = 90;
+
+/**
+ * The way to the head: the winding dies away over SERPENT_CALM metres, then the body sweeps round in a wide curve to
+ * the left (SERPENT_CURVE_RADIUS metres, turning SERPENT_CURVE_TURN degrees), climbing SERPENT_CURVE_CLIMB metres
+ * as it goes, and runs on straight for SERPENT_FINAL_STRAIGHT metres to where the neck rears. Coming round the curve,
+ * the runner sees the whole serpent and its head rearing; on the straight, the head looks straight at them.
+ */
+export const SERPENT_CALM = 240;
+export const SERPENT_CURVE_RADIUS = 110;
+export const SERPENT_CURVE_TURN = 150;
+export const SERPENT_CURVE_CLIMB = 30;
+export const SERPENT_FINAL_STRAIGHT = 90;
 
 /**
  * The body's shape: waves of different lengths laid over each other, so its winding never repeats in an obvious
