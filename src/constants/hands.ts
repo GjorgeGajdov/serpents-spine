@@ -1,10 +1,11 @@
 /**
- * The player's hands: bare hands with leather bracers and red sleeves, built in Blender (tools/blender/hands.py) and
+ * The player's arms: a MakeHuman man's forearms and hands in a compression top and fingerless running gloves, built in
+ * Blender (tools/blender/arms.py) and
  * posed from code (game/Hands.ts). Distances are metres in the camera's space: x right, y up, z back (so ahead is
  * negative z).
  */
 
-/** The hands, built by tools/blender/hands.py. */
+/** The arms, built by tools/blender/arms.py. */
 export const HANDS_FILE = "models/hands.glb";
 
 /**
@@ -12,8 +13,8 @@ export const HANDS_FILE = "models/hands.glb";
  * below the eyes, and how far ahead. The forearms come up into view from the bottom corners.
  */
 export const HANDS_X = 0.21;
-export const HANDS_Y = -0.2;
-export const HANDS_Z = 0.235;
+export const HANDS_Y = -0.165;
+export const HANDS_Z = 0.29;
 /**
  * The arm swing, a calm jog: how far each hand swings forward and back, and how far it rises as it comes forward
  * (metres). Its rhythm is the stride's (see STEP_RATE): one full swing every two footsteps, each arm at the end of
@@ -25,6 +26,12 @@ export const HANDS_LIFT = 0.03;
 export const HANDS_ROLL = -1.15;
 /** How closed the hands are while running: a relaxed fist (radians a finger joint). */
 export const HANDS_FIST = 1.35;
+/**
+ * The thumb in that fist: how far its base swings in across the palm, and how far its two joints fold, so it lies
+ * across the front of the curled fingers (radians, at a full fist).
+ */
+export const HANDS_THUMB_ACROSS = -0.5;
+export const HANDS_THUMB_FOLD = 0.7;
 /**
  * Balancing: from this much of the way to the end of the dial, the arms go out to the sides and up, palms down,
  * fingers open; this far (metres) at the end.

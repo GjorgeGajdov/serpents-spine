@@ -17,6 +17,8 @@ import {
   HANDS_LIFT,
   HANDS_ROLL,
   HANDS_SWING,
+  HANDS_THUMB_ACROSS,
+  HANDS_THUMB_FOLD,
   HANDS_X,
   HANDS_Y,
   HANDS_Z,
@@ -76,7 +78,8 @@ function smooth(a: number, b: number, x: number): number {
 }
 
 /**
- * The player's hands, from Blender (tools/blender/hands.py): bare hands, leather bracers, red sleeves. They ride
+ * The player's arms, from Blender (tools/blender/arms.py): a MakeHuman man's forearms and hands, in a compression top
+ * and fingerless running gloves. They ride
  * with the camera and are posed from code each frame:
  * - running: a calm jogger's arm swing, the arms alternating forward and back, hands in a relaxed fist
  *   held palms-in, coming up into view from the bottom corners;
@@ -97,6 +100,8 @@ export class Hands {
     HANDS_LIFT,
     HANDS_ROLL,
     HANDS_FIST,
+    HANDS_THUMB_ACROSS,
+    HANDS_THUMB_FOLD,
     HANDS_BRACE_FROM,
     HANDS_BRACE,
   };
@@ -297,12 +302,11 @@ export class Hands {
           );
         }
       }
-      // The thumb rests along the curled index finger, or opens out.
-      const thumb =
-        0.5 * (fist / Math.max(0.01, s.HANDS_FIST)) * (1 - this.flail);
-      this.bend(`thumb_${name}_1`, 0.25 * thumb);
-      this.bend(`thumb_${name}_2`, 0.6 * thumb);
-      this.bend(`thumb_${name}_3`, 0.4 * thumb + 0.1);
+      // The thumb lies across the front of the curled fingers, or opens out.
+      const thumb = (fist / Math.max(0.01, s.HANDS_FIST)) * (1 - this.flail);
+      this.bend(`thumb_${name}_1`, s.HANDS_THUMB_ACROSS * thumb);
+      this.bend(`thumb_${name}_2`, s.HANDS_THUMB_FOLD * thumb);
+      this.bend(`thumb_${name}_3`, 0.7 * s.HANDS_THUMB_FOLD * thumb + 0.1);
     }
   }
 

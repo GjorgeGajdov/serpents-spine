@@ -409,6 +409,20 @@ export const FOLDERS: Folder[] = [
         step: 0.01,
       },
       {
+        key: "HANDS_THUMB_ACROSS",
+        label: "Thumb across the palm",
+        min: -0.5,
+        max: 1.5,
+        step: 0.01,
+      },
+      {
+        key: "HANDS_THUMB_FOLD",
+        label: "Thumb folds",
+        min: -0.5,
+        max: 1.5,
+        step: 0.01,
+      },
+      {
         key: "HANDS_BRACE_FROM",
         label: "Balance arms from",
         min: 0,
