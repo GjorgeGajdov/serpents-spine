@@ -61,3 +61,27 @@ export const HANDS_THUMB_FOLD = 0.95;
  */
 export const HANDS_BRACE_FROM = 0.5;
 export const HANDS_BRACE = 0.14;
+
+/**
+ * Sliding: the eye drops, and the arms tuck down and back toward the body, as a runner's do when the legs go out in front.
+ * They follow how low the runner is (0 to 1), so they go down in the time the eye does and come back as it rises. Where the
+ * wrist is held at the bottom of a slide: out from the middle (HANDS_SLIDE_OUT, added to HANDS_X), how far below the eyes,
+ * how far ahead, and how far the forearm points down from level (radians; negative is down). Lower and further back than
+ * these and the hands are out of the view altogether.
+ */
+export const HANDS_SLIDE_OUT = 0.07;
+export const HANDS_SLIDE_Y = -0.5;
+export const HANDS_SLIDE_Z = 0.12;
+export const HANDS_SLIDE_TILT = -1.2;
+
+/**
+ * Jumping: the arms drive up and out as the runner leaves the ground, float there, hands open, through the arc with a slow,
+ * gentle drift, and come back down for the landing. How far out and up the wrists go (metres, added to HANDS_X and
+ * HANDS_Y), how much they drift (metres) and how fast (radians a second).
+ */
+export const HANDS_JUMP_OUT = 0.16;
+export const HANDS_JUMP_UP = 0.13;
+/** How far back toward the body the wrists are drawn in a jump (metres): they are not pushed ahead of where they run. */
+export const HANDS_JUMP_BACK = 0.03;
+export const HANDS_JUMP_WAVE = 0.06;
+export const HANDS_JUMP_RATE = 9;

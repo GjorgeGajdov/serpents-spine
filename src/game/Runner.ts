@@ -237,6 +237,8 @@ export class Runner {
     crash: -1,
     hidden: false,
     stride: 0,
+    slide: 0,
+    jump: -1,
   };
   /** Which way the fall goes: -1 off the left side, 1 off the right. */
   private fallSide = 1;
@@ -370,6 +372,8 @@ export class Runner {
     // In the blackout of a crash the hands go: they are not there when the world comes back dim.
     h.hidden = this.crashing >= 0.06;
     h.stride = this.stride;
+    h.slide = this.low;
+    h.jump = this.jumping >= 0 ? Math.min(1, this.jumping / s.JUMP_TIME) : -1;
   }
 
   /**
