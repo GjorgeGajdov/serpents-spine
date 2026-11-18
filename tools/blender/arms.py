@@ -13,12 +13,14 @@ cover it and pushed a hair off it, so they hug it and bend with it, as stretch f
 hem at the wrist, and gloves over the hand and the first half of each finger, the fingertips bare, a stretch knit
 on the back and synthetic leather on the palm. Their materials are photo-scanned textures from ambientCG (CC0;
 tools/blender/textures/), tinted dark.
+The skin the clothes hide for good (under the sleeves, under the gloves) is cut away, so the game draws less.
 
 MPFB is a Blender extension (extensions.blender.org, GPL; what it generates is CC0). Run with it installed:
 
     blender -b --python tools/blender/arms.py -- public/models/hands.glb
 
-(not --factory-startup, which turns extensions off).
+(not --factory-startup, which turns extensions off). If MPFB is not in your default Blender, set BLENDER_USER_EXTENSIONS and
+BLENDER_USER_CONFIG to the folders of a Blender profile that has it.
 """
 
 import math
@@ -453,6 +455,70 @@ def dress(body, rig):
     return parts
 
 
+def trim_skin(body, rig):
+    """
+    Drop the skin faces the clothes hide for good: all of the forearm under the sleeve, the whole hand under the glove,
+    and each finger and the thumb as far as its glove reaches (less a few millimetres, so no seam can show). The sleeves
+    and gloves are cut from the skin and skinned the same way, so they cover exactly these faces at every pose. Only
+    faces wholly inside the covered part go, so the bare fingertips and thumb tip keep their skin up to the glove's edge.
+    """
+    bones = set(rig.data.bones.keys())
+    groups = {g.index: g.name for g in body.vertex_groups if g.name in bones}
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    deform = bm.verts.layers.deform.verify()
+    world = body.matrix_world
+    margin = 0.004
+
+    def bone_of(v):
+        best, w = None, 0.0
+        for gi, wt in v[deform].items():
+            if gi in groups and wt > w:
+                best, w = groups[gi], wt
+        return best
+
+    frames = {name: bone_frame(rig, name) for name in bones}
+
+    def along_bone(bone, p):
+        head, axis, length = frames[bone]
+        return (p - head).dot(axis) / length, margin / length
+
+    covered = set()
+    for v in bm.verts:
+        bone = bone_of(v)
+        if bone is None:
+            continue
+        kind = bone.split("_")[0]
+        p = world @ v.co
+        if kind == "forearm":
+            s, m = along_bone(bone, p)
+            hidden = s < SLEEVE_END - m
+        elif kind == "hand":
+            hidden = True
+        else:
+            joint = int(bone.split("_")[2])
+            if kind == "thumb":
+                reach, hidden_joint = 0.5, 2
+            else:
+                reach, hidden_joint = FINGER_COVER, 1
+            if joint < hidden_joint:
+                hidden = True
+            elif joint == hidden_joint:
+                s, m = along_bone(bone, p)
+                hidden = s < reach - m
+            else:
+                hidden = False
+        if hidden:
+            covered.add(v)
+    faces = [f for f in bm.faces if all(v in covered for v in f.verts)]
+    bmesh.ops.delete(bm, geom=faces, context="FACES")
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    before = len(body.data.polygons)
+    bm.to_mesh(body.data)
+    bm.free()
+    print("skin trimmed:", before, "->", len(body.data.polygons), "faces", flush=True)
+
+
 def main():
     out = sys.argv[sys.argv.index("--") + 1]
     for o in list(bpy.data.objects):
@@ -479,6 +545,7 @@ def main():
     MATERIALS["sleeve"] = [textured("sleeve", KNIT, SLEEVE_TINT, 0.0), textured("hem", KNIT, HEM_TINT, 0.0)]
     MATERIALS["glove"] = [textured("glove", KNIT, GLOVE_TINT, 0.0), textured("palm", LEATHER, PALM_TINT, 0.0)]
     parts = [body] + dress(body, rig)
+    trim_skin(body, rig)
 
     # Face the game's way: the body faced -y; turn it round so the arms point +y (the game's -z), the right at +x.
     select_only(rig)
