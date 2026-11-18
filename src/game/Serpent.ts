@@ -14,6 +14,7 @@ import {
   GAP_SLOTS,
   OBSTACLE_BEHIND,
   OBSTACLE_GAP_LENGTH,
+  OBSTACLE_REACH,
   RUN_LENGTH,
   SERPENT_AHEAD,
   SERPENT_ANISOTROPY,
@@ -348,7 +349,12 @@ export class Serpent {
       g++;
     for (let i = 0; i < GAP_SLOTS; i++, g++)
       slots[i] = g < gaps.length ? gaps[g] : -1e6;
-    this.obstacles.update(Math.min(headAt, player + k.SERPENT_AHEAD * 0.98));
+    // Obstacles from just behind the player (the shader cuts them past OBSTACLE_BEHIND; the extra metres are an
+    // obstacle's own length) to the end of the drawn body.
+    this.obstacles.update(
+      player - OBSTACLE_BEHIND - OBSTACLE_REACH,
+      Math.min(headAt, player + k.SERPENT_AHEAD * 0.98),
+    );
     u.serpentHeadAt.value = headAt;
     u.serpentPlayer.value = player;
     u.serpentHaze.value = k.SERPENT_HAZE;

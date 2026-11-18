@@ -89,7 +89,16 @@ export class Obstacles {
   readonly list = layOut();
   /** Where each gap starts, in order: the body's shader cuts these away (Serpent). */
   readonly gaps = this.list.filter((o) => o.kind === "gap").map((o) => o.at);
-  private meshes: { mesh: InstancedMesh; at: number[] }[] = [];
+  private meshes: {
+    mesh: InstancedMesh;
+    at: number[];
+    /** Every instance's matrix and place along the path, in order: the drawn ones are copied to the front. */
+    matrices: Float32Array;
+    places: InstancedBufferAttribute;
+    /** Which instances are in the buffers now: the first, and how many (-1 before the first update). */
+    first: number;
+    count: number;
+  }[] = [];
 
   /** `uniforms` are the body's (Serpent): the same haze, fade and mask. */
   constructor(
@@ -120,13 +129,18 @@ export class Obstacles {
       });
       mesh.instanceMatrix.needsUpdate = true;
       // Each instance's place along the path, for the haze and the fade (the path is not a straight line).
-      part.geometry.setAttribute(
-        "obstacleAt",
-        new InstancedBufferAttribute(new Float32Array(at), 1),
-      );
+      const places = new InstancedBufferAttribute(new Float32Array(at), 1);
+      part.geometry.setAttribute("obstacleAt", places);
       mesh.frustumCulled = false;
       mesh.count = 0;
-      this.meshes.push({ mesh, at });
+      this.meshes.push({
+        mesh,
+        at,
+        matrices: Float32Array.from(mesh.instanceMatrix.array),
+        places,
+        first: -1,
+        count: -1,
+      });
       this.object.add(mesh);
     }
   }
@@ -167,12 +181,30 @@ export class Obstacles {
     material.customProgramCacheKey = () => "obstacle";
   }
 
-  /** Each frame: draw the obstacles up to `until` metres along (the end of the drawn body). */
-  update(until: number) {
-    for (const { mesh, at } of this.meshes) {
-      let n = 0;
-      while (n < at.length && at[n] <= until) n++;
-      mesh.count = n;
+  /**
+   * Each frame: draw only the obstacles from `from` to `until` metres along (a little behind the player, to the end of
+   * the drawn body). The statue never moves, so the buffers are refilled only when that window picks up or drops an
+   * obstacle (every so many metres), not every frame; the ones passed or too far off cost nothing.
+   */
+  update(from: number, until: number) {
+    for (const m of this.meshes) {
+      const { at } = m;
+      let first = 0;
+      while (first < at.length && at[first] < from) first++;
+      let end = first;
+      while (end < at.length && at[end] <= until) end++;
+      const count = end - first;
+      if (first !== m.first || count !== m.count) {
+        m.first = first;
+        m.count = count;
+        m.mesh.instanceMatrix.array.set(
+          m.matrices.subarray(first * 16, end * 16),
+        );
+        (m.places.array as Float32Array).set(at.slice(first, end));
+        m.mesh.instanceMatrix.needsUpdate = true;
+        m.places.needsUpdate = true;
+      }
+      m.mesh.count = count;
     }
   }
 

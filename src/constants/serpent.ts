@@ -74,6 +74,8 @@ export const SERPENT_BEHIND = 8;
  * is not drawn, so without it they would hang in the air (seen when looking back round the last curve).
  */
 export const OBSTACLE_BEHIND = 12;
+/** How far along the path one obstacle reaches past the place it is stood at, in metres (a gap and its iron are 4 m). */
+export const OBSTACLE_REACH = 6;
 /**
  * How far ahead of the player the body is drawn in full, in metres: every sett and kerb a block of its own. Past
  * this the far version is drawn instead (the road a flat strip with the paving baked onto it, the rock with fewer
