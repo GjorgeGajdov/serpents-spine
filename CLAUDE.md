@@ -89,3 +89,19 @@ Follow the layout already there (it follows the author's other games):
   things. Check that Blender is installed before relying on it. Textures: CC0 or cleared for commercial use only.
 - **The test room is gone:** the serpent's body was wanted early (2026-11-15), so pieces are now built and
   tried on the serpent's back (`World.ts`, `Serpent.ts`): HUD, first-person body, run, sprint, dive, hands.
+
+## Ideas agreed but not built yet
+
+Decided direction; none of these is started. Ask which to do next.
+
+- **The ending's collapse:** after the runner stands at the head, the road breaks under them and they fall, ending on a
+  "Thanks for playing" card with a way to run again. Only worth doing if the break and the fall look authentic.
+- **Sunglasses (decided 2026-11-18):** a **G** key toggles them, with a round gold-ringed HUD button above the sound button (M),
+  remembered like the mute (a tap on touch). A tinted shade over the world only, not the HUD; cosmetic, it changes nothing in
+  play. **They come off by themselves when the arrival at the head begins** (when the ending's music starts), easing out over a
+  second or two, so the head and the afterglow are seen as they are; the player's choice is kept for the next run.
+- **A different look for the pause:** instead of only dimming the world, a distinct shade such as black and white, so it reads as
+  "stopped" and is not mistaken for the sunglasses or for the black after a fall. The sunglasses, the pause and the post-fall black
+  must stay clearly different from each other.
+- Both shade ideas share a cost question: made in the tone mapping (free) or by a full-screen layer (one more blended layer on a
+  phone). Settle that once, for both.
