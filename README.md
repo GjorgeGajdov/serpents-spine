@@ -75,11 +75,11 @@ plays, only how much is drawn.
 - **A profile and a level.** At start it picks a profile (phone, tablet, desktop, or a software renderer) from what the browser
   reports. A level from 3 (the full picture) down to 0 then sets what can change at once: how many pixels are drawn, how detailed
   the sea of clouds is, the sun's beams, and how far ahead the serpent is drawn. Desktop starts at the full picture.
-- **What it measures.** The length of recent frames: the median over a short window, compared with a limit for the kind of device.
+- **What it measures.** The length of recent frames: the median over about 90 frames, compared with a limit for the kind of device.
   A few slow frames (a hitch, a tab switch) do not count.
 - **Behind the loading screen.** The real scene is drawn and timed at the starting level, and the level goes down until the frames
-  hold. The result is remembered for a while, so a return visit skips the test.
-- **While you play.** If frames stay slow, the level steps down. After a steady spell it tries the level above again, so a machine
+  hold. The result is remembered for two weeks, so a return visit skips the test.
+- **While you play.** If frames stay slow, the level steps down. After about 20 seconds of smooth play it tries the level above again, so a machine
   that was only busy for a moment is not held back, and backs off if that does not hold.
 
 The numbers (the profiles, the levels and the limits) are in `src/constants/quality.ts`.
