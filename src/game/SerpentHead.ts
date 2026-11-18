@@ -4,25 +4,27 @@ import {
   type Mesh,
   type MeshStandardMaterial,
   type Object3D,
+  type Vector2,
   Vector3,
 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import {
-  SERPENT_ANISOTROPY,
-  SERPENT_HEAD_FAR,
-  SERPENT_HEAD_FILE,
-} from "../constants";
+import { SERPENT_HEAD_FAR, SERPENT_HEAD_FILE } from "../constants";
+import { quality } from "../quality";
 import {
   HEAD_PLACE,
   SERPENT_FRAG_HEAD,
   SERPENT_HAZE_FRAG,
   SERPENT_VERT_HEAD,
 } from "./shaders/serpent";
+import { shrinkTextures } from "./shrinkTextures";
 import type { SerpentFrame } from "./types";
 
 /** Scratch values, so nothing is allocated per frame. */
 const basis = new Matrix4();
 const back = new Vector3();
+/** How far the head reaches from the place it stands at, in metres: it is drawn until all of it has dissolved. */
+const HEAD_REACH = 70;
+
 const frame: SerpentFrame = {
   centre: new Vector3(),
   forward: new Vector3(),
@@ -45,6 +47,11 @@ export class SerpentHead {
   readonly gaze = new Vector3();
   private materials: MeshStandardMaterial[] = [];
   private eyes: MeshStandardMaterial[] = [];
+  /** Wholly dissolved into the haze (not drawn), and left out of the sun's shafts (the weaker devices' mask). */
+  private gone = false;
+  private masked = false;
+  /** Drawn in full for a moment behind the loading screen, so its pictures upload and its shaders compile before the run. */
+  private warming = false;
   private near: Object3D | null = null;
   private far: Object3D | null = null;
   private gazeNode: Object3D | null = null;
@@ -57,6 +64,7 @@ export class SerpentHead {
 
   private async load() {
     const gltf = await new GLTFLoader().loadAsync(SERPENT_HEAD_FILE);
+    await shrinkTextures(gltf.scene, quality.profile.textureScale.head);
     // One material can be shared by several meshes (the near and far head): give each its haze once.
     const done = new Map<MeshStandardMaterial, MeshStandardMaterial>();
     gltf.scene.traverse((o) => {
@@ -68,12 +76,8 @@ export class SerpentHead {
         material = original.clone();
         // The roughness image is grey: it is not a metalness map too.
         material.metalnessMap = null;
-        for (const map of [
-          material.map,
-          material.normalMap,
-          material.roughnessMap,
-        ]) {
-          if (map) map.anisotropy = SERPENT_ANISOTROPY;
+        for (const map of [material.map, material.normalMap]) {
+          if (map) map.anisotropy = quality.profile.anisotropy;
         }
         this.haze(material);
         done.set(original, material);
@@ -129,15 +133,42 @@ export class SerpentHead {
     basis.setPosition(frame.centre);
     this.object.matrix.copy(basis);
     this.object.matrixWorldNeedsUpdate = true;
-    const far = eye.distanceTo(frame.centre) > SERPENT_HEAD_FAR;
+    const distance = eye.distanceTo(frame.centre);
+    const far = distance > SERPENT_HEAD_FAR;
+    // Past the body's far fade the head is wholly dissolved into the haze: draw nothing (the head is some 60 m long).
+    const fadeEnd = (this.uniforms.serpentFade.value as Vector2).y;
+    this.gone = distance - HEAD_REACH > fadeEnd;
+    this.object.visible = this.warming || (!this.gone && !this.masked);
     if (this.near && this.far) {
-      this.near.visible = !far;
-      this.far.visible = far;
+      this.near.visible = this.warming || !far;
+      this.far.visible = this.warming || far;
     }
     for (const m of this.eyes) m.emissiveIntensity = glow;
     if (this.gazeNode)
       this.gaze.copy(this.gazeNode.position).applyMatrix4(basis);
     else this.gaze.copy(frame.centre);
+  }
+
+  /**
+   * Draw the head, near and far, wherever it is and the camera looks, for a few frames while loading: its pictures are
+   * large, and uploaded the first time they are drawn, which would stall the run when the head first came into view.
+   */
+  setWarm(on: boolean) {
+    this.warming = on;
+    this.object.traverse((o) => {
+      o.frustumCulled = !on;
+    });
+    if (on) {
+      if (this.near) this.near.visible = true;
+      if (this.far) this.far.visible = true;
+      this.object.visible = true;
+    }
+  }
+
+  /** Leave the head out of the shafts' mask, or put it back. */
+  setMasked(masked: boolean) {
+    this.masked = masked;
+    this.object.visible = !this.gone && !masked;
   }
 
   dispose() {

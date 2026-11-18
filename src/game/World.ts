@@ -30,9 +30,9 @@ export class World {
     this.scene.environmentIntensity = this.sky.settings.SKY_LIGHT;
   }
 
-  /** For the sun's shafts: everything in the world drawn plain black (it blocks the sun), or as itself. */
-  mask(on: boolean) {
-    this.serpent.setMask(on);
+  /** For the sun's shafts: everything in the world drawn plain black (it blocks the sun), or as itself; `light`: leave out the near things. */
+  mask(on: boolean, light = false) {
+    this.serpent.setMask(on, light);
   }
 
   /** Dev only: show a picture in place of the world, to compare the HUD against a design. */

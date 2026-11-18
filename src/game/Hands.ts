@@ -60,6 +60,18 @@ const SIDES = [
   { name: "R", sign: 1 },
   { name: "L", sign: -1 },
 ] as const;
+
+/** The names of the bones to pose, made once (a name built from a template each frame is garbage each frame). */
+const BONE_KEYS = Object.fromEntries(
+  SIDES.map(({ name }) => [
+    name,
+    {
+      hand: `hand_${name}`,
+      thumb: [1, 2, 3].map((j) => `thumb_${name}_${j}`),
+      fingers: FINGERS.map((f) => [1, 2, 3].map((j) => `${f}_${name}_${j}`)),
+    },
+  ]),
+);
 /** The forearm's length, as built. */
 const FOREARM = 0.3;
 const Z_AXIS = new Vector3(0, 0, 1);
@@ -295,6 +307,7 @@ export class Hands {
 
     for (let i = 0; i < SIDES.length; i++) {
       const { name, sign } = SIDES[i];
+      const keys = BONE_KEYS[name];
       // The swing: the right arm forward as the left goes back. Forward is up into view.
       const swing = Math.sin(phase + (sign > 0 ? 0 : Math.PI));
       const calm = Math.max(0, 1 - 0.7 * this.brace - this.flail - this.splay);
@@ -380,7 +393,7 @@ export class Hands {
 
       // The wrist flexes a little with the swing.
       this.bend(
-        `hand_${name}`,
+        keys.hand,
         0.15 -
           0.12 * swing * reach * calm -
           0.25 * this.flail -
@@ -396,13 +409,14 @@ export class Hands {
       const spread =
         0.05 + 0.12 * this.brace + 0.22 * this.flail + 0.3 * this.splay;
       const still = 1 - this.splay;
-      for (const f of FINGERS) {
+      for (let fi = 0; fi < FINGERS.length; fi++) {
+        const f = FINGERS[fi];
         const own = FINGER_CLOSE[f];
         const twitch = still * 0.04 * Math.sin(seconds * (1.7 + own) + own * 5);
         const open = this.flail * 0.25 * Math.sin(seconds * 11 + own * 3);
         for (let j = 0; j < 3; j++) {
           this.bend(
-            `${f}_${name}_${j + 1}`,
+            keys.fingers[fi][j],
             (fist * own + twitch) * JOINT_SHARE[j] + 0.12 + open,
             j === 0 ? spread : 0,
           );
@@ -411,9 +425,9 @@ export class Hands {
       // The thumb lies across the front of the curled fingers, or opens out.
       const thumb =
         (fist / Math.max(0.01, s.HANDS_FIST)) * (1 - this.flail) * still;
-      this.bend(`thumb_${name}_1`, s.HANDS_THUMB_ACROSS * thumb);
-      this.bend(`thumb_${name}_2`, s.HANDS_THUMB_FOLD * thumb);
-      this.bend(`thumb_${name}_3`, 0.7 * s.HANDS_THUMB_FOLD * thumb + 0.1);
+      this.bend(keys.thumb[0], s.HANDS_THUMB_ACROSS * thumb);
+      this.bend(keys.thumb[1], s.HANDS_THUMB_FOLD * thumb);
+      this.bend(keys.thumb[2], 0.7 * s.HANDS_THUMB_FOLD * thumb + 0.1);
     }
   }
 

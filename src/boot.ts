@@ -25,3 +25,16 @@ export function bootDone(then: () => void): void {
     setTimeout(() => boot.remove(), BOOT_FADE_MS);
   }, wait);
 }
+
+/** Change the loading screen's one line (it fades out and in), and show whether the game is being tuned to the device. */
+export function bootLine(text: string, tuning: boolean): void {
+  const boot = document.getElementById("boot");
+  const line = document.getElementById("boot-line");
+  boot?.classList.toggle("tuning", tuning);
+  if (!line || line.textContent === text) return;
+  line.classList.add("swap");
+  setTimeout(() => {
+    line.textContent = text;
+    line.classList.remove("swap");
+  }, 250);
+}

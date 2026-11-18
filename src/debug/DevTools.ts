@@ -57,7 +57,13 @@ export class DevTools {
     reset: () => this.resetAll(),
     close: () => this.close(),
   };
-  private perf = { fps: 0, frameMs: 0, drawCalls: 0, triangles: 0 };
+  private perf = {
+    fps: 0,
+    frameMs: 0,
+    drawCalls: 0,
+    triangles: 0,
+    quality: "",
+  };
   private frames = 0;
   private since = 0;
 
@@ -111,6 +117,7 @@ export class DevTools {
       this.perf.frameMs = Number((elapsed / this.frames).toFixed(1));
       this.perf.drawCalls = info.render.calls;
       this.perf.triangles = info.render.triangles;
+      this.perf.quality = this.target.qualityText;
       this.frames = 0;
       this.since = now;
     }
@@ -127,6 +134,7 @@ export class DevTools {
       .listen();
     folder.add(target, "pixelRatio", 0.5, 2, 0.25).name("Pixel ratio");
     folder.add(target, "rebakeSky").name("Bake the sky again");
+    folder.add(this.perf, "quality").name("Quality").listen().disable();
     folder.add(this.perf, "fps").name("Frames a second").listen().disable();
     folder.add(this.perf, "frameMs").name("Frame (ms)").listen().disable();
     folder.add(this.perf, "drawCalls").name("Draw calls").listen().disable();

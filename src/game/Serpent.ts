@@ -17,7 +17,6 @@ import {
   OBSTACLE_REACH,
   RUN_LENGTH,
   SERPENT_AHEAD,
-  SERPENT_ANISOTROPY,
   SERPENT_BEHIND,
   SERPENT_CALM,
   SERPENT_CURVE_CLIMB,
@@ -42,6 +41,8 @@ import {
   SERPENT_WIGGLE,
   SERPENT_WIGGLE_WAVE,
 } from "../constants";
+import type { Level } from "../constants";
+import { quality } from "../quality";
 import { Obstacles } from "./Obstacles";
 import { SerpentHead } from "./SerpentHead";
 import {
@@ -52,6 +53,7 @@ import {
   SERPENT_PLACE,
   SERPENT_VERT_HEAD,
 } from "./shaders/serpent";
+import { shrinkTextures } from "./shrinkTextures";
 import type { SerpentFrame } from "./types";
 
 /** The most segments that can be drawn at once (64 km of body: far more than is ever on screen). */
@@ -161,6 +163,7 @@ export class Serpent {
 
   private async load() {
     const gltf = await new GLTFLoader().loadAsync(SERPENT_FILE);
+    await shrinkTextures(gltf.scene, quality.profile.textureScale.body);
     const parts: Mesh[] = [];
     gltf.scene.traverse((o) => {
       if ((o as Mesh).isMesh) parts.push(o as Mesh);
@@ -171,14 +174,11 @@ export class Serpent {
       if (extras.length) this.length = extras.length;
       if (extras.radius) this.radius = extras.radius;
       const material = (part.material as MeshStandardMaterial).clone();
-      // The roughness image is grey: it is not a metalness map too.
+      // The roughness image is grey: it is not a metalness map too (and it is left unsharpened below: grey has no detail
+      // to lose at a low angle).
       material.metalnessMap = null;
-      for (const map of [
-        material.map,
-        material.normalMap,
-        material.roughnessMap,
-      ]) {
-        if (map) map.anisotropy = SERPENT_ANISOTROPY;
+      for (const map of [material.map, material.normalMap]) {
+        if (map) map.anisotropy = quality.profile.anisotropy;
       }
       const far = part.name.endsWith("_far");
       this.bend(
@@ -308,7 +308,8 @@ export class Serpent {
       first +
         Math.min(
           CAPACITY,
-          Math.ceil((k.SERPENT_BEHIND + k.SERPENT_AHEAD) / this.length) + 2,
+          Math.ceil((k.SERPENT_BEHIND + k.SERPENT_AHEAD * 0.98) / this.length) +
+            1,
         ),
       Math.floor(headAt / this.length),
     );
@@ -380,9 +381,27 @@ export class Serpent {
     );
   }
 
-  /** For the sun's shafts: draw the body as plain black (it blocks the sun's light), or as itself. */
-  setMask(on: boolean) {
+  /** Draw the head in full for a moment (see SerpentHead.setWarm). */
+  warm(on: boolean) {
+    this.head.setWarm(on);
+  }
+
+  /** Apply a quality level (see constants/quality.ts): how far ahead the body is drawn, and how far in full stone. */
+  setLevel(level: Level) {
+    this.settings.SERPENT_AHEAD = level.ahead;
+    this.settings.SERPENT_NEAR = level.near;
+  }
+
+  /**
+   * For the sun's shafts: draw the body as plain black (it blocks the sun's light), or as itself. With `light`, the
+   * near stones and the head are left out of the mask altogether (the shafts of a weaker device): only the far body
+   * and the obstacles block the beams, which at a quarter of the screen's size is hardly different.
+   */
+  setMask(on: boolean, light = false) {
     this.uniforms.serpentMask.value = on ? 1 : 0;
+    const hide = on && light;
+    for (const mesh of this.near) mesh.visible = !hide;
+    this.head.setMasked(hide);
   }
 
   dispose() {

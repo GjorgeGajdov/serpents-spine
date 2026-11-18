@@ -12,4 +12,6 @@ export const en = {
   "pause.title": "Paused",
   "pause.resume": "Resume",
   "rotate.hint": "Turn your phone sideways to play",
+  "boot.tuning": "Tuning the game to your device",
+  "boot.ready": "Ready for your run",
 } as const;

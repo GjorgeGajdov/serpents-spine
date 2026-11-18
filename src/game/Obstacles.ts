@@ -1,4 +1,5 @@
 import {
+  FrontSide,
   Group,
   InstancedBufferAttribute,
   InstancedMesh,
@@ -18,12 +19,14 @@ import {
   RUN_LENGTH,
   SERPENT_SEGMENT,
 } from "../constants";
+import { quality } from "../quality";
 import {
   OBSTACLE_PLACE,
   SERPENT_FRAG_HEAD,
   SERPENT_HAZE_FRAG,
   SERPENT_VERT_HEAD,
 } from "./shaders/serpent";
+import { shrinkTextures } from "./shrinkTextures";
 import type { SerpentFrame } from "./types";
 
 /** The kinds of obstacle: a ring to slide under, a gap in the body to jump. */
@@ -110,6 +113,7 @@ export class Obstacles {
 
   private async load(place: (s: number, out: SerpentFrame) => void) {
     const gltf = await new GLTFLoader().loadAsync(OBSTACLES_FILE);
+    await shrinkTextures(gltf.scene, quality.profile.textureScale.obstacles);
     const parts: Mesh[] = [];
     gltf.scene.traverse((o) => {
       if ((o as Mesh).isMesh) parts.push(o as Mesh);
@@ -118,6 +122,14 @@ export class Obstacles {
       const at = this.placesOf(part.name);
       if (at.length === 0) continue;
       const material = (part.material as MeshStandardMaterial).clone();
+      // These parts are closed solids: their back faces are never seen, so they are not drawn (the gap faces are open
+      // shells, seen from both sides).
+      if (
+        part.name === "rib_ring" ||
+        part.name === "rib_setts" ||
+        part.name === "gap_iron"
+      )
+        material.side = FrontSide;
       this.haze(material);
       const mesh = new InstancedMesh(part.geometry, material, at.length);
       at.forEach((s, i) => {

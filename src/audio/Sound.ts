@@ -36,6 +36,13 @@ export class Sound {
     this.master.connect(this.context.destination);
     for (const event of ["keydown", "pointerdown", "touchstart", "touchend"])
       window.addEventListener(event, this.wake, { passive: true });
+  }
+
+  /**
+   * Fetch and decode the sound effects. Called once the models are in (not at the start): the sounds and the models
+   * would share a slow connection, and the run can begin without them.
+   */
+  start() {
     // A sound that fails to load is left out: the game plays on without it.
     this.load().catch((error) =>
       console.warn("Sound effects did not load", error),
@@ -66,6 +73,21 @@ export class Sound {
         this.takes.set(sound, buffers);
       }),
     );
+  }
+
+  /** The audio goes quiet while the page is hidden (a phone in the background), and wakes with it. */
+  private suspended = false;
+
+  suspend() {
+    if (this.context.state !== "running") return;
+    this.suspended = true;
+    void this.context.suspend();
+  }
+
+  resume() {
+    if (!this.suspended) return;
+    this.suspended = false;
+    void this.context.resume();
   }
 
   /** Silence everything, or let it be heard again. */

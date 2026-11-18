@@ -54,6 +54,33 @@
         text-transform: uppercase;
         color: rgba(236, 217, 176, 0.62);
       }
+      #boot p {
+        transition: opacity 0.25s ease;
+      }
+      #boot p.swap {
+        opacity: 0;
+      }
+      /* While the game is being tuned to the device the ring round the serpent breathes. */
+      #boot.tuning .emblem circle {
+        animation: boot-breathe 1.4s ease-in-out infinite;
+        transform-origin: 24px 24px;
+      }
+      @keyframes boot-breathe {
+        0%,
+        100% {
+          stroke-opacity: 0.3;
+          transform: scale(1);
+        }
+        50% {
+          stroke-opacity: 0.95;
+          transform: scale(1.06);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #boot.tuning .emblem circle {
+          animation: none;
+        }
+      }
       #boot .bar {
         position: relative;
         width: min(300px, 56vw);
@@ -130,7 +157,7 @@
         <path d="M39 11.6 l4.6 4.6 -4.6 4.6 -4.6 -4.6z" fill="#e84832" />
       </svg>
       <h1>Serpent's Spine</h1>
-      <p>Reach the serpent's head</p>
+      <p id="boot-line">Reach the serpent's head</p>
       <div class="bar"><i id="boot-fill"></i></div>
     </div>
     <!-- A phone, turning on its side: shown on a touch screen held upright. Its line is filled in from the game's

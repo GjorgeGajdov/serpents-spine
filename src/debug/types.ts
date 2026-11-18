@@ -21,4 +21,6 @@ export interface DevTarget {
   distance: number;
   /** The drawing buffer's pixels per CSS pixel. */
   pixelRatio: number;
+  /** The device profile and level the game is drawing at, and how it was chosen (read only). */
+  readonly qualityText: string;
 }

@@ -8,7 +8,7 @@ import {
   WebGLRenderer,
 } from "three";
 import { Sound } from "../audio/Sound";
-import { bootDone, bootProgress } from "../boot";
+import { bootDone, bootLine, bootProgress } from "../boot";
 import {
   BREATH_FAST,
   BREATH_HELD,
@@ -20,6 +20,7 @@ import {
   FOOTSTEP_VOLUME_SPREAD,
   JUMP_EFFORT_SPREAD,
   JUMP_EFFORT_VOLUME,
+  LEVELS,
   MUTE_KEY,
   MUTE_STORAGE,
   OBSTACLE_GAP_LENGTH,
@@ -51,6 +52,7 @@ import type { DevTarget } from "../debug/types";
 import { Hud } from "../hud/Hud";
 import type { HudTexts } from "../hud/types";
 import { t } from "../i18n";
+import { Calibrator, Governor, quality, rememberLevel } from "../quality";
 import { watchRotation } from "../rotate";
 import { Sky } from "../sky/Sky";
 import { Hands } from "./Hands";
@@ -60,6 +62,11 @@ import { Runner } from "./Runner";
 import { Touch, isTouchScreen } from "./Touch";
 import { World } from "./World";
 import { run } from "./run";
+
+/** How many frames the HUD and the head are warmed for behind the loading screen. */
+const WARM_FRAMES = 3;
+/** How many frames the "ready" line stays on the loading screen after the device is tuned (about half a second). */
+const READY_HOLD_FRAMES = 30;
 
 /** Scratch, so nothing is allocated per frame. */
 const lookDir = new Vector3();
@@ -101,7 +108,13 @@ function hudTexts(): HudTexts {
 export class Game {
   /** The game's own tunable numbers, named for their constants (the dev tools change them while it runs). */
   readonly settings = { EXPOSURE, EXPOSURE_END };
-  private renderer = new WebGLRenderer({ antialias: true });
+  // Chosen at the start from the device (quality/): edge smoothing cannot change later. The canvas is opaque (the sky
+  // covers every pixel), and a computer with two graphics cards is asked for the stronger one.
+  private renderer = new WebGLRenderer({
+    antialias: quality.profile.antialias,
+    alpha: false,
+    powerPreference: "high-performance",
+  });
   /** Far enough to see the serpent's body stretch away ahead of the player. */
   private camera = new PerspectiveCamera(70, 1, 0.1, 2000);
   private sky = new Sky();
@@ -121,8 +134,34 @@ export class Game {
   private rest = 0;
   private heardWallHits = 0;
   private heardCrashLands = 0;
+  /** How much is drawn (see constants/quality.ts): the level the game is at, which the governor steps down if slow. */
+  private level = quality.startLevel;
+  private governor = new Governor(
+    quality.startLevel,
+    (level) => this.setLevel(level),
+    quality.profile.governMs,
+    quality.ceiling,
+    (level) => rememberLevel(level),
+  );
+  /** Dev only: a pixel ratio set in the dev tools, which the level's pixel ceiling leaves alone. */
+  private ratioOverride: number | null = null;
+  /** The window changed size since the last frame: lay out again, once, in the next frame. */
+  private resizePending = false;
+  /** Something changed that a paused run must draw once more (the pause itself, a resize). */
+  private dirty = true;
+  /** Frames the HUD and the head are drawn behind the loading screen before the run (first draws are slow). */
+  private warmFrames = 0;
+  private warming = false;
+  /** Measuring the device behind the loading screen (see Calibrator), and the frames the "ready" line is held for. */
+  private calibrator: Calibrator | null = null;
+  private calibrated = quality.calibrated;
+  private readyHold = 0;
+  private lastRatio = 0;
+  private lastWidth = 0;
+  private lastHeight = 0;
   private input = new Input((key, down) => {
     this.hud.setKey(key, down);
+    this.dirty = true;
     if (!down) return;
     if (key === MUTE_KEY) this.setMuted(!this.muted);
     else if (this.paused && RESUME_KEYS.includes(key)) this.setPaused(false);
@@ -169,13 +208,8 @@ export class Game {
     this.camera.rotation.order = "YXZ";
     // The world and the sky are drawn in units of light and tone mapped like a camera; the HUD's shaders opt out.
     this.renderer.toneMapping = ACESFilmicToneMapping;
-    // A phone draws fewer pixels than a desktop, to keep its frame rate.
-    this.renderer.setPixelRatio(
-      Math.min(
-        window.devicePixelRatio,
-        this.touchScreen ? TOUCH_PIXEL_RATIO : 2,
-      ),
-    );
+    // How much is drawn: the level's limits (pixels, sea steps, shafts, draw distance); resize() works the pixels out.
+    this.applyLevel();
     host.appendChild(this.renderer.domElement);
     // The cursor turns the head, so it is not drawn over the game. Dev builds keep it, for the dev tools.
     this.renderer.domElement.style.cursor = this.cursor;
@@ -203,9 +237,12 @@ export class Game {
         this.upright = upright;
       });
     }
-    window.addEventListener("resize", this.resize);
+    window.addEventListener("resize", this.onResize);
     // Leaving the window (another tab or app) pauses the run, so it never runs on unseen.
     window.addEventListener("blur", this.onBlur);
+    // Mobile browsers do not always report a blur when the player switches app: a hidden page pauses, and is silent.
+    document.addEventListener("visibilitychange", this.onVisibility);
+    window.addEventListener("pagehide", this.onBlur);
     if (__DEBUG__) {
       this.applyDebugOptions();
       // Loaded on its own, and only in dev builds: production builds leave it out entirely.
@@ -228,11 +265,12 @@ export class Game {
     this.camera.add(this.hands.object);
     Promise.all([this.world.ready, this.hands.ready]).then(() => {
       this.worldReady = true;
+      this.sound.start();
     });
   }
 
   /** While loading, each frame: bake the next piece of the sky, and start the run once everything is ready. */
-  private load() {
+  private load(frameMs: number) {
     if (!this.sky.baked) {
       this.sky.bake(this.renderer);
       bootProgress(0.3 + 0.6 * this.sky.progress);
@@ -241,6 +279,45 @@ export class Game {
       return;
     }
     if (!this.hudReady || !this.worldReady) return;
+    // A few frames with the HUD and the head drawn behind the loading screen: their first draws (compiling, uploading the
+    // head's large pictures) would otherwise stall the first frames of the run.
+    if (this.warmFrames < WARM_FRAMES) {
+      this.warmFrames++;
+      this.warming = true;
+      this.world.serpent.warm(true);
+      return;
+    }
+    this.warming = false;
+    this.world.serpent.warm(false);
+    // Measure the device: the real scene is drawn behind the loading screen at the level the profile starts at, and the
+    // level goes down until the frames hold (see Calibrator). A recent result for this device skips it. Not while a dev
+    // option holds the run still (the picture must not depend on the machine).
+    if (!this.calibrated && !this.held) {
+      this.calibrated = true;
+      this.calibrator = new Calibrator(
+        this.level,
+        (level) => this.setLevel(level),
+        quality.profile.calibrateMs,
+      );
+      bootLine(t("boot.tuning"), true);
+    }
+    if (this.calibrator) {
+      this.calibrator.frame(frameMs);
+      bootProgress(0.9 + 0.09 * this.calibrator.progress);
+      if (!this.calibrator.done) return;
+      // Settled: keep the level, tell the governor where it stands, and hold the "ready" line for a moment.
+      this.setLevel(this.calibrator.level);
+      rememberLevel(this.level);
+      this.governor.reset(this.level);
+      this.calibrator = null;
+      this.readyHold = READY_HOLD_FRAMES;
+      bootLine(t("boot.ready"), false);
+      return;
+    }
+    if (this.readyHold > 0) {
+      this.readyHold--;
+      return;
+    }
     this.started = true;
     // One frame with everything in place, so the run never appears half drawn.
     requestAnimationFrame(() =>
@@ -306,41 +383,105 @@ export class Game {
         run.distance = distance;
         game.runner.travelled = distance * game.runner.settings.RUN_LENGTH;
       },
+      get qualityText() {
+        return `${quality.name}, level ${game.level}`;
+      },
       get pixelRatio() {
         return game.renderer.getPixelRatio();
       },
       set pixelRatio(ratio: number) {
-        game.renderer.setPixelRatio(ratio);
+        game.ratioOverride = ratio;
         game.resize();
       },
     };
   }
 
+  /** Put the current level's limits to work on the parts that draw. */
+  private applyLevel() {
+    const level = LEVELS[this.level];
+    this.world.serpent.setLevel(level);
+    this.sky.setLevel(level);
+  }
+
+  /** Draw less: the frame rate was too low for the level the game was at (see Governor). */
+  private setLevel(level: number) {
+    if (level === this.level) return;
+    this.level = level;
+    this.applyLevel();
+    // The pixel ceiling changed with the level.
+    this.resize();
+    if (__DEBUG__) console.info(`Quality level ${level}`);
+  }
+
+  /**
+   * Fit the canvas to the window. The picture is drawn at no more pixels than the level allows (the canvas is stretched
+   * to the window by CSS), however big the window or sharp the screen: a ratio of device pixels to CSS pixels of at most
+   * 2 (1.25 on a touch screen), and lowered further so that width x height x ratio squared stays within the level's
+   * `maxPixels`. The HUD is laid out again only if the size or the ratio really changed.
+   */
   private resize = () => {
     const w = this.host.clientWidth;
     const h = this.host.clientHeight;
+    const cap = this.touchScreen ? TOUCH_PIXEL_RATIO : 2;
+    let ratio = Math.min(window.devicePixelRatio, cap);
+    const most = LEVELS[this.level].maxPixels;
+    if (w * h * ratio * ratio > most) ratio = Math.sqrt(most / (w * h));
+    if (this.ratioOverride !== null) ratio = this.ratioOverride;
+    this.dirty = true;
+    if (
+      w === this.lastWidth &&
+      h === this.lastHeight &&
+      ratio === this.lastRatio
+    )
+      return;
+    this.lastWidth = w;
+    this.lastHeight = h;
+    this.lastRatio = ratio;
+    this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(w, h);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
-    this.heightPx = h * this.renderer.getPixelRatio();
-    this.sky.setSize(w * this.renderer.getPixelRatio(), this.heightPx);
-    this.hud.resize(w, h, this.renderer.getPixelRatio());
+    this.heightPx = h * ratio;
+    this.sky.setSize(w * ratio, this.heightPx);
+    this.hud.resize(w, h, ratio);
+  };
+
+  /** A window's resize event: the work is done once, in the next frame, however many events come (a phone's address bar). */
+  private onResize = () => {
+    this.resizePending = true;
   };
 
   private frame = (now: number) => {
+    // The window changed size: lay out again, once, however many events came.
+    if (this.resizePending) {
+      this.resizePending = false;
+      this.resize();
+    }
     // A paused run stands still; a held one (dev) stands still in time as well.
     const realDt = Math.min((now - this.last) / 1000, 0.1);
     const frameDt = this.paused ? 0 : realDt;
     this.clock += frameDt;
     const dt = this.held ? 0 : frameDt;
     const time = this.held ? 0 : this.clock;
+    const frameMs = now - this.last;
     this.last = now;
     const playing = run.screen === "playing";
     // A touch screen held upright waits, paused, until it is turned sideways and tapped.
     if (this.upright && playing && !this.paused) this.setPaused(true);
     this.touch?.update(now);
     const running = playing && !this.paused;
-    if (!this.started) this.load();
+    // The governor reads how long frames take, while the game is really being played and in view.
+    this.governor.frame(frameMs, running && !this.held && !document.hidden);
+    // A paused run is a still picture: once it has been drawn (with the dimming and the pause card) nothing changes, so
+    // it is not drawn again until something does (a resize, the sound button, a key). It saves a phone's battery.
+    if (this.paused && this.started && !this.dirty) {
+      this.wind(false);
+      this.breath(false, 0);
+      this.raf = requestAnimationFrame(this.frame);
+      return;
+    }
+    if (this.paused) this.dirty = false;
+    if (!this.started) this.load(frameMs);
     // While playing, the sky keeps baking what it needs as the sun sinks, a thin piece a frame.
     else this.sky.bake(this.renderer);
     if (!this.showingDesign) {
@@ -378,11 +519,16 @@ export class Game {
 
     this.renderer.clear();
     this.renderer.render(this.world.scene, this.camera);
-    this.sky.drawShafts(this.renderer, this.world.scene, this.camera, (on) => {
-      this.world.mask(on);
-      this.hands.setMask(on);
-    });
-    this.hud.setVisible(playing);
+    this.sky.drawShafts(
+      this.renderer,
+      this.world.scene,
+      this.camera,
+      (on, light) => {
+        this.world.mask(on, light);
+        this.hands.setMask(on);
+      },
+    );
+    this.hud.setVisible(playing || this.warming || this.calibrator !== null);
     this.hud.update(
       run.distance,
       run.speed,
@@ -398,10 +544,20 @@ export class Game {
   private setPaused(paused: boolean) {
     if (paused && run.screen !== "playing") return;
     this.paused = paused;
+    this.dirty = true;
     this.hud.setPaused(paused);
   }
 
   private onBlur = () => this.setPaused(true);
+
+  private onVisibility = () => {
+    if (document.hidden) {
+      this.setPaused(true);
+      this.sound.suspend();
+    } else {
+      this.sound.resume();
+    }
+  };
 
   /**
    * Over the last stretch of the run, the view turns up toward the serpent's eyes, until at the end it looks into
@@ -428,6 +584,7 @@ export class Game {
   /** Mute or unmute the sound, show it on the button, and remember it for next time. */
   private setMuted(muted: boolean) {
     this.muted = muted;
+    this.dirty = true;
     this.sound.setMuted(muted);
     this.hud.setMuted(muted);
     try {
@@ -579,8 +736,10 @@ export class Game {
       "pointermove",
       this.onPointerMove,
     );
-    window.removeEventListener("resize", this.resize);
+    window.removeEventListener("resize", this.onResize);
     window.removeEventListener("blur", this.onBlur);
+    document.removeEventListener("visibilitychange", this.onVisibility);
+    window.removeEventListener("pagehide", this.onBlur);
     this.touch?.dispose();
     this.unwatchRotation?.();
     this.input.dispose();
