@@ -1,17 +1,17 @@
 // Imports the game's sounds into public/sfx/<sound>/, ready to play, and lists them in public/sfx/manifest.json.
+// See scripts/README.md for where the source recordings come from.
 //
-//   node scripts/import-sfx.mjs [library folder]
+//   node scripts/import-sfx.mjs <folder of generated takes>
+//   SONNISS=<unpacked Sonniss folder> FFMPEG=<ffmpeg, if not on the path>   (for the recordings and the loops)
 //
-// - Short effects come from Audio Studio's library (the owner's local Stable Audio 3 tool; it defaults to
-//   ../audio-studio/library/serpents-spine, job audio-studio/jobs/serpents-spine-sfx.json): each take trimmed to the
-//   sound itself, mono, levelled and faded out; takes that came out silent, or with more than one hit, are left out.
-// - Hits come from the Sonniss bundle too: each hit in a recording of several becomes a take of its own, cut to the
-//   hit, mono, levelled and faded out (hitting a gap's far face; a jump's effort, the sharp exhales of the same
-//   panting the breath loop is cut from, so it is one voice).
+// - Short effects (the footsteps) are generated takes in <folder>/<sound>/*.wav: each take trimmed to the sound itself,
+//   mono, levelled and faded out; takes that came out silent, or with more than one hit, are left out.
+// - Hits come from the Sonniss recordings: each hit in a recording of several becomes a take of its own, cut to the hit,
+//   mono, levelled and faded out (hitting a gap's far face; a jump's effort, the sharp exhales of the same panting the
+//   breath loop is cut from, so it is one voice).
 // - Cuts (the slide) take stretches of recordings (mixed, if there are several) as takes of their own.
-// - Loops (the wind) come from the Sonniss GDC 2026 bundle (royalty-free, commercial, no attribution; set SONNISS to
-//   its unpacked folder): the steadiest stretch of the recording, its end crossfaded into its start so it loops
-//   without a seam, levelled and encoded to MP3. That step needs ffmpeg: Dust to Life's ffmpeg-static, or set FFMPEG.
+// - Loops (the wind) are cut from a Sonniss recording: the steadiest stretch, its end crossfaded into its start so it
+//   loops without a seam, levelled and encoded to MP3. That step needs ffmpeg.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -26,9 +26,13 @@ const PEAK = 0.63;
 /** A take starts where it first reaches this share of its peak; a second hit is a later rise past it after a lull. */
 const ONSET = 0.2;
 
-const library = path.resolve(
-  process.argv[2] ?? "../audio-studio/library/serpents-spine",
-);
+if (!process.argv[2]) {
+  console.error(
+    "usage: node scripts/import-sfx.mjs <folder of generated takes>",
+  );
+  process.exit(1);
+}
+const library = path.resolve(process.argv[2]);
 const out = path.resolve("public/sfx");
 
 function readWav(file) {
@@ -227,12 +231,8 @@ const CUTS = {
     ],
   },
 };
-const sonniss = path.resolve(
-  process.env.SONNISS ?? "../../ideas/Dust to Life/Sonniss",
-);
-const ffmpeg = path.resolve(
-  process.env.FFMPEG ?? "../dust-to-life/node_modules/ffmpeg-static/ffmpeg.exe",
-);
+const sonniss = process.env.SONNISS ? path.resolve(process.env.SONNISS) : "";
+const ffmpeg = process.env.FFMPEG ?? "ffmpeg";
 
 function ff(args) {
   const r = spawnSync(
@@ -243,7 +243,11 @@ function ff(args) {
   if (r.status !== 0) throw new Error(`ffmpeg failed: ${r.stderr}`);
 }
 
-if (!fs.existsSync(ffmpeg) || !fs.existsSync(sonniss)) {
+if (
+  !sonniss ||
+  !fs.existsSync(sonniss) ||
+  spawnSync(ffmpeg, ["-version"]).status !== 0
+) {
   console.log(
     "loops skipped: ffmpeg or the Sonniss folder not found (set FFMPEG and SONNISS)",
   );

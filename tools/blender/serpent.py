@@ -4,7 +4,7 @@ The serpent is an ancient stone statue hanging in the sky, colossal: the player 
 paved road. The game repeats this segment along the serpent's path and bends it to the path on the GPU
 (src/game/Serpent.ts), so the segment is built straight and made to tile: its two ends match exactly.
 
-Everything is real geometry, in the way of the stone in the owner's other game (Unwielded's tools/blender):
+Everything is real geometry, in the way of the stone in the author's other game (Unwielded):
 - serpent_paving: the road's setts, small, roughly squared stones (30 to 60 cm) like an old cobbled road's, each its
   own block with a flat top, a worn, rounded edge and knocked-off corners, a little tilted, in rows that wander, with
   the joints filled nearly to the top; and rough kerb stones along both edges of the road.

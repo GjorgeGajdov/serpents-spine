@@ -440,7 +440,7 @@ def gap_edge(name, y_cut, facing, rng):
         p = Vector((RADIUS * math.sin(theta), facing * rng.uniform(-0.05, 0.25), RADIUS * math.cos(theta) + size * 0.2))
         made = bmesh.ops.create_icosphere(bm, subdivisions=1, radius=size)
         stretch = Vector((rng.uniform(0.9, 1.3), rng.uniform(0.8, 1.2), 0.55))
-        # Broken flat on a few sides, like the stones in Unwielded's rocks.py: whatever sticks out past a plane is
+        # Broken flat on a few sides, like the stones in the author's other game (Unwielded): whatever sticks out past a plane is
         # pushed back onto it.
         cuts = [Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-0.3, 1))).normalized() for _ in range(3)]
         for v in made["verts"]:

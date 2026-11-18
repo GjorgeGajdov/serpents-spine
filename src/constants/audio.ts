@@ -1,5 +1,5 @@
 /**
- * Sound. Effects are generated with Stable Audio 3 (the owner's local Audio Studio), the wind comes from the Sonniss
+ * Sound. Effects are generated with Stable Audio 3 (see scripts/README.md), the wind comes from the Sonniss
  * GDC 2026 bundle; scripts/import-sfx.mjs brings them into public/sfx/, listed in its manifest.
  */
 

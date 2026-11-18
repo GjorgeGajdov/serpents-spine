@@ -19,6 +19,10 @@ Draw calls, lights and pixels cost more in a browser than triangles do.
 - **Nothing is allocated in an update:** no `new Vector3`, `Color`, array or object, no `filter`, `map` or spread on a list
   each frame. Use a scratch value at the top of the file and mutate in place.
 - **Cap the pixel ratio** (`Math.min(devicePixelRatio, 2)`) and keep a Graphics quality setting that lowers it.
+- **Quality levels** (`src/constants/quality.ts`, `src/quality/`): a new draw that is not cheap needs a level that turns it down or
+  off (pixels, steps, an effect), and a new model's pictures go through `shrinkTextures` with a size per device profile. The
+  device is measured behind the loading screen and watched while it runs; nothing here may change how the game plays.
+- **The world's shaders** keep to the body's haze and mask rules, and avoid `discard` (it turns off early depth testing on phone GPUs).
 - **Textures are most of a model's size.** Keep them small, share them, and use CC0 or cleared-for-commercial-use only.
 - **Models:** pick Blender or three.js first and say which (see `CLAUDE.md`). Mind triangle and draw-call budgets.
 - **The HUD** (`src/hud/`, drawn by three.js):

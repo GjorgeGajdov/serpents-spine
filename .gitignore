@@ -13,3 +13,7 @@ dist
 
 # Design specs and reference mockups stay local, never committed
 specs/
+
+# Python caches (the Blender scripts)
+__pycache__/
+*.pyc
