@@ -4,6 +4,8 @@ import { MASTER_VOLUME, SFX_MANIFEST } from "../constants";
 export interface PlayOptions {
   volume: number;
   rate: number;
+  /** Cut everything above this pitch (Hz), to take the hiss out of a recording. */
+  lowpass?: number;
 }
 
 /**
@@ -116,8 +118,35 @@ export class Sound {
     source.playbackRate.value = options.rate;
     const gain = this.context.createGain();
     gain.gain.value = options.volume;
-    source.connect(gain).connect(this.master);
+    if (options.lowpass) {
+      const filter = this.context.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.value = options.lowpass;
+      source.connect(filter).connect(gain).connect(this.master);
+    } else {
+      source.connect(gain).connect(this.master);
+    }
     source.start();
+  }
+
+  /**
+   * A clean low thump, made here (no recording, so no noise): a sine dropping from `from` to `to` Hz over `drop`
+   * seconds, struck at once and dying away over `length` seconds.
+   */
+  thump(volume: number, from = 95, to = 34, drop = 0.28, length = 0.6) {
+    if (this.context.state !== "running") return;
+    const now = this.context.currentTime;
+    const osc = this.context.createOscillator();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(from, now);
+    osc.frequency.exponentialRampToValueAtTime(to, now + drop);
+    const gain = this.context.createGain();
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(volume, now + 0.006);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + length);
+    osc.connect(gain).connect(this.master);
+    osc.start(now);
+    osc.stop(now + length + 0.05);
   }
 
   dispose() {

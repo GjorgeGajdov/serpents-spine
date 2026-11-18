@@ -33,8 +33,12 @@ import {
   SLIDE_VOLUME,
   SPEED_RUN,
   TOUCH_PIXEL_RATIO,
+  WALL_HIT_LAND_VOLUME,
+  WALL_HIT_LOWPASS,
   WALL_HIT_PITCH,
+  WALL_HIT_RING_VOLUME,
   WALL_HIT_SPREAD,
+  WALL_HIT_THUMP_VOLUME,
   WALL_HIT_VOLUME,
   WIND_EASE,
   WIND_FALL,
@@ -116,6 +120,7 @@ export class Game {
   /** How settled the runner is, standing still: 0 running, easing to 1 over a few seconds (the breath calms). */
   private rest = 0;
   private heardWallHits = 0;
+  private heardCrashLands = 0;
   private input = new Input((key, down) => {
     this.hud.setKey(key, down);
     if (!down) return;
@@ -514,11 +519,28 @@ export class Game {
     });
   }
 
-  /** Running into a gap's far face: a heavy blow, louder the faster they hit it. */
+  /**
+   * A heavy blow: into a gap's far face (louder the faster they hit it), or into a ring, which is heavier and cleaner:
+   * the recording with its hiss cut, and a thump made in the browser under it. Then, as they fall, a softer thump when
+   * their back lands on the road.
+   */
   private wallHit() {
+    if (this.runner.crashLands !== this.heardCrashLands) {
+      this.heardCrashLands = this.runner.crashLands;
+      this.sound.thump(WALL_HIT_LAND_VOLUME, 70, 30, 0.25, 0.5);
+    }
     if (this.runner.wallHits === this.heardWallHits) return;
     this.heardWallHits = this.runner.wallHits;
     const wander = 1 + (Math.random() * 2 - 1) * WALL_HIT_SPREAD;
+    if (this.runner.wallHitHeavy) {
+      this.sound.play("wall-hit", {
+        volume: WALL_HIT_RING_VOLUME,
+        rate: WALL_HIT_PITCH * wander,
+        lowpass: WALL_HIT_LOWPASS,
+      });
+      this.sound.thump(WALL_HIT_THUMP_VOLUME);
+      return;
+    }
     this.sound.play("wall-hit", {
       volume: WALL_HIT_VOLUME * (0.55 + 0.45 * this.runner.wallHitStrength),
       rate: WALL_HIT_PITCH * wander,

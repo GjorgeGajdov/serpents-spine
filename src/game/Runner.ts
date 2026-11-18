@@ -20,6 +20,11 @@ import {
   BALANCE_TREMBLE,
   BALANCE_TREMBLE_SIZE,
   CAMERA_PITCH,
+  CRASH_BACK,
+  CRASH_DROP,
+  CRASH_RECOIL,
+  CRASH_TIME,
+  CRASH_TIP,
   EYE_HEIGHT,
   FALL_DROP,
   FALL_RESTART_SPEED,
@@ -33,6 +38,7 @@ import {
   JUMP_TIME,
   RING_HALF_WIDTH,
   RING_SLIDE_CLEAR,
+  RING_STOP_SHORT,
   RUN_LENGTH,
   SLIDE_DROP,
   SLIDE_TIME,
@@ -41,11 +47,6 @@ import {
   SPEED_RUN,
   STEP_BOB,
   STEP_RATE,
-  TUMBLE_FALL_FROM,
-  TUMBLE_HEIGHT,
-  TUMBLE_KICK,
-  TUMBLE_SPEED,
-  TUMBLE_TIME,
 } from "../constants";
 import { Balance } from "./Balance";
 import type { Input } from "./Input";
@@ -90,6 +91,9 @@ const offset = new Vector3();
 const GAP_FACE_CLEAR = 0.75;
 
 /** 0 below a, 1 above b, smooth between. */
+/** How long into a crash the back and head hit the road, in seconds. */
+const CRASH_LANDS = 1.2;
+
 function smooth(a: number, b: number, x: number): number {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
@@ -122,11 +126,11 @@ export class Runner {
     SLIDE_TIME,
     SLIDE_DROP,
     RING_SLIDE_CLEAR,
-    TUMBLE_TIME,
-    TUMBLE_HEIGHT,
-    TUMBLE_SPEED,
-    TUMBLE_FALL_FROM,
-    TUMBLE_KICK,
+    CRASH_TIME,
+    CRASH_RECOIL,
+    CRASH_BACK,
+    CRASH_DROP,
+    CRASH_TIP,
     BALANCE_TIP,
     BALANCE_GUST,
     BALANCE_SLOPE,
@@ -180,6 +184,10 @@ export class Runner {
   /** Times the runner has hit a gap's far face, and how hard the last one was (0 to 1), for the sound of it. */
   wallHits = 0;
   wallHitStrength = 0;
+  /** Whether the last blow was into a ring (a body slammed into a wall of stone), not a gap's far face. */
+  wallHitHeavy = false;
+  /** How many times a crash has landed them on the road (the thud, heard by Game). */
+  crashLands = 0;
   /** Which footfall of the stride the runner is on (it changes as a foot comes down). */
   private foot = 0;
   /** Where the rings stand along the run (metres from the tail), in order: the game sets them from the obstacles. */
@@ -200,16 +208,15 @@ export class Runner {
   /** The knock of hitting the gap's far face: 1 at the hit, dying away. */
   private jolt = 0;
   /**
-   * Seconds into a somersault over a ring, or -1; which side the runner was on when it hit (-1 left, 1 right),
-   * whether it throws them over the edge, and how far round the view has turned (radians).
+   * Seconds into a crash into a ring, or -1; where along the run it happened; and how far the view has tipped back
+   * (radians, taken off the pitch).
    */
-  private tumbling = -1;
-  private tumbleSide = 1;
-  private tumbleFalls = false;
+  private crashing = -1;
+  private crashFrom = 0;
+  /** Where along the run the last ring was met (metres), a little before its face. */
+  private ringContact = 0;
+  private crashLanded = false;
   private spin = 0;
-  /** The height they were at when the ring caught them (in a jump it takes their legs), and how hard they land. */
-  private tumbleFrom = 0;
-  private tumbleHard = 1;
   /** Seconds into a jump and into a slide, or -1 when not in one. */
   private jumping = -1;
   private sliding = -1;
@@ -222,7 +229,14 @@ export class Runner {
   /** Seconds into a fall, or -1 when on the serpent's back. */
   private falling = -1;
   /** What the hands show (see Hands): refilled each frame, never replaced. */
-  readonly handsState = { pace: 1, balance: 0, falling: -1, stride: 0 };
+  readonly handsState = {
+    pace: 1,
+    balance: 0,
+    falling: -1,
+    crash: -1,
+    hidden: false,
+    stride: 0,
+  };
   /** Which way the fall goes: -1 off the left side, 1 off the right. */
   private fallSide = 1;
   /** A clock for the tremble near the end of the dial. */
@@ -260,8 +274,8 @@ export class Runner {
     this.shake += dt * 36;
     if (this.falling >= 0) {
       this.fall(dt);
-    } else if (this.tumbling >= 0) {
-      this.tumble(dt);
+    } else if (this.crashing >= 0) {
+      this.crash(dt);
     } else {
       // Arriving: from ARRIVE_FROM metres out the runner slows to a walk and walks on to a stop at the end.
       const arrive = this.arriving();
@@ -275,7 +289,7 @@ export class Runner {
       if (this.travelled >= s.RUN_LENGTH - 0.005) this.speed = 0;
       this.moves(dt, input, arrive > 0);
       if (this.low < s.RING_SLIDE_CLEAR && this.reachedRing(before)) {
-        this.startTumble();
+        this.startCrash();
       } else if (this.jumping < 0 && this.overGap()) {
         // Feet on nothing: down into the gap.
         this.startGapFall();
@@ -335,8 +349,11 @@ export class Runner {
     const h = this.handsState;
     h.pace = this.speed / s.SPEED_RUN;
     h.balance = this.balance.value;
-    // A somersault flails the arms as a fall does.
-    h.falling = this.falling >= 0 ? this.falling : this.tumbling;
+    // A crash throws the arms wide; a fall flails them.
+    h.falling = this.falling;
+    h.crash = this.crashing;
+    // In the blackout of a crash the hands go: they are not there when the world comes back dim.
+    h.hidden = this.crashing >= 0.06;
     h.stride = this.stride;
   }
 
@@ -425,63 +442,83 @@ export class Runner {
   /** Whether the runner has just reached a ring, between `before` and now: it meets them a little before its middle. */
   private reachedRing(before: number): boolean {
     for (const at of this.rings) {
-      const contact = at - RING_HALF_WIDTH - 0.15;
-      if (before < contact && this.travelled >= contact) return true;
+      const contact = at - RING_HALF_WIDTH - RING_STOP_SHORT;
+      if (before < contact && this.travelled >= contact) {
+        this.ringContact = contact;
+        return true;
+      }
     }
     return false;
   }
 
   /**
-   * A ring caught them, at the stomach (or the legs, in a jump): they fall forward over it, head first. Near the
-   * middle of the back they land on their feet, shaken toward the side they were on; off to one side, it throws them
-   * over the edge.
+   * A ring caught them: they are stopped dead, knocked back a little, and fall backwards onto the road, the view
+   * tipping up toward the sky and going dark, as in a game over. The run then starts over (see `crash`).
    */
-  private startTumble() {
-    const s = this.settings;
-    const most = s.BALANCE_DRIFT_MAX * this.radius;
-    const off = Math.max(
-      Math.abs(this.balance.value),
-      most > 0 ? Math.abs(this.across) / most : 0,
-    );
-    this.tumbleSide =
-      Math.sign(this.across || this.balance.value) ||
-      (Math.random() < 0.5 ? -1 : 1);
-    this.tumbleFalls = off >= s.TUMBLE_FALL_FROM;
-    // In a jump it takes their legs: the same somersault, from where they were in the air, and a rougher landing.
-    const jumping = this.jumping >= 0;
-    this.tumbleFrom = this.height;
-    this.tumbleHard = jumping ? 1.35 : 1;
+  private startCrash() {
     this.settle();
-    this.tumbling = 0;
+    this.crashing = 0;
+    // From the exact place of contact, not however far a fast frame carried them past it.
+    this.crashFrom = this.ringContact;
+    this.crashLanded = false;
     this.spin = 0;
-    // They carry on slowed, and slower still from a jump.
-    this.speed *= jumping ? s.TUMBLE_SPEED * 0.75 : s.TUMBLE_SPEED;
+    // The thud of the hit, as hard as the run was fast.
+    this.wallHits++;
+    this.wallHitStrength = 1;
+    this.wallHitHeavy = true;
+    this.speed = 0;
   }
 
-  /** A tumble in progress: forward over the ring, head first (the view turning a full circle down), and down. */
-  private tumble(dt: number) {
+  /**
+   * A crash in progress. The blow doubles them over for a moment (the view dips, the body presses on a hand's
+   * breadth), then it throws them back: eased off the ring, down onto the back, the view tipping up to the sky and
+   * darkening. Then the run restarts.
+   */
+  private crash(dt: number) {
     const s = this.settings;
-    this.tumbling += dt;
-    const t = Math.min(1, this.tumbling / s.TUMBLE_TIME);
-    // On over the ring, with what speed they kept.
-    this.travelled = Math.min(s.RUN_LENGTH, this.travelled + this.speed * dt);
-    this.height = this.tumbleFrom * (1 - t) + 4 * s.TUMBLE_HEIGHT * t * (1 - t);
-    // Slow to start, quick through the middle, slow to finish, as a body turning over.
-    this.spin = 2 * Math.PI * (t * t * (3 - 2 * t));
-    // Thrown toward the edge, if that is where they were.
-    if (this.tumbleFalls) this.across += this.tumbleSide * 2.5 * dt;
+    this.crashing += dt;
+    const c = this.crashing;
+    const t = Math.min(1, c / s.CRASH_TIME);
+    // The doubling-over: up to its peak in 0.12 s and back by 0.35.
+    const bend = Math.sin(Math.PI * Math.min(1, c / 0.35)) ** 2;
+    // Falling back like a felled tree, the body turning over its feet: slow at first, then faster, until the back and
+    // head hit the road (at CRASH_LANDS seconds), where it bounces a little. `lean` is how far over they are (radians,
+    // 0 upright, about 1.6 flat on the back).
+    const fall = Math.min(1, Math.max(0, (c - 0.2) / (CRASH_LANDS - 0.2))) ** 2;
+    const lean = s.CRASH_TIP * fall;
+    const land = Math.max(0, c - CRASH_LANDS);
+    const bounce = 0.06 * Math.exp(-land * 7) * Math.sin(land * 24);
+    // The eye swings back and down on that arc: back over the heels, and down toward the road.
+    const flat = 1 - Math.cos(s.CRASH_TIP);
+    this.height = -s.CRASH_DROP * ((1 - Math.cos(lean)) / flat);
+    // On a hand's breadth at the blow (never nearer the stone than the camera can see), knocked back off it, then carried back by the fall.
+    this.travelled =
+      this.crashFrom +
+      0.05 * bend -
+      s.CRASH_RECOIL * smooth(0.1, 0.9, c) -
+      s.CRASH_BACK * Math.sin(lean);
+    // The view turns with the body (spin is taken off the pitch, so negative looks up).
+    this.spin = 0.2 * bend - lean + bounce;
+    if (!this.crashLanded && c >= CRASH_LANDS) {
+      this.crashLanded = true;
+      this.crashLands++;
+    }
+    // At the blow the world blinks out for an instant (the first 0.1 s dark, clearing by 0.45 s), then comes back dim
+    // and slowly goes to black as they lie there.
+    const blink =
+      c < 0.45 ? Math.min(1, c / 0.04) * (1 - smooth(0.1, 0.45, c)) : 0;
+    this.darkness = Math.max(0.85 * blink, smooth(0.5, 1, t));
     if (t < 1) return;
-    this.tumbling = -1;
+    this.crashing = -1;
     this.spin = 0;
     this.height = 0;
-    this.footfalls++;
-    this.landed = true;
-    if (this.tumbleFalls) {
-      this.balance.value = this.tumbleSide;
-      this.startFall();
-    } else {
-      this.balance.kick(this.tumbleSide * s.TUMBLE_KICK * this.tumbleHard);
-    }
+    this.darkness = 0;
+    this.balance.reset();
+    this.across = 0;
+    this.acrossRate = 0;
+    this.speed = s.FALL_RESTART_SPEED;
+    // As after a fall, the run starts over from the tail.
+    this.travelled = 0;
   }
 
   /** Whether the runner is over a gap (a little in from its broken lips, which still hold a foot). */
@@ -592,6 +629,7 @@ export class Runner {
       if (this.fallSpeed > 1) {
         this.jolt = Math.min(1, this.fallSpeed / 8);
         this.wallHits++;
+        this.wallHitHeavy = false;
         this.wallHitStrength = Math.min(
           1,
           this.fallSpeed / this.settings.SPEED_FAST,
@@ -623,7 +661,7 @@ export class Runner {
     this.speed = s.FALL_RESTART_SPEED;
     // A fall sends the player back to the serpent's tail: the run starts over (the sky with it).
     this.travelled = 0;
-    this.tumbling = -1;
+
     this.spin = 0;
   }
 
@@ -637,7 +675,7 @@ export class Runner {
       this.falling >= 0 ||
       this.jumping >= 0 ||
       this.sliding >= 0 ||
-      this.tumbling >= 0
+      this.crashing >= 0
         ? 0
         : Math.abs(Math.sin(this.stride)) *
           s.STEP_BOB *
@@ -667,13 +705,16 @@ export class Runner {
     // Face the way the back runs, climbing and diving with it; look a little down the way ahead, lean into the
     // balance, and widen the view with speed.
     camera.rotation.y = Math.atan2(-under.forward.x, -under.forward.z);
-    // In a slide the body leans back, so the view tips up a little. Over a ring they fall forward, head first: the
-    // view turns a full circle down (the road, then over, then up again).
+    // In a slide the body leans back, so the view tips up a little. In a crash into a ring it tips right back, up to the
+    // sky (negative spin).
     camera.rotation.x =
       Math.asin(under.forward.y) -
       s.CAMERA_PITCH * DEG +
       0.07 * this.low -
       this.spin;
+    // Flat on the back they look straight up, no further (past it the view would flip over).
+    if (this.crashing >= 0)
+      camera.rotation.x = Math.min(camera.rotation.x, 1.55);
     // Lean with the balance.
     camera.rotation.z = -lean * s.BALANCE_ROLL;
     // Near the end of the dial, a tremble: the warning before a fall.

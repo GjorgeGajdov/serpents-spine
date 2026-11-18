@@ -38,3 +38,8 @@ export const GAP_SLOTS = 16;
 
 /** Half the width of a rib ring along the body, in metres: must match RING_WIDTH / 2 in tools/blender/obstacles.py. */
 export const RING_HALF_WIDTH = 0.75;
+/**
+ * How far short of a ring's face the runner is stopped, in metres: further than the camera's near plane (0.1 m), so the
+ * view never cuts into the stones.
+ */
+export const RING_STOP_SHORT = 0.25;

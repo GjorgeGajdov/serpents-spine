@@ -43,6 +43,10 @@ export interface HandsState {
   balance: number;
   /** Seconds into a fall, or -1 when on the serpent's back. */
   falling: number;
+  /** Seconds into a crash into a ring, or -1: the arms are thrown wide, fingers spread and still. */
+  crash: number;
+  /** Whether the hands are put away (after the blackout of a crash, until the run starts again). */
+  hidden: boolean;
   /** The runner's stride, in radians: a foot lands at each multiple of pi. The arms swing in time with it. */
   stride: number;
 }
@@ -107,6 +111,7 @@ function smooth(a: number, b: number, x: number): number {
  *   held palms-in, coming up into view from the bottom corners;
  * - near a fall: the arms go out to the sides, palms down, fingers opening, to balance;
  * - falling: the arms fly up and out, hands open, flailing.
+ * - crash (into a ring): the arms thrown wide at once, the fingers spread and still.
  *
  * Each arm hangs from a pivot at its elbow, placed in the camera's space; the fingers bend about axes worked out
  * from the model itself, so the pose does not depend on how the bones were rolled.
@@ -146,6 +151,10 @@ export class Hands {
   /** Eased values, so the pose never jumps. */
   private brace = 0;
   private flail = 0;
+  private splay = 0;
+  /** Whether the sun's shafts are being drawn (hands left out), and whether the runner has put the hands away. */
+  private masked = false;
+  private hidden = false;
   private last = -1;
 
   constructor() {
@@ -268,10 +277,16 @@ export class Hands {
       this.last < 0 ? 0 : Math.min(0.1, Math.max(0, seconds - this.last));
     this.last = seconds;
     const falling = state.falling >= 0;
+    const crashed = state.crash >= 0;
+    this.hidden = state.hidden;
+    this.object.visible = !this.masked && !this.hidden;
     const danger = smooth(s.HANDS_BRACE_FROM, 1, Math.abs(state.balance));
     this.brace +=
-      ((falling ? 0 : danger) - this.brace) * (1 - Math.exp(-dt * 8));
+      ((falling || crashed ? 0 : danger) - this.brace) *
+      (1 - Math.exp(-dt * 8));
     this.flail += ((falling ? 1 : 0) - this.flail) * (1 - Math.exp(-dt * 5));
+    // The blow throws the arms wide at once.
+    this.splay += ((crashed ? 1 : 0) - this.splay) * (1 - Math.exp(-dt * 16));
     const pace = Math.min(1.6, Math.max(0, state.pace));
     // The swing keeps the stride's rhythm: a full swing every two footfalls, each arm at the end of its swing as a
     // foot lands (where sin is 1 or -1). A little wider when running fast.
@@ -282,7 +297,7 @@ export class Hands {
       const { name, sign } = SIDES[i];
       // The swing: the right arm forward as the left goes back. Forward is up into view.
       const swing = Math.sin(phase + (sign > 0 ? 0 : Math.PI));
-      const calm = Math.max(0, 1 - 0.7 * this.brace - this.flail);
+      const calm = Math.max(0, 1 - 0.7 * this.brace - this.flail - this.splay);
 
       // Running: the wrist travels its curve, from down and back (u = -1) through the middle to up toward the chest
       // (u = 1), the forearm tipping from a little down to up, angled in.
@@ -332,15 +347,20 @@ export class Hands {
         sign *
           (s.HANDS_X +
             out +
-            this.flail * (0.1 + 0.03 * wave) -
+            this.flail * (0.1 + 0.03 * wave) +
+            this.splay * 0.3 -
             0.02 * Math.max(0, swing) * reach * calm),
-        s.HANDS_Y + rise + out * 0.5 + this.flail * (0.17 + 0.05 * wave),
-        -s.HANDS_Z - fwd - this.flail * 0.04,
+        s.HANDS_Y +
+          rise +
+          out * 0.5 +
+          this.flail * (0.17 + 0.05 * wave) +
+          this.splay * 0.1,
+        -s.HANDS_Z - fwd - this.flail * 0.04 - this.splay * 0.08,
       );
       // The forearm comes from the elbow below, outside and behind; steeper as the arm swings forward.
       forward
         .set(
-          -sign * (0.32 - 0.25 * this.brace),
+          -sign * (0.32 - 0.25 * this.brace - 0.7 * this.splay),
           0.5 + 0.25 * Math.max(0, swing) * calm + 0.3 * this.flail,
           -0.8,
         )
@@ -352,7 +372,8 @@ export class Hands {
       forward.lerpVectors(runDir, forward, own).normalize();
       // Palms in while running (thumbs up); palms down to balance; open toward the front in a fall.
       const roll =
-        s.HANDS_ROLL * (1 - this.brace) * (1 - this.flail) +
+        s.HANDS_ROLL * (1 - this.brace) * (1 - this.flail) * (1 - this.splay) +
+        this.splay * 0.5 +
         this.flail * 0.4 +
         0.1 * swing * reach * calm;
       this.place(this.pivots[i], elbow, forward, sign * roll);
@@ -360,14 +381,24 @@ export class Hands {
       // The wrist flexes a little with the swing.
       this.bend(
         `hand_${name}`,
-        0.15 - 0.12 * swing * reach * calm - 0.25 * this.flail,
+        0.15 -
+          0.12 * swing * reach * calm -
+          0.25 * this.flail -
+          0.2 * this.splay,
       );
       // Fingers: a loose fist running, opening to balance, spread wide in a fall; each a little different.
-      const fist = s.HANDS_FIST * (1 - 0.75 * this.brace) * (1 - this.flail);
-      const spread = 0.05 + 0.12 * this.brace + 0.22 * this.flail;
+      const fist =
+        s.HANDS_FIST *
+        (1 - 0.75 * this.brace) *
+        (1 - this.flail) *
+        (1 - this.splay);
+      // Thrown wide by a blow, the fingers are spread and still.
+      const spread =
+        0.05 + 0.12 * this.brace + 0.22 * this.flail + 0.3 * this.splay;
+      const still = 1 - this.splay;
       for (const f of FINGERS) {
         const own = FINGER_CLOSE[f];
-        const twitch = 0.04 * Math.sin(seconds * (1.7 + own) + own * 5);
+        const twitch = still * 0.04 * Math.sin(seconds * (1.7 + own) + own * 5);
         const open = this.flail * 0.25 * Math.sin(seconds * 11 + own * 3);
         for (let j = 0; j < 3; j++) {
           this.bend(
@@ -378,7 +409,8 @@ export class Hands {
         }
       }
       // The thumb lies across the front of the curled fingers, or opens out.
-      const thumb = (fist / Math.max(0.01, s.HANDS_FIST)) * (1 - this.flail);
+      const thumb =
+        (fist / Math.max(0.01, s.HANDS_FIST)) * (1 - this.flail) * still;
       this.bend(`thumb_${name}_1`, s.HANDS_THUMB_ACROSS * thumb);
       this.bend(`thumb_${name}_2`, s.HANDS_THUMB_FOLD * thumb);
       this.bend(`thumb_${name}_3`, 0.7 * s.HANDS_THUMB_FOLD * thumb + 0.1);
@@ -387,7 +419,8 @@ export class Hands {
 
   /** For the sun's shafts: the hands are left out of the mask (too close to cast beams). */
   setMask(on: boolean) {
-    this.object.visible = !on;
+    this.masked = on;
+    this.object.visible = !on && !this.hidden;
   }
 
   dispose() {

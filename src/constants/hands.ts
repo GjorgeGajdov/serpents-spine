@@ -13,8 +13,8 @@ export const HANDS_FILE = "models/hands.glb";
  * below the eyes, and how far ahead. The forearms come up into view from the bottom corners.
  */
 export const HANDS_X = 0.225;
-export const HANDS_Y = -0.21;
-export const HANDS_Z = 0.27;
+export const HANDS_Y = -0.26;
+export const HANDS_Z = 0.33;
 /**
  * The arm swing, a runner's: the wrist travels a curve through three places. At the front of the swing it has come
  * up and back toward the chest (and in toward the middle), the forearm tipped up, the elbow folded; at the back it
@@ -27,10 +27,10 @@ export const HANDS_Z = 0.27;
  * Its rhythm is the stride's (see STEP_RATE): one full swing every two footsteps, each arm at the end of its swing as
  * a foot lands, as a runner's arms and legs are.
  */
-export const HANDS_FRONT_Y = -0.14;
-export const HANDS_FRONT_Z = 0.25;
-export const HANDS_BACK_Y = -0.37;
-export const HANDS_BACK_Z = 0.17;
+export const HANDS_FRONT_Y = -0.18;
+export const HANDS_FRONT_Z = 0.3;
+export const HANDS_BACK_Y = -0.42;
+export const HANDS_BACK_Z = 0.22;
 export const HANDS_CROSS = 0.05;
 export const HANDS_TILT_FRONT = 0.95;
 export const HANDS_TILT_BACK = -0.05;

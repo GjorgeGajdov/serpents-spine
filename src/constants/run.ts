@@ -63,20 +63,19 @@ export const SLIDE_TIME = 0.9;
 export const SLIDE_DROP = 0.95;
 
 /**
- * Hitting a ring (not low enough in a slide to pass under it): it catches the runner at the stomach (at the legs, in
- * a jump) and they fall forward over it, head first, in a full turn (the view: down to the road, over, and up again),
- * and come down on the far side, slowed, and (see TUMBLE_FALL_FROM) off the edge: the fall darkens the view, as they pass out.
+ * Hitting a ring (not low enough in a slide to pass under it): the runner is stopped dead, knocked back, and falls
+ * backwards onto the road, the view tipping up toward the sky and going dark, as in a game over; then the run starts
+ * over from the tail.
  * - RING_SLIDE_CLEAR: how far down into a slide (0 to 1, see SLIDE_DROP) the runner must be to pass under.
- * - TUMBLE_TIME and TUMBLE_HEIGHT: how long the somersault takes (seconds) and how high it carries them (metres).
- * - TUMBLE_SPEED: the share of their speed they keep.
- * - TUMBLE_FALL_FROM: off to one side (drifted out or leaning, 0 at the spine to 1 at the most), from this on the
- *   somersault throws them over the edge and they fall; nearer the middle they land on their feet. At 0 a ring
- *   always brings them down; raise it to let a hit near the middle off.
- * - TUMBLE_KICK: how far a landing shoves the balance toward the side they were on (they can catch it).
+ * - CRASH_TIME: seconds from the hit until the dark and the restart.
+ * - CRASH_RECOIL: how far the blow knocks them back (metres).
+ * - CRASH_BACK: how far the fall carries the head back, over the heels (metres).
+ * - CRASH_DROP: how far the eye drops as they go down (metres).
+ * - CRASH_TIP: how far the view tips back (radians): about 1.6 is flat on the back, looking straight up at the sky.
  */
 export const RING_SLIDE_CLEAR = 0.6;
-export const TUMBLE_TIME = 0.85;
-export const TUMBLE_HEIGHT = 0.8;
-export const TUMBLE_SPEED = 0.45;
-export const TUMBLE_FALL_FROM = 0;
-export const TUMBLE_KICK = 0.35;
+export const CRASH_TIME = 1.8;
+export const CRASH_RECOIL = 0.4;
+export const CRASH_DROP = 1.45;
+export const CRASH_TIP = 1.6;
+export const CRASH_BACK = 1.6;

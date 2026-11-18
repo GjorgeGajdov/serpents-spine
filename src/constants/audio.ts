@@ -24,9 +24,9 @@ export const FOOTSTEP_VOLUME_SPREAD = 0.2;
  * The wind: always there, high in the sky. Its loudness at an easy run, how much louder (and a little higher) it gets
  * running flat out, and how loud it rises in a fall or a tumble. It eases between levels over WIND_EASE seconds.
  */
-export const WIND_VOLUME = 0.24;
-export const WIND_FAST = 0.2;
-export const WIND_FALL = 0.7;
+export const WIND_VOLUME = 0.32;
+export const WIND_FAST = 0.27;
+export const WIND_FALL = 0.8;
 export const WIND_EASE = 0.4;
 
 /**
@@ -56,3 +56,12 @@ export const SLIDE_SPREAD = 0.08;
 export const WALL_HIT_VOLUME = 0.9;
 export const WALL_HIT_PITCH = 0.82;
 export const WALL_HIT_SPREAD = 0.06;
+/**
+ * Slamming into a ring is heavier, and cleaner: the blow with its hiss cut off above WALL_HIT_LOWPASS (Hz), and under
+ * it a thump made in the browser (no recording, so no noise): how loud, and a quieter one for the back and head
+ * landing on the road a moment later. Kept low enough together that they never add up past full scale and clip.
+ */
+export const WALL_HIT_RING_VOLUME = 0.75;
+export const WALL_HIT_LOWPASS = 2500;
+export const WALL_HIT_THUMP_VOLUME = 0.42;
+export const WALL_HIT_LAND_VOLUME = 0.3;
