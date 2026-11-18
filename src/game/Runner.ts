@@ -376,6 +376,11 @@ export class Runner {
    * How far into the arrival the runner is: 0 before ARRIVE_FROM metres from the end, 1 by ARRIVE_WALK_AT. As it
    * begins, the speed then is kept, to slow from.
    */
+  /** How far into the arrival at the head the runner is: 0 before it begins to slow, 1 once it is a walk (see arriving). */
+  get arrival(): number {
+    return this.arriving();
+  }
+
   private arriving(): number {
     const s = this.settings;
     const toEnd = s.RUN_LENGTH - this.travelled;

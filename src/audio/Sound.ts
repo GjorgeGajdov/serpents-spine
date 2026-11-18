@@ -171,7 +171,71 @@ export class Sound {
     osc.stop(now + length + 0.05);
   }
 
+  /** The music: a streamed file (not decoded whole: it is long), through the same master level as everything else. */
+  private music: {
+    el: HTMLAudioElement;
+    gain: GainNode;
+    /** The level it is fading toward. */
+    target: number;
+  } | null = null;
+  private musicStop: ReturnType<typeof setTimeout> | null = null;
+
+  /** Make the music ready (its file starts to download) without playing it. */
+  prepareMusic(url: string) {
+    if (this.music) return;
+    const el = new Audio(url);
+    el.preload = "auto";
+    const gain = this.context.createGain();
+    gain.gain.value = 0;
+    this.context
+      .createMediaElementSource(el)
+      .connect(gain)
+      .connect(this.master);
+    this.music = { el, gain, target: 0 };
+  }
+
+  /** Play the music, fading in over `fade` seconds to `volume`; it carries on from where it was if it was held. */
+  startMusic(url: string, volume: number, fade: number) {
+    this.prepareMusic(url);
+    const m = this.music;
+    if (!m || this.context.state !== "running") return;
+    if (this.musicStop) {
+      clearTimeout(this.musicStop);
+      this.musicStop = null;
+    }
+    if (m.el.paused) void m.el.play().catch(() => {});
+    // Called every frame while wanted: the fade is set up once, when the level changes.
+    if (m.target === volume) return;
+    m.target = volume;
+    const now = this.context.currentTime;
+    m.gain.gain.cancelScheduledValues(now);
+    m.gain.gain.setTargetAtTime(volume, now, fade / 3);
+  }
+
+  /** Hold the music where it is (the game is paused); `startMusic` carries on. */
+  pauseMusic() {
+    this.music?.el.pause();
+  }
+
+  /** Fade the music out over `fade` seconds and stop it; the next start is from its beginning. */
+  stopMusic(fade: number) {
+    const m = this.music;
+    if (!m) return;
+    m.target = 0;
+    const now = this.context.currentTime;
+    m.gain.gain.cancelScheduledValues(now);
+    m.gain.gain.setTargetAtTime(0, now, fade / 3);
+    if (this.musicStop) clearTimeout(this.musicStop);
+    this.musicStop = setTimeout(() => {
+      m.el.pause();
+      m.el.currentTime = 0;
+      this.musicStop = null;
+    }, fade * 1000);
+  }
+
   dispose() {
+    if (this.musicStop) clearTimeout(this.musicStop);
+    this.music?.el.pause();
     for (const event of ["keydown", "pointerdown", "touchstart", "touchend"])
       window.removeEventListener(event, this.wake);
     this.context.close();

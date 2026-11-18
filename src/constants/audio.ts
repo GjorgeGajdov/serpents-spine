@@ -65,3 +65,16 @@ export const WALL_HIT_RING_VOLUME = 0.75;
 export const WALL_HIT_LOWPASS = 2500;
 export const WALL_HIT_THUMP_VOLUME = 0.42;
 export const WALL_HIT_LAND_VOLUME = 0.3;
+
+/**
+ * The music at the end of the run: one earthy, driving Chinese-style piece (generated with Stable Audio 3) about a hard climb ending in success, which builds to a full
+ * finale as the runner comes to rest at the head. It is started softly when the runner begins to
+ * slow for the head (it fades in over MUSIC_FADE_IN seconds to MUSIC_ENDING_VOLUME), and faded out over MUSIC_FADE_OUT
+ * seconds if the run ends or starts over. Its file starts to download once the run is MUSIC_PREFETCH_FROM of the way along
+ * (0 to 1), so it is ready by the time it is wanted.
+ */
+export const MUSIC_ENDING_FILE = "sfx/music/ending.mp3";
+export const MUSIC_ENDING_VOLUME = 0.55;
+export const MUSIC_FADE_IN = 6;
+export const MUSIC_FADE_OUT = 2.5;
+export const MUSIC_PREFETCH_FROM = 0.8;

@@ -22,6 +22,11 @@ import {
   JUMP_EFFORT_SPREAD,
   JUMP_EFFORT_VOLUME,
   LEVELS,
+  MUSIC_ENDING_FILE,
+  MUSIC_ENDING_VOLUME,
+  MUSIC_FADE_IN,
+  MUSIC_FADE_OUT,
+  MUSIC_PREFETCH_FROM,
   MUTE_KEY,
   MUTE_STORAGE,
   OBSTACLE_GAP_LENGTH,
@@ -143,6 +148,8 @@ export class Game {
   private rest = 0;
   private heardWallHits = 0;
   private heardCrashLands = 0;
+  /** The ending's music: off, playing, or held while the game is paused. */
+  private musicState: "off" | "on" | "held" = "off";
   /** How much is drawn (see constants/quality.ts): the level the game is at, which the governor steps down if slow. */
   private level = quality.startLevel;
   private governor = new Governor(
@@ -501,6 +508,7 @@ export class Game {
     if ((this.paused || this.runner.over) && this.started && !this.dirty) {
       this.wind(false);
       this.breath(false, 0);
+      this.music(false);
       this.raf = requestAnimationFrame(this.frame);
       return;
     }
@@ -535,6 +543,7 @@ export class Game {
     this.lookAtHead();
     this.footsteps();
     this.wallHit();
+    this.music(running);
     this.slide();
     this.wind(running);
     this.breath(running, dt);
@@ -787,6 +796,31 @@ export class Game {
       volume: WALL_HIT_VOLUME * (0.55 + 0.45 * this.runner.wallHitStrength),
       rate: WALL_HIT_PITCH * wander,
     });
+  }
+
+  /**
+   * The ending's music: its file is fetched once the run is most of the way along; it fades in softly when the runner
+   * begins to slow for the head, is held while the game is paused, and fades out if the run ends or starts over.
+   * `running`: the run is going (not paused, not over).
+   */
+  private music(running: boolean) {
+    const arriving = this.runner.arrival > 0 && !this.runner.over;
+    if (running && run.distance > MUSIC_PREFETCH_FROM)
+      this.sound.prepareMusic(MUSIC_ENDING_FILE);
+    if (running && arriving) {
+      this.sound.startMusic(
+        MUSIC_ENDING_FILE,
+        MUSIC_ENDING_VOLUME,
+        MUSIC_FADE_IN,
+      );
+      this.musicState = "on";
+    } else if (this.musicState === "on" && !running && arriving) {
+      this.sound.pauseMusic();
+      this.musicState = "held";
+    } else if (this.musicState !== "off" && !arriving) {
+      this.sound.stopMusic(MUSIC_FADE_OUT);
+      this.musicState = "off";
+    }
   }
 
   /** A step for each footfall since the last frame: louder and a little higher flat out, a landing heavier. */
