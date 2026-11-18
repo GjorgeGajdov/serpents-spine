@@ -19,6 +19,14 @@ import {
   FOOTSTEP_PITCH_SPREAD,
   FOOTSTEP_VOLUME,
   FOOTSTEP_VOLUME_SPREAD,
+  GLASSES_BLINK,
+  GLASSES_CLICK_VOLUME,
+  GLASSES_DIM,
+  GLASSES_KEY,
+  GLASSES_PUT_ON,
+  GLASSES_STORAGE,
+  GLASSES_SWISH_VOLUME,
+  GLASSES_TAKE_OFF,
   JUMP_EFFORT_SPREAD,
   JUMP_EFFORT_VOLUME,
   LEVELS,
@@ -64,6 +72,7 @@ import { t } from "../i18n";
 import { Calibrator, Governor, quality, rememberLevel } from "../quality";
 import { watchRotation } from "../rotate";
 import { Sky } from "../sky/Sky";
+import { Glasses, type GlassesCue } from "./Glasses";
 import { Hands } from "./Hands";
 import { Head } from "./Head";
 import { Input } from "./Input";
@@ -84,6 +93,15 @@ const lookDir = new Vector3();
 function readMuted(): boolean {
   try {
     return localStorage.getItem(MUTE_STORAGE) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/** Whether the player had the sunglasses on at the end of an earlier visit. */
+function readGlasses(): boolean {
+  try {
+    return localStorage.getItem(GLASSES_STORAGE) === "1";
   } catch {
     return false;
   }
@@ -136,7 +154,7 @@ export class Game {
   private runner = new Runner();
   /** Whether the game is played on a touch screen (a phone or a tablet): tilt and swipes, see Touch. */
   private touchScreen = isTouchScreen();
-  private hud = new Hud(hudTexts(), this.touchScreen);
+  private hud = new Hud(hudTexts(), this.touchScreen, quality.name !== "low");
   private head = new Head();
   private hands = new Hands();
   private sound = new Sound();
@@ -180,6 +198,7 @@ export class Game {
     this.dirty = true;
     if (!down) return;
     if (key === MUTE_KEY) this.setMuted(!this.muted);
+    else if (key === GLASSES_KEY) this.toggleGlasses();
     else if (this.runner.over && RETRY_KEYS.includes(key)) this.retry();
     else if (this.paused && RESUME_KEYS.includes(key)) this.setPaused(false);
     else if (key === PAUSE_KEY && !this.runner.over) this.setPaused(true);
@@ -192,6 +211,13 @@ export class Game {
   private unwatchRotation: (() => void) | null = null;
   /** The game's own time in seconds: it runs while the game does, and stands still while paused. */
   private clock = 0;
+  /** The sunglasses: on or off, the right arm's animation, and how dark the shade is (see Glasses). */
+  private glasses = new Glasses((cue) => this.glassesCue(cue));
+  /** Whether the player wants the sunglasses on (their choice, kept in the browser): the head takes them off, not this. */
+  private wantGlasses = false;
+  private shownGlasses = false;
+  /** Dev only: the dev tools' scrub is holding the sunglasses' animation. */
+  private scrubbing = false;
   /** Whether the sound is muted (the player's choice, kept in the browser). */
   private muted = false;
   /** The cursor over the game when it is not on the sound button: hidden in a built game (it turns the head). */
@@ -249,6 +275,10 @@ export class Game {
       this.onPointerMove,
     );
     this.setMuted(readMuted());
+    this.wantGlasses = readGlasses();
+    this.glasses.snap(this.wantGlasses);
+    this.shownGlasses = this.wantGlasses;
+    this.hud.setGlasses(this.wantGlasses);
     if (this.touchScreen) {
       // No scrolling or zooming the page: the screen is the game's.
       this.renderer.domElement.style.touchAction = "none";
@@ -316,10 +346,14 @@ export class Game {
       this.warmFrames++;
       this.warming = true;
       this.world.serpent.warm(true);
+      this.hands.warm(true);
+      this.hud.warm(true);
       return;
     }
     this.warming = false;
     this.world.serpent.warm(false);
+    this.hands.warm(false);
+    this.hud.warm(false);
     // Measure the device: the real scene is drawn behind the loading screen at the level the profile starts at, and the
     // level goes down until the frames hold (see Calibrator). A recent result for this device skips it. Not while a dev
     // option holds the run still (the picture must not depend on the machine).
@@ -368,6 +402,16 @@ export class Game {
       run.balance = options.hold.balance;
     }
     this.look = options.look;
+    // Reachable from the console, to step the sunglasses through their animation by hand.
+    (globalThis as Record<string, unknown>).__glasses = this.glasses;
+    (globalThis as Record<string, unknown>).__tune = {
+      put: GLASSES_PUT_ON,
+      take: GLASSES_TAKE_OFF,
+      hands: this.hands.settings,
+    };
+    if (options.glassesOn) this.glasses.snap(true);
+    if (options.glasses)
+      this.glasses.freeze(options.glasses.progress, options.glasses.putting);
     if (options.from !== null) {
       run.distance = options.from;
       this.runner.travelled = options.from * this.runner.settings.RUN_LENGTH;
@@ -523,10 +567,13 @@ export class Game {
       this.renderer.toneMappingExposure =
         (start + (end - start) * this.sky.dusk) *
         (1 - this.runner.darkness) *
-        (this.paused ? PAUSE_DIM : 1);
+        (this.paused ? PAUSE_DIM : 1) *
+        (1 - GLASSES_DIM * this.glasses.tint) *
+        (1 - GLASSES_BLINK * this.glasses.blink);
     }
 
     this.runner.update(dt, this.input, running && !this.held);
+    this.updateGlasses(running ? dt : 0);
     this.runner.applyTo(this.camera, this.world.serpent);
     // The run ended and the screen is black: the card waits for the player.
     if (this.runner.over !== this.overShown) {
@@ -550,7 +597,7 @@ export class Game {
     // The head turns on the frame's real time, so it can look round while a dev option holds the run still.
     this.head.update(frameDt, this.input.pointer);
     this.head.applyTo(this.camera);
-    this.hands.update(this.runner.handsState, this.clock);
+    this.hands.update(this.runner.handsState, this.clock, this.glasses);
     if (__DEBUG__ && this.look) {
       this.camera.rotation.y -= (this.look.yaw * Math.PI) / 180;
       this.camera.rotation.x += (this.look.pitch * Math.PI) / 180;
@@ -573,6 +620,7 @@ export class Game {
         this.hands.setMask(on);
       },
     );
+    this.hud.setShade(this.paused ? 1 : 0);
     this.hud.setVisible(playing || this.warming || this.calibrator !== null);
     this.hud.update(
       run.distance,
@@ -627,6 +675,94 @@ export class Game {
     this.camera.rotation.x += (pitch - this.camera.rotation.x) * w;
   }
 
+  /**
+   * The G key or a tap on its button: put the sunglasses on or take them off with the right arm, whatever the run is doing
+   * (a jump, a slide, a fall), but only in the live game: not on a card, not once the arrival at the head has begun, and not
+   * in a crash. The choice is remembered for the next visit.
+   */
+  private toggleGlasses() {
+    if (
+      this.glasses.busy ||
+      this.runner.arrival > 0 ||
+      this.cardShown() ||
+      !this.armFree()
+    )
+      return;
+    const to = !this.wantGlasses;
+    this.glasses.start(to);
+    this.wantGlasses = to;
+    try {
+      localStorage.setItem(GLASSES_STORAGE, to ? "1" : "0");
+    } catch {
+      // Storage can be blocked (a private window): the choice just lasts for this visit.
+    }
+  }
+
+  /** The right arm is free for the sunglasses: always but in a crash (a blow), and when the run is over. */
+  private armFree(): boolean {
+    const h = this.runner.handsState;
+    return h.crash < 0 && !h.hidden && !this.runner.over;
+  }
+
+  /** Each frame: carry the sunglasses' animation on, and take them off as the arrival at the head begins. */
+  private updateGlasses(dt: number) {
+    if (__DEBUG__ && this.scrubGlasses()) return;
+    const free = this.armFree();
+    if (
+      dt > 0 &&
+      this.runner.arrival > 0 &&
+      free &&
+      !this.glasses.busy &&
+      this.glasses.worn
+    )
+      this.glasses.start(false);
+    this.glasses.update(dt, free);
+    if (this.glasses.worn !== this.shownGlasses) {
+      this.shownGlasses = this.glasses.worn;
+      this.hud.setGlasses(this.shownGlasses);
+      this.dirty = true;
+    }
+  }
+
+  /** Dev only: the sunglasses' animation is held at the point the dev tools' scrub sets. Returns whether it is. */
+  private scrubGlasses(): boolean {
+    const s = this.hands.settings;
+    const on = s.GLASSES_SCRUB_ON > 0.5;
+    if (on) {
+      this.glasses.freeze(s.GLASSES_SCRUB, s.GLASSES_SCRUB_TAKE < 0.5);
+      this.scrubbing = true;
+    } else if (this.scrubbing) {
+      this.scrubbing = false;
+      this.glasses.snap(this.wantGlasses);
+    }
+    return on;
+  }
+
+  /** A sound for a moment of the sunglasses' animation (all made in the browser). */
+  private glassesCue(cue: GlassesCue) {
+    const swish = GLASSES_SWISH_VOLUME;
+    const click = GLASSES_CLICK_VOLUME;
+    switch (cue) {
+      case "reach":
+        this.sound.swish(swish, 500, 2000, 0.36);
+        break;
+      case "seat":
+        this.sound.tick(click, 2100);
+        break;
+      case "settle":
+        this.sound.tick(click * 0.4, 3100);
+        break;
+      case "lift":
+        this.sound.tick(click * 0.8, 2500);
+        this.sound.swish(swish * 0.5, 1800, 900, 0.2);
+        break;
+      case "away":
+        this.sound.swish(swish * 0.8, 2200, 450, 0.3);
+        this.sound.tick(click * 0.35, 1600);
+        break;
+    }
+  }
+
   /** Mute or unmute the sound, show it on the button, and remember it for next time. */
   private setMuted(muted: boolean) {
     this.muted = muted;
@@ -643,6 +779,10 @@ export class Game {
   private onPointerDown = (e: PointerEvent) => {
     this.pointerX = e.offsetX;
     this.pointerY = e.offsetY;
+    if (this.hud.overGlasses(e.offsetX, e.offsetY)) {
+      this.toggleGlasses();
+      return;
+    }
     if (this.cardShown() && this.hud.overLink(e.offsetX, e.offsetY)) {
       window.open(REPO_URL, "_blank", "noopener,noreferrer");
       // On a touch screen the tap that opened it must not also carry on (it would be a second event).
@@ -691,6 +831,7 @@ export class Game {
   private retry() {
     if (!this.runner.over || this.clock - this.overSince < DEATH_HOLD) return;
     this.runner.restart();
+    this.glasses.snap(this.wantGlasses);
     this.overShown = false;
     this.hud.setFell(false);
     this.dirty = true;

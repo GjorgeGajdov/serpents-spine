@@ -29,6 +29,15 @@ Setup, scripts and the map of the code are in [README.md](README.md).
   goes black and a card waits for the player ("Try again": Enter or Space, or a tap; the run does not restart by
   itself). Both cards have the same layout and an "Open source" link (`REPO_URL`, `constants/pause.ts`). The cursor
   is hidden while playing and shown only on a card, as the game's own pointer with a hover state (`src/cursor.ts`).
+- **Sunglasses (built 2026-11-18, on touch screens too):** **G**, or the round gold-ringed button above the sound button (a tap on touch, where there is no key), puts them on
+  or takes them off with the **right hand** (`game/Glasses.ts` is the state, `Hands.ts` draws the arm along a path of keys in
+  `constants/glasses.ts`, model from `tools/blender/glasses.py`). The right arm does it in any
+  state (a jump, a slide, a fall: the path is blended over the pose), but not in a crash, on a card, once the arrival at the head
+  begins, or during the animation. The shade is just the exposure, a plain dim (free, every
+  device), following the animation (`Glasses.tintAt`): it comes in and goes out under the dark blink as the glasses cross the eyes,
+  so nothing fades on its own afterwards. **They come off by themselves when the arrival begins** (as the ending's music starts); the player's choice is kept
+  and applies to the next run. The sounds are made in the browser (`Sound.tick`, `Sound.swish`). Dev: `?gp=0.5` or `?gt=0.5`
+  holds the put-on or take-off at that point, `?gw` has them on.
 - **Touch screens are played sideways** (decided 2026-11-16): tilt balances, swipes jump and slide, a held finger
   runs faster, a two-finger tap pauses and a tap carries on (`src/game/Touch.ts`, numbers in
   `constants/touch.ts`). Held upright, a plain-HTML picture asks to turn the phone (`src/rotate.ts`). The HUD
@@ -96,12 +105,6 @@ Decided direction; none of these is started. Ask which to do next.
 
 - **The ending's collapse:** after the runner stands at the head, the road breaks under them and they fall, ending on a
   "Thanks for playing" card with a way to run again. Only worth doing if the break and the fall look authentic.
-- **Sunglasses (decided 2026-11-18):** a **G** key toggles them, with a round gold-ringed HUD button above the sound button (M),
-  remembered like the mute (a tap on touch). A tinted shade over the world only, not the HUD; cosmetic, it changes nothing in
-  play. **They come off by themselves when the arrival at the head begins** (when the ending's music starts), easing out over a
-  second or two, so the head and the afterglow are seen as they are; the player's choice is kept for the next run.
-- **A different look for the pause:** instead of only dimming the world, a distinct shade such as black and white, so it reads as
-  "stopped" and is not mistaken for the sunglasses or for the black after a fall. The sunglasses, the pause and the post-fall black
-  must stay clearly different from each other.
-- Both shade ideas share a cost question: made in the tone mapping (free) or by a full-screen layer (one more blended layer on a
-  phone). Settle that once, for both.
+- **The pause's look (built 2026-11-19):** the exposure at 0.6 plus a soft dark frame closing in round the edges (`hud/Shade.ts`, a
+  ring of about 136 triangles that blends only the border, not on the `low` profile), so it reads as "stopped" and is not
+  mistaken for the sunglasses (a plain dim) or for the black after a fall. Black and white was dropped.

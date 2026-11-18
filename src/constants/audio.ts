@@ -78,3 +78,7 @@ export const MUSIC_ENDING_VOLUME = 0.55;
 export const MUSIC_FADE_IN = 6;
 export const MUSIC_FADE_OUT = 2.5;
 export const MUSIC_PREFETCH_FROM = 0.8;
+
+/** The sunglasses' sounds, made in the browser: the arm's swish, the frame's click on the face, and a small settle. */
+export const GLASSES_SWISH_VOLUME = 0.16;
+export const GLASSES_CLICK_VOLUME = 0.3;

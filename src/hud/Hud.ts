@@ -2,6 +2,8 @@ import { Group, OrthographicCamera, Scene, type WebGLRenderer } from "three";
 import { DESIGN_H, DESIGN_W, HUD_FONT_WEIGHTS } from "../constants";
 import { Layer } from "./Layer";
 import { Needle } from "./Needle";
+import { Shade } from "./Shade";
+import { GLASSES_BOX, GLASSES_HIT, paintGlasses } from "./art/glasses";
 import {
   KEYS,
   type KeyName,
@@ -68,6 +70,11 @@ export class Hud {
   /** The sound button, as it looks with the sound on and muted (one shown at a time). */
   private soundOn: Layer;
   private soundOff: Layer;
+  /** The sunglasses button, as it looks with them on and off (one shown at a time). */
+  private glassesOn: Layer;
+  private glassesOff: Layer;
+  /** The pause's vignette over the world, drawn first (not on the weakest devices). */
+  private shade: Shade | null = null;
   /** The pause card, shown only while the run is paused; and the card after a fall. */
   private pauseCard: Layer;
   private fellCard: Layer;
@@ -89,7 +96,7 @@ export class Hud {
   readonly ready: Promise<void>;
 
   /** `touch`: the game is played on a touch screen, so the hints show gestures rather than keys. */
-  constructor(texts: HudTexts, touch = false) {
+  constructor(texts: HudTexts, touch = false, vignette = false) {
     this.root.scale.y = -1;
     this.scene.add(this.root);
 
@@ -164,6 +171,17 @@ export class Hud {
       new Layer("br", MUTE_BOX, (c) => paintMute(c, true, touch), 0),
     );
     this.soundOff.mesh.visible = false;
+    this.glassesOn = add(
+      new Layer("br", GLASSES_BOX, (c) => paintGlasses(c, true, touch), 0),
+    );
+    this.glassesOff = add(
+      new Layer("br", GLASSES_BOX, (c) => paintGlasses(c, false, touch), 0),
+    );
+    this.glassesOn.mesh.visible = false;
+    if (vignette) {
+      this.shade = new Shade();
+      this.scene.add(this.shade.mesh);
+    }
 
     // The pause card, in the middle of the screen.
     this.pauseCard = add(
@@ -201,6 +219,7 @@ export class Hud {
     this.camera.right = w;
     this.camera.bottom = -h;
     this.camera.updateProjectionMatrix();
+    this.shade?.resize(w, h);
     this.layout();
   }
 
@@ -217,6 +236,22 @@ export class Hud {
   setMuted(muted: boolean) {
     this.soundOn.mesh.visible = !muted;
     this.soundOff.mesh.visible = muted;
+  }
+
+  /** Show the sunglasses button as on or off. */
+  setGlasses(on: boolean) {
+    this.glassesOn.mesh.visible = on;
+    this.glassesOff.mesh.visible = !on;
+  }
+
+  /** Draw the shade once behind the loading screen, to compile its shader. */
+  warm(on: boolean) {
+    this.shade?.warm(on);
+  }
+
+  /** How dark the vignette is over the world, 0 to 1 (shown while paused). */
+  setShade(amount: number) {
+    this.shade?.set(amount);
   }
 
   /** Show or hide the pause card. */
@@ -262,6 +297,16 @@ export class Hud {
     return x >= left && x <= corner.x && y >= top && y <= corner.y;
   }
 
+  /** Whether a point of the screen (CSS pixels from its top-left corner) is on the sunglasses button. */
+  overGlasses(x: number, y: number): boolean {
+    if (!this.visible) return false;
+    toScreen(this.view, "br", GLASSES_HIT[0], GLASSES_HIT[1], corner);
+    const left = corner.x;
+    const top = corner.y;
+    toScreen(this.view, "br", GLASSES_HIT[2], GLASSES_HIT[3], corner);
+    return x >= left && x <= corner.x && y >= top && y <= corner.y;
+  }
+
   /** Light a key cap while its key is held. Keys the HUD does not show are ignored. */
   setKey(key: string, down: boolean) {
     const layer = this.keys.get(key as KeyName);
@@ -299,5 +344,6 @@ export class Hud {
     this.disposed = true;
     for (const layer of this.layers) layer.dispose();
     this.needle.dispose();
+    this.shade?.dispose();
   }
 }

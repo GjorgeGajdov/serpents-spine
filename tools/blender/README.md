@@ -10,6 +10,7 @@ runs in the browser or while the game is played. You do not need them to run or 
 | `serpent_head.py` | The stone head (`serpent-head.glb`); `sdf.py` is its modelling helper |
 | `obstacles.py` | The ring and the gap pieces (`obstacles.glb`) |
 | `arms.py` | The player's arms (`hands.glb`); needs the MPFB (MakeHuman) extension |
+| `glasses.py` | The sunglasses (`glasses.glb`): sport wraparound shades, a frame and two lenses |
 
 `stone_bake.py` is shared by the stone models. Each script's header says how to run it, for example:
 

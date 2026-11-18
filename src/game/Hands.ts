@@ -1,5 +1,6 @@
 import {
   type Bone,
+  Euler,
   Group,
   type Material,
   Matrix4,
@@ -10,6 +11,35 @@ import {
 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import {
+  GLASSES_FILE,
+  GLASSES_GRIP_FIST,
+  GLASSES_GRIP_INDEX,
+  GLASSES_GRIP_REACH,
+  GLASSES_GRIP_THUMB,
+  GLASSES_GRIP_X,
+  GLASSES_GRIP_Y,
+  GLASSES_GRIP_Z,
+  GLASSES_HAND_X,
+  GLASSES_HAND_Y,
+  GLASSES_HAND_Z,
+  GLASSES_HOLD,
+  GLASSES_HOLD_DX,
+  GLASSES_HOLD_DY,
+  GLASSES_HOLD_DZ,
+  GLASSES_HOLD_PITCH,
+  GLASSES_HOLD_ROLL,
+  GLASSES_HOLD_SIZE,
+  GLASSES_HOLD_WRIST,
+  GLASSES_HOLD_X,
+  GLASSES_HOLD_Y,
+  GLASSES_HOLD_YAW,
+  GLASSES_HOLD_Z,
+  GLASSES_PUT_ON,
+  GLASSES_SCRUB,
+  GLASSES_SCRUB_ON,
+  GLASSES_SCRUB_TAKE,
+  GLASSES_TAKE_OFF,
+  GLASSES_WRIST,
   HANDS_BACK_Y,
   HANDS_BACK_Z,
   HANDS_BRACE,
@@ -43,6 +73,8 @@ import {
   HANDS_Y,
   HANDS_Z,
 } from "../constants";
+import type { Glasses } from "./Glasses";
+import { samplePath } from "./glassesPath";
 
 /** What the hands show, each frame (the runner's state). */
 export interface HandsState {
@@ -114,6 +146,15 @@ const axisY = new Vector3();
 const axisZ = new Vector3();
 const UP = new Vector3(0, 1, 0);
 const matrix = new Matrix4();
+/** The sunglasses' path at this frame, and the scratch for placing them (see `Hands.update`). */
+const path: number[] = new Array(13).fill(0);
+const glassesAt = new Vector3();
+const glassesTurn = new Quaternion();
+const glassesEuler = new Euler(0, 0, 0, "YXZ");
+const grip = new Vector3();
+const armDir = new Vector3();
+const gripWrist = new Vector3();
+const gripElbow = new Vector3();
 
 /**
  * A value on the curve through `back` (at u = -1), `mid` (u = 0) and `front` (u = 1): a parabola, so it eases
@@ -175,6 +216,32 @@ export class Hands {
     HANDS_SLIDE_Y,
     HANDS_SLIDE_Z,
     HANDS_SLIDE_TILT,
+    GLASSES_GRIP_REACH,
+    GLASSES_GRIP_X,
+    GLASSES_GRIP_Y,
+    GLASSES_GRIP_Z,
+    GLASSES_HAND_X,
+    GLASSES_HAND_Y,
+    GLASSES_HAND_Z,
+    GLASSES_WRIST,
+    GLASSES_GRIP_FIST,
+    GLASSES_GRIP_INDEX,
+    GLASSES_GRIP_THUMB,
+    GLASSES_SCRUB_ON,
+    GLASSES_SCRUB,
+    GLASSES_SCRUB_TAKE,
+    GLASSES_HOLD,
+    GLASSES_HOLD_X,
+    GLASSES_HOLD_Y,
+    GLASSES_HOLD_Z,
+    GLASSES_HOLD_SIZE,
+    GLASSES_HOLD_PITCH,
+    GLASSES_HOLD_YAW,
+    GLASSES_HOLD_ROLL,
+    GLASSES_HOLD_DX,
+    GLASSES_HOLD_DY,
+    GLASSES_HOLD_DZ,
+    GLASSES_HOLD_WRIST,
   };
   readonly object = new Group();
   readonly ready: Promise<void>;
@@ -186,9 +253,15 @@ export class Hands {
   private flail = 0;
   private splay = 0;
   private lift = 0;
+  /** How far the right arm is led by the sunglasses' animation (eased). */
+  private holding = 0;
+  /** The sunglasses the right hand holds while it puts them on or takes them off. */
+  private glasses: Group | null = null;
   /** Whether the sun's shafts are being drawn (hands left out), and whether the runner has put the hands away. */
   private masked = false;
   private hidden = false;
+  /** Drawn once behind the loading screen, so the glasses' materials are compiled before they are first wanted. */
+  private warming = false;
   private last = -1;
 
   constructor() {
@@ -199,6 +272,10 @@ export class Hands {
     const gltf = await new GLTFLoader().loadAsync(HANDS_FILE);
     this.object.add(gltf.scene);
     this.object.updateMatrixWorld(true);
+    // The glasses are an extra: the game plays without them if their model does not load.
+    await this.loadGlasses().catch((error) =>
+      console.warn("The sunglasses did not load", error),
+    );
     gltf.scene.traverse((o) => {
       const mesh = o as Mesh;
       if (mesh.isMesh) {
@@ -280,6 +357,28 @@ export class Hands {
     }
   }
 
+  /** The sunglasses' model, kept out of sight until the arm brings them up. */
+  private async loadGlasses() {
+    const gltf = await new GLTFLoader().loadAsync(GLASSES_FILE);
+    const model = gltf.scene;
+    model.traverse((o) => {
+      const mesh = o as Mesh;
+      if (!mesh.isMesh) return;
+      mesh.frustumCulled = false;
+      const material = mesh.material as Material;
+      // The lenses are smoked glass: see-through, and they do not hide what is behind them in the depth buffer.
+      if (material.name === "lens") {
+        material.transparent = true;
+        material.depthWrite = false;
+        mesh.renderOrder = 1;
+      }
+      this.materials.push(material);
+    });
+    model.visible = false;
+    this.object.add(model);
+    this.glasses = model;
+  }
+
   /** Bend a bone from its built pose: `curl` toward the palm, `spread` away from the middle finger (radians). */
   private bend(name: string, curl: number, spread = 0) {
     const p = this.bones.get(name);
@@ -304,7 +403,7 @@ export class Hands {
   }
 
   /** Each frame: hold and pose the hands for the runner's state; `seconds` is the clock. */
-  update(state: HandsState, seconds: number) {
+  update(state: HandsState, seconds: number, sunglasses: Glasses) {
     if (this.pivots.length === 0) return;
     const s = this.settings;
     const dt =
@@ -326,6 +425,36 @@ export class Hands {
     const liftTarget =
       jt < 0 ? 0 : smooth(0, 0.18, jt) * (1 - smooth(0.78, 1, jt));
     this.lift += (liftTarget - this.lift) * (1 - Math.exp(-dt * 12));
+    // The sunglasses: the right arm follows the path of putting them on or taking them off, and the glasses ride in its hand.
+    // Dev only: the pose editor holds one pose mid-screen (see GLASSES_HOLD).
+    const posed = __DEBUG__ && s.GLASSES_HOLD > 0.5 && s.GLASSES_SCRUB_ON < 0.5;
+    const busy = posed || sunglasses.busy;
+    if (posed) {
+      path[0] = 1;
+      path[1] = s.GLASSES_HOLD_X;
+      path[2] = s.GLASSES_HOLD_Y;
+      path[3] = s.GLASSES_HOLD_Z;
+      path[4] = s.GLASSES_HOLD_PITCH;
+      path[5] = s.GLASSES_HOLD_YAW;
+      path[6] = s.GLASSES_HOLD_ROLL;
+      path[7] = s.GLASSES_HOLD_DX;
+      path[8] = s.GLASSES_HOLD_DY;
+      path[9] = s.GLASSES_HOLD_DZ;
+      path[10] = s.GLASSES_HOLD_WRIST;
+      path[11] = s.GLASSES_HOLD_SIZE;
+      path[12] = 1;
+    } else if (busy)
+      samplePath(
+        sunglasses.putting ? GLASSES_PUT_ON : GLASSES_TAKE_OFF,
+        sunglasses.progress,
+        path,
+      );
+    const lead = busy ? Math.min(1, Math.max(0, path[0])) : 0;
+    this.holding += (lead - this.holding) * (1 - Math.exp(-dt * 20));
+    const shown = busy ? Math.min(3, Math.max(0, path[11])) : 0;
+    if (this.glasses)
+      this.glasses.visible =
+        this.warming || (this.holding > 0.01 && shown > 0.02);
     const pace = Math.min(1.6, Math.max(0, state.pace));
     // The swing keeps the stride's rhythm: a full swing every two footfalls, each arm at the end of its swing as a
     // foot lands (where sin is 1 or -1). A little wider when running fast.
@@ -434,6 +563,33 @@ export class Hands {
       const own = 1 - calm;
       elbow.lerpVectors(runElbow, elbow, own);
       forward.lerpVectors(runDir, forward, own).normalize();
+      // The glasses lead the right arm: they are placed, and the wrist goes where it holds the temple.
+      let wristRoll = 0;
+      let closed = 0;
+      if (sign > 0 && this.holding > 0.001 && this.glasses) {
+        glassesAt.set(path[1], path[2], path[3]);
+        glassesEuler.set(path[4], path[5], path[6]);
+        glassesTurn.setFromEuler(glassesEuler);
+        const size = Math.max(0.001, shown);
+        armDir.set(path[7], path[8], path[9]).normalize();
+        grip
+          .set(s.GLASSES_GRIP_X, s.GLASSES_GRIP_Y, s.GLASSES_GRIP_Z)
+          .multiplyScalar(size)
+          .applyQuaternion(glassesTurn)
+          .add(glassesAt);
+        gripWrist.copy(grip).addScaledVector(armDir, -s.GLASSES_GRIP_REACH);
+        gripWrist.x += s.GLASSES_HAND_X;
+        gripWrist.y += s.GLASSES_HAND_Y;
+        gripWrist.z += s.GLASSES_HAND_Z;
+        gripElbow.copy(gripWrist).addScaledVector(armDir, -FOREARM);
+        elbow.lerp(gripElbow, this.holding);
+        forward.lerp(armDir, this.holding).normalize();
+        wristRoll = path[10];
+        closed = Math.min(1, Math.max(0, path[12])) * this.holding;
+        this.glasses.position.copy(glassesAt);
+        this.glasses.quaternion.copy(glassesTurn);
+        this.glasses.scale.setScalar(size);
+      }
       // Palms in while running (thumbs up); palms down to balance; open toward the front in a fall.
       const roll =
         s.HANDS_ROLL *
@@ -445,25 +601,30 @@ export class Hands {
         this.lift * (0.25 + 0.2 * drift) +
         this.flail * 0.4 +
         0.1 * swing * reach * calm;
-      this.place(this.pivots[i], elbow, forward, sign * roll);
+      const turned = roll + (wristRoll - roll) * (sign > 0 ? this.holding : 0);
+      this.place(this.pivots[i], elbow, forward, sign * turned);
 
       // The wrist flexes a little with the swing.
       this.bend(
         keys.hand,
-        0.15 -
+        (0.15 -
           0.12 * swing * reach * calm -
           0.25 * this.flail -
           0.2 * this.splay -
           0.15 * this.lift +
-          0.18 * this.lift * bob,
+          0.18 * this.lift * bob) *
+          (1 - closed) +
+          closed * s.GLASSES_WRIST,
       );
       // Fingers: a loose fist running, opening to balance, spread wide in a fall; each a little different.
-      const fist =
+      const loose =
         s.HANDS_FIST *
         (1 - 0.75 * this.brace) *
         (1 - this.flail) *
         (1 - this.splay) *
         (1 - this.lift);
+      // Holding the glasses, the hand closes round the temple, whatever the running hand is.
+      const fist = loose * (1 - closed) + s.GLASSES_GRIP_FIST * closed;
       // Thrown wide by a blow, the fingers are spread and still; in a jump they open a little.
       const spread =
         0.05 +
@@ -475,28 +636,46 @@ export class Hands {
       for (let fi = 0; fi < FINGERS.length; fi++) {
         const f = FINGERS[fi];
         const own = FINGER_CLOSE[f];
-        const twitch = still * 0.04 * Math.sin(seconds * (1.7 + own) + own * 5);
+        // Holding the glasses the fingers are still: no idle twitch, no drift.
+        const twitch =
+          still *
+          (1 - closed) *
+          0.04 *
+          Math.sin(seconds * (1.7 + own) + own * 5);
         const open =
-          this.flail * 0.25 * Math.sin(seconds * 11 + own * 3) +
-          this.lift * 0.17 * Math.sin(seconds * 7 + own * 2.4);
+          (1 - closed) *
+          (this.flail * 0.25 * Math.sin(seconds * 11 + own * 3) +
+            this.lift * 0.17 * Math.sin(seconds * 7 + own * 2.4));
+        // Holding the glasses, the index finger stays half open to pinch the temple with the thumb; the rest close.
+        const curl =
+          f === "index"
+            ? loose * (1 - closed) + s.GLASSES_GRIP_INDEX * closed
+            : fist;
         for (let j = 0; j < 3; j++) {
           this.bend(
             keys.fingers[fi][j],
-            (fist * own + twitch) * JOINT_SHARE[j] + 0.12 + open,
+            (curl * own + twitch) * JOINT_SHARE[j] + 0.12 + open,
             j === 0 ? spread : 0,
           );
         }
       }
       // The thumb lies across the front of the curled fingers, or opens out.
       const thumb =
-        (fist / Math.max(0.01, s.HANDS_FIST)) *
-        (1 - this.flail) *
-        still *
-        (1 - this.lift);
+        (loose / Math.max(0.01, s.HANDS_FIST)) *
+          (1 - this.flail) *
+          still *
+          (1 - this.lift) *
+          (1 - closed) +
+        closed * s.GLASSES_GRIP_THUMB;
       this.bend(keys.thumb[0], s.HANDS_THUMB_ACROSS * thumb);
       this.bend(keys.thumb[1], s.HANDS_THUMB_FOLD * thumb);
       this.bend(keys.thumb[2], 0.7 * s.HANDS_THUMB_FOLD * thumb + 0.1);
     }
+  }
+
+  /** Draw the glasses once, out of sight, to compile their materials (behind the loading screen). */
+  warm(on: boolean) {
+    this.warming = on;
   }
 
   /** For the sun's shafts: the hands are left out of the mask (too close to cast beams). */

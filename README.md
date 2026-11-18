@@ -23,6 +23,7 @@ The arrow keys work the same as W, A, S and D.
 | Esc | Pause; Esc or Enter carries on. Leaving the window pauses too |
 | Enter / Space | After a fall: try again (or tap on a touch screen) |
 | M | Mute or unmute the sound (or click the speaker button, bottom right) |
+| G | Put the sunglasses on or take them off with your right hand (or click or tap the button above the speaker), even in a jump, a slide or a fall; they come off by themselves as you reach the head |
 | Touch screen | Played sideways: tilt to balance; swipe up to jump, down to slide; hold a finger down to run faster; two fingers to pause. Not yet tried on a real phone |
 | Mouse | Look around (the head turns toward the cursor) |
 

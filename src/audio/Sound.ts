@@ -171,6 +171,75 @@ export class Sound {
     osc.stop(now + length + 0.05);
   }
 
+  /** A second of noise, made once, for the sounds made here out of air and fabric. */
+  private noise: AudioBuffer | null = null;
+
+  private noiseSource(): AudioBufferSourceNode {
+    if (!this.noise) {
+      const rate = this.context.sampleRate;
+      this.noise = this.context.createBuffer(1, rate, rate);
+      const data = this.noise.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    }
+    const source = this.context.createBufferSource();
+    source.buffer = this.noise;
+    source.loop = true;
+    return source;
+  }
+
+  /**
+   * A small hard click, made here: a burst of high noise and a short ringing tone, like a plastic hinge or a frame meeting
+   * the face. `pitch` is the tone's frequency in Hz.
+   */
+  tick(volume: number, pitch = 2300) {
+    if (this.context.state !== "running") return;
+    const now = this.context.currentTime;
+    const gain = this.context.createGain();
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(volume, now + 0.002);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+    const hiss = this.noiseSource();
+    const high = this.context.createBiquadFilter();
+    high.type = "bandpass";
+    high.frequency.value = pitch * 1.8;
+    high.Q.value = 0.9;
+    hiss.connect(high).connect(gain);
+    const ring = this.context.createOscillator();
+    ring.type = "triangle";
+    ring.frequency.setValueAtTime(pitch, now);
+    ring.frequency.exponentialRampToValueAtTime(pitch * 0.7, now + 0.05);
+    const ringGain = this.context.createGain();
+    ringGain.gain.value = 0.35;
+    ring.connect(ringGain).connect(gain);
+    gain.connect(this.master);
+    hiss.start(now, Math.random() * 0.5);
+    ring.start(now);
+    hiss.stop(now + 0.09);
+    ring.stop(now + 0.09);
+  }
+
+  /**
+   * A soft swish of air and fabric, made here: noise through a band that sweeps from `from` to `to` Hz over `length`
+   * seconds, swelling and dying away.
+   */
+  swish(volume: number, from = 700, to = 2600, length = 0.32) {
+    if (this.context.state !== "running") return;
+    const now = this.context.currentTime;
+    const source = this.noiseSource();
+    const band = this.context.createBiquadFilter();
+    band.type = "bandpass";
+    band.Q.value = 0.8;
+    band.frequency.setValueAtTime(from, now);
+    band.frequency.exponentialRampToValueAtTime(to, now + length);
+    const gain = this.context.createGain();
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(volume, now + length * 0.4);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + length);
+    source.connect(band).connect(gain).connect(this.master);
+    source.start(now, Math.random() * 0.5);
+    source.stop(now + length + 0.05);
+  }
+
   /** The music: a streamed file (not decoded whole: it is long), through the same master level as everything else. */
   private music: {
     el: HTMLAudioElement;

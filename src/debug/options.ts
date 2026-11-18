@@ -7,6 +7,8 @@
  *   compared pixel for pixel.
  * - `?from=0.3` starts the run there (0 to 1) instead of at the tail, running as usual: to try a stretch of it.
  * - `?look=-30,5` turns the camera that many degrees right and up, to look round the sky.
+ * - `?gp=0.5` holds the sunglasses being put on at that point of the animation (0 to 1); `?gt=0.5` taking them off;
+ *   `?gw` has them on, with the shade.
  * - `?ref` shows the design mockup behind the HUD instead of the world. The mockup is not part of the repository
  *   (`specs/` is local only), so this does nothing without it.
  */
@@ -23,6 +25,9 @@ export interface DebugOptions {
   hold: HeldRun | null;
   /** Start the run this far along (0 to 1), or null to start at the tail. */
   from: number | null;
+  /** Hold the sunglasses' animation at this point (putting them on, or taking them off), or have them just on. */
+  glasses: { progress: number; putting: boolean } | null;
+  glassesOn: boolean;
   /** Show the design mockup behind the HUD. */
   reference: boolean;
   /** Turn the camera this many degrees right (yaw) and up (pitch), or null to leave it. */
@@ -45,6 +50,12 @@ export function debugOptions(defaultSpeed: number): DebugOptions {
         }
       : null,
     from: q.has("from") ? Number(q.get("from")) : null,
+    glasses: q.has("gp")
+      ? { progress: Number(q.get("gp")), putting: true }
+      : q.has("gt")
+        ? { progress: Number(q.get("gt")), putting: false }
+        : null,
+    glassesOn: q.has("gw"),
     reference: q.has("ref"),
     look: q.has("look")
       ? {
