@@ -1,0 +1,194 @@
+/**
+ * How much the game draws, by device and by how it is running (see src/quality/ and specs/performance.md).
+ *
+ * Two things decide it:
+ * - The device's PROFILE (phone, tablet, desktop, or low for a software renderer), chosen once at the start. It sets what
+ *   cannot change while the game runs: edge smoothing, the sky's baked sizes, texture sharpness, how many wisps.
+ * - The LEVEL (3 the full picture, down to 0 the lightest), which starts at the profile's level and steps down on its
+ *   own if the frame rate is too low. It sets only what can change at once: how many pixels are drawn, how many steps
+ *   the sea of clouds is marched in, the sun's shafts, how far ahead the body is drawn.
+ *
+ * Nothing here changes how the game plays, only how much of it is drawn.
+ */
+
+/** The kinds of device. */
+export type ProfileName = "desktop" | "tablet" | "phone" | "low";
+
+/** What is fixed for a device when the game starts. */
+export interface Profile {
+  /** The level the game starts at. */
+  level: number;
+  /**
+   * How slow a frame may be (the median, in milliseconds) before the level goes down one: behind the loading screen
+   * (`calibrateMs`) and while playing (`governMs`). A desktop is forgiving (a fast machine at a big resolution can sit
+   * near a 60 Hz frame and still play well, and it must look as the game was made); a phone is not.
+   */
+  calibrateMs: number;
+  governMs: number;
+  /** Smooth the edges by multisampling (costs memory and bandwidth). */
+  antialias: boolean;
+  /** The pixels along a face of the baked clouds (start of the run, and dusk), and of the baked air. */
+  skyStart: number;
+  skyEnd: number;
+  skyAir: number;
+  /** How many strips each cloud face is baked in while loading, and while playing: more strips, a thinner piece a frame. */
+  bakeStrips: number;
+  bakeStripsPlaying: number;
+  /** The sun must move this many degrees before the air is baked again (and the light it casts remade). */
+  airRebakeDegrees: number;
+  /** How many wisps of cloud stream past. */
+  wisps: number;
+  /** How sharply the body's and head's textures are filtered at a low angle (anisotropic filtering). */
+  anisotropy: number;
+  /**
+   * How much of its size each model's pictures are kept at, on a side (0.5 is a quarter of the memory): the pictures
+   * are made smaller as the model loads, before the graphics card sees them (game/shrinkTextures.ts). The head's are the
+   * largest (two of 4096 pixels: 190 MB on the card).
+   */
+  textureScale: { head: number; body: number; obstacles: number };
+}
+
+export const PROFILES: Record<ProfileName, Profile> = {
+  // The game as it was.
+  desktop: {
+    level: 3,
+    calibrateMs: 30,
+    governMs: 34,
+    antialias: true,
+    skyStart: 1024,
+    skyEnd: 1024,
+    skyAir: 256,
+    bakeStrips: 8,
+    bakeStripsPlaying: 128,
+    airRebakeDegrees: 0.03,
+    wisps: 36,
+    anisotropy: 8,
+    textureScale: { head: 1, body: 1, obstacles: 1 },
+  },
+  tablet: {
+    level: 2,
+    calibrateMs: 19.5,
+    governMs: 22,
+    antialias: true,
+    skyStart: 768,
+    skyEnd: 512,
+    skyAir: 256,
+    bakeStrips: 12,
+    bakeStripsPlaying: 96,
+    airRebakeDegrees: 0.06,
+    wisps: 24,
+    anisotropy: 4,
+    textureScale: { head: 0.5, body: 1, obstacles: 1 },
+  },
+  phone: {
+    level: 1,
+    calibrateMs: 18.5,
+    governMs: 21,
+    antialias: false,
+    skyStart: 512,
+    skyEnd: 256,
+    skyAir: 128,
+    bakeStrips: 16,
+    bakeStripsPlaying: 64,
+    airRebakeDegrees: 0.1,
+    wisps: 16,
+    anisotropy: 2,
+    textureScale: { head: 0.5, body: 0.5, obstacles: 0.5 },
+  },
+  low: {
+    level: 0,
+    calibrateMs: 40,
+    governMs: 40,
+    antialias: false,
+    skyStart: 512,
+    skyEnd: 256,
+    skyAir: 128,
+    bakeStrips: 32,
+    bakeStripsPlaying: 64,
+    airRebakeDegrees: 0.1,
+    wisps: 12,
+    anisotropy: 1,
+    textureScale: { head: 0.25, body: 0.5, obstacles: 0.5 },
+  },
+};
+
+/** What can change at once, for each level (index 0 to 3). */
+export interface Level {
+  /** The most pixels drawn a frame: the picture is drawn at fewer than the window has, and stretched up to it. */
+  maxPixels: number;
+  /** How many steps a ray is marched through the sea of clouds. */
+  seaSteps: number;
+  /** The sun's shafts: 0 off, 1 without the near body, hands and head in them, 2 in full. */
+  shafts: 0 | 1 | 2;
+  /** How far ahead the body is drawn, and how far from the player it is drawn in full stone, in metres. */
+  ahead: number;
+  near: number;
+}
+
+export const LEVELS: readonly Level[] = [
+  { maxPixels: 700_000, seaSteps: 12, shafts: 0, ahead: 500, near: 32 },
+  { maxPixels: 1_300_000, seaSteps: 16, shafts: 0, ahead: 650, near: 32 },
+  { maxPixels: 3_000_000, seaSteps: 24, shafts: 1, ahead: 800, near: 40 },
+  // As the game was: only a screen far bigger than a 4K one is drawn at less than its own pixels.
+  { maxPixels: 9_000_000, seaSteps: 36, shafts: 2, ahead: 800, near: 48 },
+];
+
+/**
+ * The frame-rate governor: it steps the level down when the frames are too slow, never up (so it cannot flicker
+ * between two). It looks at the median of GOVERNOR_FRAMES frames, ignoring the first GOVERNOR_SETTLE seconds of play
+ * (the first-use hitches), the first GOVERNOR_QUIET seconds after a change, and any frame longer than GOVERNOR_LONGEST
+ * milliseconds (a tab switch). It steps down when the median is over the profile's `governMs` in two windows in a
+ * row, no more than GOVERNOR_STEPS times, and no sooner than GOVERNOR_GAP seconds after the last step.
+ */
+export const GOVERNOR_FRAMES = 90;
+export const GOVERNOR_SETTLE = 2;
+export const GOVERNOR_QUIET = 1;
+export const GOVERNOR_LONGEST = 250;
+export const GOVERNOR_STEPS = 3;
+export const GOVERNOR_GAP = 4;
+
+/** Where the level reached on a device is kept, so the next visit starts there (the frame rate is not guessed twice). */
+export const QUALITY_STORAGE = "serpents-spine.quality.v2";
+
+/**
+ * Telling the devices apart. A touch screen whose shorter side is under PHONE_SHORT_SIDE CSS pixels is a phone, else a
+ * tablet; a tablet that reports DEVICE_MEMORY_LOW gigabytes or less (Chrome only) is treated as a phone. A software
+ * renderer (its name matches SOFTWARE_RENDERER) is the lowest profile.
+ */
+export const PHONE_SHORT_SIDE = 600;
+export const DEVICE_MEMORY_LOW = 3;
+export const SOFTWARE_RENDERER = /swiftshader|llvmpipe|software|basic render/i;
+
+/**
+ * The calibration behind the loading screen (see quality/Calibrator.ts): once everything is loaded, the real scene is
+ * drawn for CALIBRATION_SETTLE frames (the first are slow) and then timed for CALIBRATION_FRAMES; if the median frame is
+ * over the profile's `calibrateMs` (a little under a 60 Hz frame on a phone, so there is room for what a run adds) the level goes
+ * down one and it is timed again, down to level 0. A frame over CALIBRATION_LONGEST milliseconds is ignored. The level
+ * it settles on is kept for CALIBRATION_DAYS days (a fresh one skips the calibration, so a return visit loads faster;
+ * after that it is measured again, so a phone that was hot or busy once is not held back for good).
+ */
+export const CALIBRATION_SETTLE = 20;
+export const CALIBRATION_FRAMES = 60;
+export const CALIBRATION_LONGEST = 250;
+export const CALIBRATION_DAYS = 14;
+
+/**
+ * Stepping back UP (see Governor): a machine that was busy for a while must not stay held back. After
+ * GOVERNOR_PROBE_AFTER seconds of steady play below its ceiling the governor tries the next level up for a window; if it
+ * does not hold it goes back and waits twice as long (up to GOVERNOR_PROBE_MAX seconds). It never tries sooner than
+ * GOVERNOR_PROBE_ASK seconds after any change.
+ */
+export const GOVERNOR_PROBE_AFTER = 20;
+export const GOVERNOR_PROBE_MAX = 300;
+export const GOVERNOR_PROBE_ASK = 6;
+
+/**
+ * The calibration must finish on any device (see Calibrator): a level whose first CALIBRATION_QUICK_FRAMES frames have a
+ * median over CALIBRATION_QUICK times the limit is given up on at once, and after CALIBRATION_GIVE_UP milliseconds in all it
+ * settles on level 0. The governor treats a run of GOVERNOR_LONG_RUN long frames in a row as a really slow device (not a
+ * tab switch or a one-off hitch) and counts them as slow.
+ */
+export const CALIBRATION_QUICK = 2.5;
+export const CALIBRATION_QUICK_FRAMES = 10;
+export const CALIBRATION_GIVE_UP = 20000;
+export const GOVERNOR_LONG_RUN = 6;

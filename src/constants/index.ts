@@ -4,6 +4,7 @@ export * from "./hands";
 export * from "./hud";
 export * from "./obstacles";
 export * from "./pause";
+export * from "./quality";
 export * from "./run";
 export * from "./serpent";
 export * from "./sky";
