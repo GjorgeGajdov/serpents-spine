@@ -133,7 +133,8 @@ export class SunShafts {
   /**
    * Add the shafts over the frame just drawn. `world` is drawn again into the mask, with `blackOut(true)` first:
    * everything in it must then draw itself plain black, so solid things block the sun's light (`blackOut(false)`
-   * puts it back). `sky` is hidden for that, as the mask draws the sky itself.
+   * puts it back). `sky` is hidden for that, as the mask draws the sky itself. With `light`, the mask leaves out the
+   * near body, the head and the hands (the cheaper shafts of a weaker device).
    */
   render(
     renderer: WebGLRenderer,
@@ -141,7 +142,8 @@ export class SunShafts {
     sky: { visible: boolean },
     camera: PerspectiveCamera,
     seconds: number,
-    blackOut: (on: boolean) => void,
+    light: boolean,
+    blackOut: (on: boolean, light: boolean) => void,
   ) {
     // Where the sun is on screen, and how much of it faces the camera: the shafts fade as it leaves the view.
     camera.getWorldDirection(forward);
@@ -166,9 +168,9 @@ export class SunShafts {
     renderer.render(this.maskPass, this.flat);
     const skyShown = sky.visible;
     sky.visible = false;
-    blackOut(true);
+    blackOut(true, light);
     renderer.render(world, camera);
-    blackOut(false);
+    blackOut(false, light);
     sky.visible = skyShown;
 
     // 2. Smear it into beams toward the sun.

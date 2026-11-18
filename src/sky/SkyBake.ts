@@ -10,12 +10,7 @@ import {
   WebGLCubeRenderTarget,
   type WebGLRenderer,
 } from "three";
-import {
-  SEA_DEPTH,
-  SKY_AIR_SIZE,
-  SKY_ALTITUDE_KM,
-  SKY_BAKE_SIZE,
-} from "../constants";
+import { SEA_DEPTH, SKY_ALTITUDE_KM } from "../constants";
 import { SUN_IRRADIANCE } from "./air";
 import { AIR_FRAG, BAKE_VERT, CLOUD_FRAG } from "./shaders/bake";
 
@@ -32,16 +27,28 @@ function cubeTarget(size: number) {
 
 /** One bake of the clouds, for one sun: worked through a few rows of pixels at a time. */
 class CloudJob {
-  readonly target = cubeTarget(SKY_BAKE_SIZE);
+  readonly size: number;
+  readonly target: WebGLCubeRenderTarget;
   /** The sun this bake is lit by. */
   readonly sunDir = new Vector3();
   /** Rows done, counting through all six faces. */
-  row = 6 * SKY_BAKE_SIZE;
+  row: number;
   /** Set when the job has been finished at least once, so its picture can be shown. */
   ready = false;
 
+  /**
+   * `size` is set here, in the body, and not as a constructor parameter property: this project's class fields are
+   * defined before a parameter property is assigned, so a field that read it would see undefined (the clouds were
+   * once baked into a target of no size, and the sky had none).
+   */
+  constructor(size: number) {
+    this.size = size;
+    this.target = cubeTarget(size);
+    this.row = 6 * size;
+  }
+
   get done(): boolean {
-    return this.row >= 6 * SKY_BAKE_SIZE;
+    return this.row >= 6 * this.size;
   }
 
   restart(sunDir: Vector3) {
@@ -59,9 +66,9 @@ class CloudJob {
  *   game runs, long before the sun has sunk far enough to need it.
  */
 export class SkyBake {
-  readonly air = cubeTarget(SKY_AIR_SIZE);
-  readonly start = new CloudJob();
-  readonly end = new CloudJob();
+  readonly air: WebGLCubeRenderTarget;
+  readonly start: CloudJob;
+  readonly end: CloudJob;
   private airMaterial: ShaderMaterial;
   private cloudMaterial: ShaderMaterial;
   private mesh: Mesh;
@@ -71,8 +78,17 @@ export class SkyBake {
   /** Counts finished bakes of the air, so what is made from it (the light it casts) knows when to follow. */
   airVersion = 0;
 
-  /** `sunDir` is the sun where it is now (shared, so the air follows it). */
-  constructor(sunDir: Vector3) {
+  /**
+   * `sunDir` is the sun where it is now (shared, so the air follows it); `sizes` are the pixels along a face of the
+   * start's clouds, the dusk clouds and the air (the dusk clouds are dim and can be smaller).
+   */
+  constructor(
+    sunDir: Vector3,
+    private sizes: { start: number; end: number; air: number },
+  ) {
+    this.air = cubeTarget(sizes.air);
+    this.start = new CloudJob(sizes.start);
+    this.end = new CloudJob(sizes.end);
     const triangle = new BufferGeometry();
     triangle.setAttribute(
       "position",
@@ -97,8 +113,8 @@ export class SkyBake {
         depthTest: false,
         depthWrite: false,
       });
-    this.airMaterial = material(AIR_FRAG, SKY_AIR_SIZE, sunDir);
-    this.cloudMaterial = material(CLOUD_FRAG, SKY_BAKE_SIZE, new Vector3());
+    this.airMaterial = material(AIR_FRAG, sizes.air, sunDir);
+    this.cloudMaterial = material(CLOUD_FRAG, sizes.start, new Vector3());
     this.mesh = new Mesh(triangle, this.airMaterial);
     this.mesh.frustumCulled = false;
   }
@@ -121,7 +137,9 @@ export class SkyBake {
 
   /** How much of what is needed to show the sky is done, 0 to 1 (for the loading bar). */
   get progress(): number {
-    const clouds = this.start.ready ? 1 : this.start.row / (6 * SKY_BAKE_SIZE);
+    const clouds = this.start.ready
+      ? 1
+      : this.start.row / (6 * this.sizes.start);
     return (Math.min(this.airFace, 6) / 6) * 0.1 + clouds * 0.9;
   }
 
@@ -131,10 +149,10 @@ export class SkyBake {
   }
 
   /**
-   * Bake the next pieces: an air face if the air is behind, and `rows` rows of clouds (the start's before the
+   * Bake the next pieces: an air face if the air is behind, and a strip (a `strips`th of a face) of clouds (the start's before the
    * end's). The renderer is left drawing to the screen again.
    */
-  step(renderer: WebGLRenderer, rows: number) {
+  step(renderer: WebGLRenderer, strips: number) {
     if (this.airFace < 6) {
       this.mesh.material = this.airMaterial;
       this.airMaterial.uniforms.face.value = this.airFace;
@@ -149,13 +167,16 @@ export class SkyBake {
         ? this.end
         : null;
     if (job) {
-      const face = Math.floor(job.row / SKY_BAKE_SIZE);
-      const y = job.row % SKY_BAKE_SIZE;
-      const h = Math.min(rows, SKY_BAKE_SIZE - y);
+      const size = job.size;
+      const rows = Math.ceil(size / strips);
+      const face = Math.floor(job.row / size);
+      const y = job.row % size;
+      const h = Math.min(rows, size - y);
       this.mesh.material = this.cloudMaterial;
       this.cloudMaterial.uniforms.face.value = face;
+      this.cloudMaterial.uniforms.size.value = size;
       this.cloudMaterial.uniforms.sunDir.value = job.sunDir;
-      job.target.scissor.set(0, y, SKY_BAKE_SIZE, h);
+      job.target.scissor.set(0, y, size, h);
       job.target.scissorTest = true;
       renderer.setRenderTarget(job.target, face);
       renderer.render(this.mesh, this.camera);

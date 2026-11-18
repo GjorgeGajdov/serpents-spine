@@ -1,5 +1,6 @@
 /**
- * The sky dome, drawn behind everything each frame. Above the horizon it shows the baked sky: the air, with the
+ * The sky dome, drawn behind everything each frame (last, but at the far end of the depth range, so it only shades what
+ * nothing is in front of). Above the horizon it shows the baked sky: the air, with the
  * baked clouds over it turned slowly round the player (the drift) and lit between their start and dusk bakes as
  * the sun sinks, and the sun drawn here so it stays sharp. Below,
  * it marches each
@@ -14,6 +15,9 @@ void main() {
   vDir = position;
   vec4 world = vec4(cameraPosition + position, 1.0);
   gl_Position = projectionMatrix * viewMatrix * world;
+  // At the far end of the depth range: drawn last, only where nothing nearer is, so the sea is never marched under
+  // the serpent, the hands or the rings (early depth testing skips those pixels).
+  gl_Position.z = gl_Position.w * 0.99999;
 }`;
 
 export const DOME_FRAG = /* glsl */ `
@@ -22,6 +26,8 @@ uniform samplerCube airMap;
 uniform samplerCube cloudStart;
 uniform samplerCube cloudEnd;
 uniform float cloudBlend;
+/** How many steps a ray is marched through the sea of clouds (at most SEA_STEPS, the loop's bound). */
+uniform int seaSteps;
 /** The sunlight now over the sunlight the start's clouds were lit by, colour by colour: it dims and reddens them. */
 uniform vec3 startSunScale;
 uniform sampler2D seaNoise;
@@ -48,7 +54,8 @@ const float SUN_RADIUS = 0.011;
 vec3 skyColor(vec3 dir, bool withDisc) {
   vec3 turned = vec3(dir.x * cloudTurn.x + dir.z * cloudTurn.y, dir.y, -dir.x * cloudTurn.y + dir.z * cloudTurn.x);
   vec4 start = textureCube(cloudStart, turned);
-  vec4 end = textureCube(cloudEnd, turned);
+  // The dusk clouds are read only once they are blended in.
+  vec4 end = cloudBlend > 0.0 ? textureCube(cloudEnd, turned) : start;
   // Dusk's light on the clouds, a little greyed: rose and mauve rather than a flat red.
   end.rgb = mix(vec3(dot(end.rgb, vec3(0.2126, 0.7152, 0.0722))), end.rgb, DUSK_CLOUD_SATURATION);
   vec4 clouds = vec4(start.rgb * startSunScale * (1.0 - cloudBlend) + end.rgb * cloudBlend, mix(start.a, end.a, cloudBlend));
@@ -91,7 +98,9 @@ float seaHeight(vec2 p, float footprint) {
 
 void main() {
   vec3 dir = normalize(vDir);
-  vec3 color = skyColor(dir, true);
+  // The sky itself, unless the sea hides it: a pixel that marches the sea never needs it.
+  vec3 color = vec3(0.0);
+  bool marched = false;
 
   if (dir.y < -1e-4) {
     float top = SEA_TOP;
@@ -99,15 +108,17 @@ void main() {
     float t0 = (top - cameraPosition.y) / dir.y;
     float t1 = min((bottom - cameraPosition.y) / dir.y, t0 + SEA_REACH);
     if (t0 < SEA_FAR) {
+      marched = true;
       // A pixel spans more of the sea the farther it is and the more it grazes.
       float grazing = 1.0 / max(sqrt(-dir.y), 0.12);
-      float dt = (t1 - t0) / float(SEA_STEPS);
+      float dt = (t1 - t0) / float(seaSteps);
       float t = t0;
       float prevT = t0;
       float prevGap = top - cameraPosition.y;
       bool hit = false;
       float h = 0.0;
       for (int i = 0; i < SEA_STEPS; i++) {
+        if (i >= seaSteps) break;
         vec3 p = cameraPosition + dir * t;
         h = seaHeight(p.xz, t * pixelAngle * grazing);
         float gap = p.y - (bottom + h * SEA_THICKNESS);
@@ -185,6 +196,8 @@ void main() {
       color = mix(sea, haze, fade);
     }
   }
+
+  if (!marched) color = skyColor(dir, true);
 
   // The horizon's mist: the far clouds' feet and the edge of the sea sink into the haze the sea fades into.
   // Above it, a broader, gentler haze: the farther, lower clouds paler and softer, as distance does.

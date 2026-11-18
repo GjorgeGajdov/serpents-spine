@@ -47,20 +47,18 @@ import {
   SHAFT_STRENGTH,
   SHAFT_TINT,
   SKY_ALTITUDE_KM,
-  SKY_BAKE_SIZE,
-  SKY_BAKE_STRIPS,
-  SKY_BAKE_STRIPS_PLAYING,
   SKY_LIGHT,
   SUN_AZIMUTH,
   SUN_ELEVATION,
   SUN_ELEVATION_END,
   SUN_LIGHT,
   SUN_SINK_EASE,
-  WISP_COUNT,
   WISP_OPACITY,
   WISP_SIZE_MAX,
   WISP_SIZE_MIN,
 } from "../constants";
+import type { Level } from "../constants";
+import { quality } from "../quality";
 import { SkyBake } from "./SkyBake";
 import { SunShafts } from "./SunShafts";
 import { Wisps } from "./Wisps";
@@ -74,8 +72,8 @@ const DOME_RADIUS = 300;
 const SEA_FAR = 60000;
 /** How much more of the dusk clouds shows each frame once they are baked: in full after about two seconds. */
 const END_FADE_IN = 1 / 120;
-/** The air is baked again once the sun has moved this many degrees since it was last baked. */
-const AIR_REBAKE_DEGREES = 0.03;
+/** The air is baked again once the sun has moved this many degrees since it was last baked (the profile's). */
+const AIR_REBAKE_DEGREES = quality.profile.airRebakeDegrees;
 
 /** GLSL for a number, always with a decimal point. */
 const glsl = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
@@ -162,7 +160,7 @@ export class Sky {
     SEA_SUN_LIGHT_END: [...SEA_SUN_LIGHT_END],
     SEA_SKY_LIGHT_END: [...SEA_SKY_LIGHT_END],
     SEA_SHADE_LIGHT_END: [...SEA_SHADE_LIGHT_END],
-    WISP_COUNT,
+    WISP_COUNT: quality.profile.wisps,
     WISP_OPACITY,
     WISP_SIZE_MIN,
     WISP_SIZE_MAX,
@@ -213,9 +211,16 @@ export class Sky {
   private lightVersion = -1;
   /** The wisps' sizes they were last laid out for. */
   private wispSize = `${WISP_SIZE_MIN},${WISP_SIZE_MAX}`;
+  /** The quality level's limits: the most sea steps, and the shafts (0 off, 1 without the near things, 2 in full). */
+  private seaStepCap = SEA_STEPS;
+  private shaftMode: 0 | 1 | 2 = 2;
 
   constructor() {
-    this.bakeJob = new SkyBake(this.sunDir);
+    this.bakeJob = new SkyBake(this.sunDir, {
+      start: quality.profile.skyStart,
+      end: quality.profile.skyEnd,
+      air: quality.profile.skyAir,
+    });
     this.material = new ShaderMaterial({
       vertexShader: DOME_VERT,
       fragmentShader: DOME_FRAG,
@@ -225,6 +230,7 @@ export class Sky {
         cloudStart: { value: this.bakeJob.start.target.texture },
         cloudEnd: { value: this.bakeJob.end.target.texture },
         cloudBlend: { value: 0 },
+        seaSteps: { value: SEA_STEPS },
         startSunScale: { value: this.startSunScale },
         seaNoise: { value: this.noise },
         sunDir: { value: this.sunDir },
@@ -237,16 +243,18 @@ export class Sky {
         shadeLight: { value: this.light.shade },
       },
       side: BackSide,
-      depthTest: false,
+      // Tested against the depth the world left, and drawn last (renderOrder below): see DOME_VERT.
+      depthTest: true,
       depthWrite: false,
     });
     this.dome = new Mesh(
       new SphereGeometry(DOME_RADIUS, 48, 24),
       this.material,
     );
-    // Always drawn, and drawn first: everything else is in front of the sky.
+    // Always drawn, and drawn last of the opaque things, at the far end of the depth range: the sea is only marched
+    // where nothing is in front of it. The wisps (see-through) are drawn after.
     this.dome.frustumCulled = false;
-    this.dome.renderOrder = -1000;
+    this.dome.renderOrder = 1000;
 
     this.wisps = new Wisps(this.noise, this.sunDir, this.light);
     this.object.add(this.dome, this.wisps.object);
@@ -316,6 +324,12 @@ export class Sky {
     this.shafts.setSize(width, height);
   }
 
+  /** Apply a quality level (see constants/quality.ts): how many sea steps, and how much of the sun's shafts. */
+  setLevel(level: Level) {
+    this.seaStepCap = level.seaSteps;
+    this.shaftMode = level.shafts;
+  }
+
   /**
    * After the world (with this sky in it) is drawn: add the sun's shafts over it. `mask(on)` turns everything in
    * the world plain black and back (see SunShafts.render).
@@ -324,15 +338,16 @@ export class Sky {
     renderer: WebGLRenderer,
     world: Scene,
     camera: PerspectiveCamera,
-    mask: (on: boolean) => void,
+    mask: (on: boolean, light: boolean) => void,
   ) {
-    if (!this.object.visible) return;
+    if (!this.object.visible || this.shaftMode === 0) return;
     this.shafts.render(
       renderer,
       world,
       this.object,
       camera,
       this.seconds,
+      this.shaftMode === 1,
       mask,
     );
   }
@@ -383,9 +398,9 @@ export class Sky {
     }
     const strips =
       !this.bakeJob.ready || this.hurry
-        ? SKY_BAKE_STRIPS
-        : SKY_BAKE_STRIPS_PLAYING;
-    this.bakeJob.step(renderer, SKY_BAKE_SIZE / strips);
+        ? quality.profile.bakeStrips
+        : quality.profile.bakeStripsPlaying;
+    this.bakeJob.step(renderer, strips);
   }
 
   /**
@@ -411,6 +426,10 @@ export class Sky {
     this.cloudTurn.set(Math.cos(turn), Math.sin(turn));
     this.wisps.update(seconds, flowX, flowZ);
     const fov = MathUtils.degToRad(camera.fov);
+    this.material.uniforms.seaSteps.value = Math.max(
+      1,
+      Math.min(Math.round(s.SEA_STEPS), this.seaStepCap),
+    );
     this.material.uniforms.pixelAngle.value =
       (2 * Math.tan(fov / 2)) / Math.max(1, heightPx);
   }
@@ -477,7 +496,8 @@ export class Sky {
       SEA_THICKNESS: glsl(s.SEA_THICKNESS),
       SEA_BANK: glsl(s.SEA_BANK_SIZE),
       SEA_BILLOW: glsl(s.SEA_BILLOW_SIZE),
-      SEA_STEPS: Math.max(1, Math.round(s.SEA_STEPS)),
+      // The most steps the loop can take: the shader's `seaSteps` (a uniform) says how many it takes.
+      SEA_STEPS: Math.max(SEA_STEPS, Math.round(s.SEA_STEPS)),
       SEA_REACH: glsl(SEA_REACH),
       SEA_FAR: glsl(SEA_FAR),
       SEA_HAZE: glsl(s.SEA_HAZE),

@@ -50,6 +50,9 @@ void main() {
   vSeed = vec2(look.x, look.x * 1.618);
   vView = normalize(world - cameraPosition);
   gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
+  // A wisp that has wholly faded (out of range, behind, off to the side) draws nothing: moved off the screen, so it
+  // makes no fragments to be thrown away.
+  if (vFade < 0.004) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 
 export const WISPS_FRAG = /* glsl */ `
