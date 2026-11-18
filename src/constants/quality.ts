@@ -118,6 +118,9 @@ export interface Level {
   maxPixels: number;
   /** How many steps a ray is marched through the sea of clouds. */
   seaSteps: number;
+  /** The sea's finishing touches: how many samples its shadow takes (5 is full), and whether its finest layer of billows is read. */
+  seaShadowTaps: number;
+  seaFine: boolean;
   /** The sun's shafts: 0 off, 1 without the near body, hands and head in them, 2 in full. */
   shafts: 0 | 1 | 2;
   /** How far ahead the body is drawn, and how far from the player it is drawn in full stone, in metres. */
@@ -126,11 +129,43 @@ export interface Level {
 }
 
 export const LEVELS: readonly Level[] = [
-  { maxPixels: 700_000, seaSteps: 12, shafts: 0, ahead: 500, near: 32 },
-  { maxPixels: 1_300_000, seaSteps: 16, shafts: 0, ahead: 650, near: 32 },
-  { maxPixels: 3_000_000, seaSteps: 24, shafts: 1, ahead: 800, near: 40 },
+  {
+    maxPixels: 700_000,
+    seaSteps: 12,
+    seaShadowTaps: 3,
+    seaFine: false,
+    shafts: 0,
+    ahead: 500,
+    near: 32,
+  },
+  {
+    maxPixels: 1_300_000,
+    seaSteps: 16,
+    seaShadowTaps: 3,
+    seaFine: false,
+    shafts: 0,
+    ahead: 650,
+    near: 32,
+  },
+  {
+    maxPixels: 3_000_000,
+    seaSteps: 24,
+    seaShadowTaps: 5,
+    seaFine: true,
+    shafts: 1,
+    ahead: 800,
+    near: 40,
+  },
   // As the game was: only a screen far bigger than a 4K one is drawn at less than its own pixels.
-  { maxPixels: 9_000_000, seaSteps: 36, shafts: 2, ahead: 800, near: 48 },
+  {
+    maxPixels: 9_000_000,
+    seaSteps: 36,
+    seaShadowTaps: 5,
+    seaFine: true,
+    shafts: 2,
+    ahead: 800,
+    near: 48,
+  },
 ];
 
 /**

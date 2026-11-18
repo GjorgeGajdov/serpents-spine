@@ -231,6 +231,8 @@ export class Sky {
         cloudEnd: { value: this.bakeJob.end.target.texture },
         cloudBlend: { value: 0 },
         seaSteps: { value: SEA_STEPS },
+        seaShadowTaps: { value: 5 },
+        seaFine: { value: 1 },
         startSunScale: { value: this.startSunScale },
         seaNoise: { value: this.noise },
         sunDir: { value: this.sunDir },
@@ -327,6 +329,8 @@ export class Sky {
   /** Apply a quality level (see constants/quality.ts): how many sea steps, and how much of the sun's shafts. */
   setLevel(level: Level) {
     this.seaStepCap = level.seaSteps;
+    this.material.uniforms.seaShadowTaps.value = level.seaShadowTaps;
+    this.material.uniforms.seaFine.value = level.seaFine ? 1 : 0;
     this.shaftMode = level.shafts;
   }
 

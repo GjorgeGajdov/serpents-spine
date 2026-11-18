@@ -6,18 +6,23 @@ import {
   LinearFilter,
   Mesh,
   ShaderMaterial,
+  UnsignedByteType,
   Vector3,
   WebGLCubeRenderTarget,
   type WebGLRenderer,
 } from "three";
 import { SEA_DEPTH, SKY_ALTITUDE_KM } from "../constants";
+import { quality } from "../quality";
 import { SUN_IRRADIANCE } from "./air";
 import { AIR_FRAG, BAKE_VERT, CLOUD_FRAG } from "./shaders/bake";
 
-/** A cube map of linear light, read with filtering. */
+/**
+ * A cube map of linear light, read with filtering. Half-float where the device can draw into it; where it cannot (an old
+ * phone) 8-bit instead, which clips the brightest light (the sun's glare) but is a sky and not a black one.
+ */
 function cubeTarget(size: number) {
   return new WebGLCubeRenderTarget(size, {
-    type: HalfFloatType,
+    type: quality.halfFloat ? HalfFloatType : UnsignedByteType,
     magFilter: LinearFilter,
     minFilter: LinearFilter,
     generateMipmaps: false,

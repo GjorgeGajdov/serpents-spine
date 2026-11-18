@@ -10,20 +10,31 @@ import type { ProfileName } from "../constants";
 import { isTouchScreen } from "../game/Touch";
 import type { Quality } from "./types";
 
-/** The graphics card's name, if the browser says (a throwaway context, let go at once). Empty if it will not. */
-function rendererName(): string {
+/** What a throwaway graphics context (let go at once) says about the device. */
+interface Probe {
+  /** The graphics card's name, or "" if the browser will not say. */
+  name: string;
+  /** Whether it can draw into half-float pictures, which the baked sky needs (an old Android GPU may not). */
+  halfFloat: boolean;
+}
+
+function probe(): Probe {
   try {
     const canvas = document.createElement("canvas");
     const gl = canvas.getContext("webgl2") ?? canvas.getContext("webgl");
-    if (!gl) return "";
+    if (!gl) return { name: "", halfFloat: true };
     const info = gl.getExtension("WEBGL_debug_renderer_info");
     const name = info
       ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))
       : "";
+    const halfFloat = !!(
+      gl.getExtension("EXT_color_buffer_float") ||
+      gl.getExtension("EXT_color_buffer_half_float")
+    );
     gl.getExtension("WEBGL_lose_context")?.loseContext();
-    return name;
+    return { name, halfFloat };
   } catch {
-    return "";
+    return { name: "", halfFloat: true };
   }
 }
 
@@ -32,8 +43,8 @@ function rendererName(): string {
  * screen is a phone or a tablet by its size (and a tablet short of memory counts as a phone); the rest are desktops.
  * None of it is certain, which is why the frame rate has the last word (see Governor).
  */
-function profileName(): ProfileName {
-  if (SOFTWARE_RENDERER.test(rendererName())) return "low";
+function profileName(name: string): ProfileName {
+  if (SOFTWARE_RENDERER.test(name)) return "low";
   if (!isTouchScreen()) return "desktop";
   const short = Math.min(screen.width, screen.height);
   const memory = (navigator as { deviceMemory?: number }).deviceMemory;
@@ -63,7 +74,8 @@ function savedLevel(key: string): { level: number; fresh: boolean } | null {
 
 /** Decide how much to draw: once, at the start, before anything is built. */
 export function decideQuality(): Quality {
-  let name = profileName();
+  const device = probe();
+  let name = profileName(device.name);
   // Dev only: ?profile=phone and ?q=0..3 to try another device's settings on this one.
   let forced: number | null = null;
   if (__DEBUG__) {
@@ -82,5 +94,13 @@ export function decideQuality(): Quality {
   // A recent result, or a forced level, means no calibration; otherwise the loading screen measures.
   const calibrated = forced !== null || (saved?.fresh ?? false);
   const ceiling = forced ?? profile.level;
-  return { name, profile, startLevel, storageKey: key, ceiling, calibrated };
+  return {
+    name,
+    profile,
+    startLevel,
+    storageKey: key,
+    ceiling,
+    calibrated,
+    halfFloat: device.halfFloat,
+  };
 }

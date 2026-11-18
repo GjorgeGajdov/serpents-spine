@@ -28,6 +28,9 @@ uniform samplerCube cloudEnd;
 uniform float cloudBlend;
 /** How many steps a ray is marched through the sea of clouds (at most SEA_STEPS, the loop's bound). */
 uniform int seaSteps;
+/** The sea's shadow samples (5 is full), and whether its finest layer of billows is read (1.0) or left out (0.0). */
+uniform int seaShadowTaps;
+uniform float seaFine;
 /** The sunlight now over the sunlight the start's clouds were lit by, colour by colour: it dims and reddens them. */
 uniform vec3 startSunScale;
 uniform sampler2D seaNoise;
@@ -89,7 +92,8 @@ float seaHeight(vec2 p, float footprint) {
   float bank = layer(p, SEA_BANK, footprint, 0);
   float billow = layer(p, SEA_BILLOW, footprint, 1);
   float small = layer(p, SEA_BILLOW * 0.29, footprint, 2);
-  float fine = layer(p, SEA_BILLOW * 0.083, footprint, 3);
+  // Left out on weaker levels: its fetch is skipped, and it counts as the middle of its range, which adds nothing.
+  float fine = seaFine > 0.5 ? layer(p, SEA_BILLOW * 0.083, footprint, 3) : 0.5;
   float cover = smoothstep(0.28, 0.72, bank);
   // The small and fine billowing scaled by SEA_DETAIL, about its middle, so the sea's mean height stays the same.
   float h = cover * 0.42 + billow * 0.5 + ((small - 0.5) * 0.2 + (fine - 0.5) * 0.03) * SEA_DETAIL - 0.055;
@@ -167,6 +171,7 @@ void main() {
         float occluded = 0.0;
         float s = 50.0;
         for (int i = 0; i < 5; i++) {
+          if (i >= seaShadowTaps) break;
           vec3 q = p + sunDir * s;
           float above = (bottom + seaHeight(q.xz, footprint + s * 0.02) * SEA_THICKNESS) - q.y;
           occluded += max(0.0, above) / SEA_THICKNESS;

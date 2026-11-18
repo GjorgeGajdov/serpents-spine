@@ -10,6 +10,8 @@ export interface Quality {
   storageKey: string;
   /** The highest level the governor may go up to: the profile's, or the forced level (dev). */
   ceiling: number;
+  /** The device can draw into half-float pictures (the baked sky is made that way; without it, 8-bit ones are used). */
+  halfFloat: boolean;
   /** A recent visit on this device already found its level (or the level was forced): no calibration is needed. */
   calibrated: boolean;
 }
