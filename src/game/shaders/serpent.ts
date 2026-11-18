@@ -107,6 +107,7 @@ export const SERPENT_FRAG_HEAD = /* glsl */ `
 ${COMMON}
 uniform samplerCube serpentAir;
 uniform float serpentPlayer;
+uniform float serpentBehind;
 uniform vec2 serpentFade;
 uniform float serpentHaze;
 uniform float serpentMask;
@@ -121,7 +122,7 @@ export const SERPENT_HAZE_FRAG = /* glsl */ `
 {
   float dissolve = smoothstep(serpentFade.x, serpentFade.y, vSerpentS - serpentPlayer);
   float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-  if (dissolve > grain) discard;
+  if (dissolve > grain || vSerpentS - serpentPlayer < -serpentBehind) discard;
   vec3 toFrag = vSerpentWorld - cameraPosition;
   vec3 hazeDir = normalize(vec3(toFrag.x, max(toFrag.y, 0.0) + 0.001 * length(toFrag), toFrag.z));
   float haze = 1.0 - exp(-length(toFrag) / serpentHaze);

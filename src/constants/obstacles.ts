@@ -25,5 +25,16 @@ export const OBSTACLE_GAP_LENGTH = 4;
  * segments meet, since that is where the broken faces are made to fit.
  */
 export const SERPENT_SEGMENT = 16;
+/**
+ * The iron bar across each gap (tools/blender/obstacles.py: IRON_Z): its height above the body's centre line, in metres.
+ * It is scenery: a falling eye is steered round it rather than through it.
+ */
+export const IRON_Z = 0.5;
+/** A falling eye keeps this far to one side of the bar (metres), easing in and out over IRON_AVOID_REACH of height. */
+export const IRON_AVOID_WIDTH = 0.55;
+export const IRON_AVOID_REACH = 1.8;
 /** The most gaps the body's shader cuts at once: enough for every gap in the drawn stretch. */
 export const GAP_SLOTS = 16;
+
+/** Half the width of a rib ring along the body, in metres: must match RING_WIDTH / 2 in tools/blender/obstacles.py. */
+export const RING_HALF_WIDTH = 0.75;

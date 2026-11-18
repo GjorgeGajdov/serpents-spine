@@ -137,8 +137,8 @@ export class Obstacles {
    */
   private placesOf(name: string): number[] {
     const rings = this.list.filter((o) => o.kind === "ring").map((o) => o.at);
-    if (name === "rib_ring") return rings;
-    if (name === "gap_edge_near") return this.gaps;
+    if (name === "rib_ring" || name === "rib_setts") return rings;
+    if (name === "gap_edge_near" || name === "gap_iron") return this.gaps;
     if (name === "gap_edge_far")
       return this.gaps.map((g) => g + OBSTACLE_GAP_LENGTH);
     return [];

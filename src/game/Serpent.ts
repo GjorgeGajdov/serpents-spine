@@ -12,6 +12,7 @@ import {
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import {
   GAP_SLOTS,
+  OBSTACLE_BEHIND,
   OBSTACLE_GAP_LENGTH,
   RUN_LENGTH,
   SERPENT_AHEAD,
@@ -133,6 +134,7 @@ export class Serpent {
     serpentCalm: { value: SERPENT_CALM },
     serpentAir: { value: null as Texture | null },
     serpentPlayer: { value: 0 },
+    serpentBehind: { value: OBSTACLE_BEHIND },
     serpentFade: { value: new Vector2() },
     serpentHaze: { value: SERPENT_HAZE },
     serpentMask: { value: 0 },

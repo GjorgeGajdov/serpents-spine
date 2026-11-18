@@ -70,6 +70,11 @@ export const SERPENT_ANISOTROPY = 8;
 export const SERPENT_AHEAD = 800;
 export const SERPENT_BEHIND = 8;
 /**
+ * Obstacles (rings, gap faces, iron) are cut away once they are this far behind the player, in metres. The body behind
+ * is not drawn, so without it they would hang in the air (seen when looking back round the last curve).
+ */
+export const OBSTACLE_BEHIND = 12;
+/**
  * How far ahead of the player the body is drawn in full, in metres: every sett and kerb a block of its own. Past
  * this the far version is drawn instead (the road a flat strip with the paving baked onto it, the rock with fewer
  * rings), which is a tenth of the triangles. A segment changes from far to near as the player comes within this.

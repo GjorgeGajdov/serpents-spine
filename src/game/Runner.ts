@@ -26,8 +26,12 @@ import {
   FALL_TIME,
   FOV_BASE,
   FOV_PER_SPEED,
+  IRON_AVOID_REACH,
+  IRON_AVOID_WIDTH,
+  IRON_Z,
   JUMP_HEIGHT,
   JUMP_TIME,
+  RING_HALF_WIDTH,
   RING_SLIDE_CLEAR,
   RUN_LENGTH,
   SLIDE_DROP,
@@ -191,6 +195,8 @@ export class Runner {
   private fallRoom = 0;
   /** Where the gap being fallen into starts, in metres along. */
   private fallGap = 0;
+  /** Which way a falling eye slides off the iron bar across the gap: +1 or -1 (right or left). */
+  private ironSide = 1;
   /** The knock of hitting the gap's far face: 1 at the hit, dying away. */
   private jolt = 0;
   /**
@@ -419,7 +425,7 @@ export class Runner {
   /** Whether the runner has just reached a ring, between `before` and now: it meets them a little before its middle. */
   private reachedRing(before: number): boolean {
     for (const at of this.rings) {
-      const contact = at - 0.6;
+      const contact = at - RING_HALF_WIDTH - 0.15;
       if (before < contact && this.travelled >= contact) return true;
     }
     return false;
@@ -440,7 +446,7 @@ export class Runner {
     this.tumbleSide =
       Math.sign(this.across || this.balance.value) ||
       (Math.random() < 0.5 ? -1 : 1);
-    this.tumbleFalls = off > s.TUMBLE_FALL_FROM;
+    this.tumbleFalls = off >= s.TUMBLE_FALL_FROM;
     // In a jump it takes their legs: the same somersault, from where they were in the air, and a rougher landing.
     const jumping = this.jumping >= 0;
     this.tumbleFrom = this.height;
@@ -497,6 +503,8 @@ export class Runner {
   private startGapFall() {
     this.startFall();
     this.gapFall = true;
+    // Which side of the iron bar the eye slides off to: the side it was leaning.
+    this.ironSide = Math.sign(this.balance.value) || 1;
     this.fallSide = 0;
     this.acrossRate = 0;
     this.fallDropRate = 0.5;
@@ -529,6 +537,16 @@ export class Runner {
       GAP_FACE_CLEAR -
       offset.subVectors(camera.position, gapNear.centre).dot(gapNear.forward);
     if (short > 0) camera.position.addScaledVector(gapNear.forward, short);
+    // The iron bar across the gap: a falling eye slides off it to one side and comes back, never through it.
+    offset.subVectors(camera.position, gapNear.centre);
+    const away = Math.abs(offset.dot(gapNear.up) - IRON_Z) / IRON_AVOID_REACH;
+    const near = 1 - Math.min(1, Math.max(0, (away - 0.5) * 2));
+    const slide = IRON_AVOID_WIDTH - this.ironSide * offset.dot(gapNear.right);
+    if (slide > 0)
+      camera.position.addScaledVector(
+        gapNear.right,
+        this.ironSide * slide * near * near * (3 - 2 * near),
+      );
     camera.position.addScaledVector(gapFar.forward, -0.25 * this.jolt);
     camera.rotation.x += 0.12 * this.jolt;
   }
