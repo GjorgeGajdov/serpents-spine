@@ -24,8 +24,11 @@ Setup, scripts and the map of the code are in [README.md](README.md).
 - **three.js and nothing else: no React, no UI framework** (decided; React was removed).
 - **No title screen, no menus.** The page opens on the loading screen (plain HTML in `index.html`, driven
   by `src/boot.ts`) and goes straight into the run when the game is ready.
-- **A bare pause, nothing more** (decided 2026-11-16): Esc pauses (so does leaving the window), Esc or
-  Enter carries on; the world freezes and dims under a small card. No pause menu.
+- **Two small cards, nothing more** (decided 2026-11-18, replacing a bare pause): Esc pauses (so does leaving the
+  window), Esc or Enter carries on, and the world freezes and dims under the card. After a fall or a crash the screen
+  goes black and a card waits for the player ("Try again": Enter or Space, or a tap; the run does not restart by
+  itself). Both cards have the same layout and an "Open source" link (`REPO_URL`, `constants/pause.ts`). The cursor
+  is hidden while playing and shown only on a card, as the game's own pointer with a hover state (`src/cursor.ts`).
 - **Touch screens are played sideways** (decided 2026-11-16): tilt balances, swipes jump and slide, a held finger
   runs faster, a two-finger tap pauses and a tap carries on (`src/game/Touch.ts`, numbers in
   `constants/touch.ts`). Held upright, a plain-HTML picture asks to turn the phone (`src/rotate.ts`). The HUD

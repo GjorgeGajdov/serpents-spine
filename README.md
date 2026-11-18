@@ -21,6 +21,7 @@ The arrow keys work the same as W, A, S and D.
 | A / D, ← / → | Balance: keep the needle in the middle; the faster you run, the harder it is; at either end you fall |
 | Space | Jump |
 | Esc | Pause; Esc or Enter carries on. Leaving the window pauses too |
+| Enter / Space | After a fall: try again (or tap on a touch screen) |
 | M | Mute or unmute the sound (or click the speaker button, bottom right) |
 | Touch screen | Played sideways: tilt to balance; swipe up to jump, down to slide; hold a finger down to run faster; two fingers to pause. Not yet tried on a real phone |
 | Mouse | Look around (the head turns toward the cursor) |
@@ -38,7 +39,7 @@ npm run check    # Biome lint + format check
 ```
 
 Dependencies are pinned to exact versions, and `.npmrc` refuses any package version published less than seven days ago. In a
-dev build a tuning panel (the ` key) changes the game while it runs, and the address bar can hold the run still, for example
+dev build a tuning panel (the backtick key, above Tab) changes the game while it runs, and the address bar can hold the run still, for example
 `?d=0.34&v=12&b=0.2` (distance, speed, lean).
 
 ## Models and sounds
@@ -82,3 +83,5 @@ plays, only how much is drawn.
   that was only busy for a moment is not held back, and backs off if that does not hold.
 
 The numbers (the profiles, the levels and the limits) are in `src/constants/quality.ts`.
+
+The GitHub mark on the pause card is from GitHub's [Octicons](https://github.com/primer/octicons) (MIT license).

@@ -36,6 +36,7 @@ import {
   IRON_Z,
   JUMP_HEIGHT,
   JUMP_TIME,
+  RESTART_FADE,
   RING_HALF_WIDTH,
   RING_SLIDE_CLEAR,
   RING_STOP_SHORT,
@@ -255,6 +256,15 @@ export class Runner {
   private fallDropRate = 0;
   private fallRoll = 0;
   private fallRollRate = 0;
+  /**
+   * The run has ended (a fall, or a crash into a ring) and the screen is black: it waits for `restart`. `reached` is how
+   * far the player got, 0 to 1. After a restart the world comes back from black over RESTART_FADE seconds.
+   */
+  over = false;
+  reached = 0;
+  /** The run ended against a ring (a crash), not in a fall: the card after it says so. */
+  knockedOut = false;
+  private restarting = false;
   /** The body's radius, from the track, for the back's curve. */
   private radius = 5.5;
 
@@ -269,6 +279,11 @@ export class Runner {
       this.travelled = run.distance * s.RUN_LENGTH;
       this.balance.value = run.balance;
       return;
+    }
+    // After a restart the world comes back from black.
+    if (this.restarting) {
+      this.darkness = Math.max(0, this.darkness - dt / RESTART_FADE);
+      if (this.darkness <= 0) this.restarting = false;
     }
 
     this.shake += dt * 36;
@@ -460,6 +475,8 @@ export class Runner {
     this.crashing = 0;
     // From the exact place of contact, not however far a fast frame carried them past it.
     this.crashFrom = this.ringContact;
+    this.reached = this.ringContact / this.settings.RUN_LENGTH;
+    this.knockedOut = true;
     this.crashLanded = false;
     this.spin = 0;
     // The thud of the hit, as hard as the run was fast.
@@ -475,6 +492,7 @@ export class Runner {
    * darkening. Then the run restarts.
    */
   private crash(dt: number) {
+    if (this.over) return;
     const s = this.settings;
     this.crashing += dt;
     const c = this.crashing;
@@ -509,16 +527,28 @@ export class Runner {
       c < 0.45 ? Math.min(1, c / 0.04) * (1 - smooth(0.1, 0.45, c)) : 0;
     this.darkness = Math.max(0.85 * blink, smooth(0.5, 1, t));
     if (t < 1) return;
+    // The screen is black: the run waits for the player (see `restart`).
+    this.over = true;
+    this.darkness = 1;
+  }
+
+  /** After a fall or a crash, once the player says so: the run starts over from the serpent's tail, coming back from black. */
+  restart() {
+    if (!this.over) return;
+    const s = this.settings;
+    this.over = false;
+    this.falling = -1;
+    this.gapFall = false;
     this.crashing = -1;
     this.spin = 0;
     this.height = 0;
-    this.darkness = 0;
     this.balance.reset();
     this.across = 0;
     this.acrossRate = 0;
     this.speed = s.FALL_RESTART_SPEED;
-    // As after a fall, the run starts over from the tail.
     this.travelled = 0;
+    this.darkness = 1;
+    this.restarting = true;
   }
 
   /** Whether the runner is over a gap (a little in from its broken lips, which still hold a foot). */
@@ -601,6 +631,8 @@ export class Runner {
     const s = this.settings;
     this.settle();
     this.falling = 0;
+    this.reached = this.travelled / s.RUN_LENGTH;
+    this.knockedOut = false;
     this.fallSide = Math.sign(this.balance.value) || 1;
     this.fallForward = 0;
     this.fallSpeed = this.speed;
@@ -617,6 +649,7 @@ export class Runner {
 
   /** A fall in progress: the view darkens toward its end, then the player is put back on the serpent's back. */
   private fall(dt: number) {
+    if (this.over) return;
     const s = this.settings;
     this.falling += dt;
     // On forward with the run's momentum: the air hardly slows it, so a fast fall goes far ahead. In a gap, the far
@@ -652,15 +685,9 @@ export class Runner {
     this.fallRoll += this.fallRollRate * dt;
     this.darkness = smooth(s.FALL_TIME * 0.55, s.FALL_TIME, this.falling);
     if (this.falling < s.FALL_TIME) return;
-    this.falling = -1;
-    this.gapFall = false;
-    this.darkness = 0;
-    this.balance.reset();
-    this.across = 0;
-    this.acrossRate = 0;
-    this.speed = s.FALL_RESTART_SPEED;
-    // A fall sends the player back to the serpent's tail: the run starts over (the sky with it).
-    this.travelled = 0;
+    // The screen is black: the run waits for the player (see `restart`).
+    this.over = true;
+    this.darkness = 1;
 
     this.spin = 0;
   }

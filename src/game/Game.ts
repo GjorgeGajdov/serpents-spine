@@ -13,6 +13,7 @@ import {
   BREATH_FAST,
   BREATH_HELD,
   BREATH_VOLUME,
+  DEATH_HOLD,
   EXPOSURE,
   EXPOSURE_END,
   FOOTSTEP_PITCH_SPREAD,
@@ -26,7 +27,9 @@ import {
   OBSTACLE_GAP_LENGTH,
   PAUSE_DIM,
   PAUSE_KEY,
+  REPO_URL,
   RESUME_KEYS,
+  RETRY_KEYS,
   SERPENT_HEAD_GAP,
   SERPENT_LOOK_FROM,
   SLIDE_FAST,
@@ -46,6 +49,7 @@ import {
   WIND_FAST,
   WIND_VOLUME,
 } from "../constants";
+import { cursors } from "../cursor";
 import type { DevTools } from "../debug/DevTools";
 import { REFERENCE_URL, debugOptions } from "../debug/options";
 import type { DevTarget } from "../debug/types";
@@ -93,6 +97,11 @@ function hudTexts(): HudTexts {
     pause: t("control.pause"),
     paused: t("pause.title"),
     resume: t("pause.resume"),
+    link: t("pause.link"),
+    fell: t("fell.title"),
+    knocked: t("fell.knocked"),
+    reached: t("fell.reached"),
+    retry: t("fell.retry"),
   };
 }
 
@@ -164,8 +173,9 @@ export class Game {
     this.dirty = true;
     if (!down) return;
     if (key === MUTE_KEY) this.setMuted(!this.muted);
+    else if (this.runner.over && RETRY_KEYS.includes(key)) this.retry();
     else if (this.paused && RESUME_KEYS.includes(key)) this.setPaused(false);
-    else if (key === PAUSE_KEY) this.setPaused(true);
+    else if (key === PAUSE_KEY && !this.runner.over) this.setPaused(true);
   }, this.renderer.domElement);
   /** Whether the run is paused: everything stands still until the player carries on. */
   private paused = false;
@@ -179,6 +189,15 @@ export class Game {
   private muted = false;
   /** The cursor over the game when it is not on the sound button: hidden in a built game (it turns the head). */
   private cursor = __DEBUG__ ? "" : "none";
+  /** Where the pointer is over the game (CSS pixels), for the cursor on the cards; off the screen at first. */
+  private pointerX = -1;
+  private pointerY = -1;
+  /** The card after a fall is showing, and when it appeared (the game's clock, seconds): keys are ignored just after. */
+  private overShown = false;
+  private overSince = 0;
+  /** A tap just opened the link: the tap that follows it (to carry on) is not one. */
+  private linkTapped = false;
+  private linkHover = false;
   private raf = 0;
   private last = 0;
   /** Dev only: the run is held still (see debug/options.ts). */
@@ -228,7 +247,12 @@ export class Game {
       this.renderer.domElement.style.touchAction = "none";
       this.touch = new Touch(this.input, this.renderer.domElement, {
         tap: () => {
-          if (this.paused && !this.upright) this.setPaused(false);
+          if (this.linkTapped) {
+            this.linkTapped = false;
+            return;
+          }
+          if (this.runner.over) this.retry();
+          else if (this.paused && !this.upright) this.setPaused(false);
         },
         pause: () => this.setPaused(true),
       });
@@ -469,18 +493,18 @@ export class Game {
     // A touch screen held upright waits, paused, until it is turned sideways and tapped.
     if (this.upright && playing && !this.paused) this.setPaused(true);
     this.touch?.update(now);
-    const running = playing && !this.paused;
+    const running = playing && !this.paused && !this.runner.over;
     // The governor reads how long frames take, while the game is really being played and in view.
     this.governor.frame(frameMs, running && !this.held && !document.hidden);
     // A paused run is a still picture: once it has been drawn (with the dimming and the pause card) nothing changes, so
     // it is not drawn again until something does (a resize, the sound button, a key). It saves a phone's battery.
-    if (this.paused && this.started && !this.dirty) {
+    if ((this.paused || this.runner.over) && this.started && !this.dirty) {
       this.wind(false);
       this.breath(false, 0);
       this.raf = requestAnimationFrame(this.frame);
       return;
     }
-    if (this.paused) this.dirty = false;
+    if (this.paused || this.runner.over) this.dirty = false;
     if (!this.started) this.load(frameMs);
     // While playing, the sky keeps baking what it needs as the sun sinks, a thin piece a frame.
     else this.sky.bake(this.renderer);
@@ -496,6 +520,18 @@ export class Game {
 
     this.runner.update(dt, this.input, running && !this.held);
     this.runner.applyTo(this.camera, this.world.serpent);
+    // The run ended and the screen is black: the card waits for the player.
+    if (this.runner.over !== this.overShown) {
+      this.overShown = this.runner.over;
+      this.overSince = this.clock;
+      this.hud.setFell(
+        this.runner.over,
+        this.runner.reached,
+        this.runner.knockedOut,
+      );
+      this.dirty = true;
+      this.applyCursor();
+    }
     this.lookAtHead();
     this.footsteps();
     this.wallHit();
@@ -542,10 +578,11 @@ export class Game {
 
   /** Pause the run or carry it on. Only a run in play can be paused. */
   private setPaused(paused: boolean) {
-    if (paused && run.screen !== "playing") return;
+    if (paused && (run.screen !== "playing" || this.runner.over)) return;
     this.paused = paused;
     this.dirty = true;
     this.hud.setPaused(paused);
+    this.applyCursor();
   }
 
   private onBlur = () => this.setPaused(true);
@@ -595,13 +632,61 @@ export class Game {
   }
 
   private onPointerDown = (e: PointerEvent) => {
+    this.pointerX = e.offsetX;
+    this.pointerY = e.offsetY;
+    if (this.cardShown() && this.hud.overLink(e.offsetX, e.offsetY)) {
+      window.open(REPO_URL, "_blank", "noopener,noreferrer");
+      // On a touch screen the tap that opened it must not also carry on (it would be a second event).
+      this.linkTapped = true;
+      setTimeout(() => {
+        this.linkTapped = false;
+      }, 600);
+      return;
+    }
     if (this.hud.overMute(e.offsetX, e.offsetY)) this.setMuted(!this.muted);
   };
 
   private onPointerMove = (e: PointerEvent) => {
-    const over = this.hud.overMute(e.offsetX, e.offsetY);
-    this.renderer.domElement.style.cursor = over ? "pointer" : this.cursor;
+    this.pointerX = e.offsetX;
+    this.pointerY = e.offsetY;
+    this.applyCursor();
   };
+
+  /** A card is showing (paused, or after a fall): the cursor is shown, and the link can be clicked. */
+  private cardShown(): boolean {
+    return this.paused || this.runner.over;
+  }
+
+  /**
+   * The cursor over the game: hidden while playing (the mouse turns the head); on a card the game's own pointer, and its
+   * hover state over the link and the sound button.
+   */
+  private applyCursor() {
+    const link =
+      this.cardShown() && this.hud.overLink(this.pointerX, this.pointerY);
+    // The link glows while the pointer is on it: a paused card is drawn again only when that changes.
+    if (link !== this.linkHover) {
+      this.linkHover = link;
+      this.hud.setLinkHover(link);
+      this.dirty = true;
+    }
+    const over = link || this.hud.overMute(this.pointerX, this.pointerY);
+    this.renderer.domElement.style.cursor = over
+      ? cursors.hover
+      : this.cardShown()
+        ? cursors.default
+        : this.cursor;
+  }
+
+  /** Try again, after a fall: once the card has been up for a moment (a key still held from the fall does not skip it). */
+  private retry() {
+    if (!this.runner.over || this.clock - this.overSince < DEATH_HOLD) return;
+    this.runner.restart();
+    this.overShown = false;
+    this.hud.setFell(false);
+    this.dirty = true;
+    this.applyCursor();
+  }
 
   /**
    * The runner's breath: panting under the run, harder the faster they go; held in a jump (with the effort of it as

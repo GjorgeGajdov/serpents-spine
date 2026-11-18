@@ -11,7 +11,13 @@ import {
   paintKeyDown,
 } from "./art/hints";
 import { MUTE_BOX, MUTE_HIT, paintMute } from "./art/mute";
-import { PAUSE_BOX, paintPause } from "./art/pause";
+import {
+  CARD_BOX,
+  LINK_HIT,
+  paintFell,
+  paintLink,
+  paintPause,
+} from "./art/pause";
 import {
   DISTANCE_BOX,
   SPEED_BOX,
@@ -62,8 +68,15 @@ export class Hud {
   /** The sound button, as it looks with the sound on and muted (one shown at a time). */
   private soundOn: Layer;
   private soundOff: Layer;
-  /** The pause card, shown only while the run is paused. */
+  /** The pause card, shown only while the run is paused; and the card after a fall. */
   private pauseCard: Layer;
+  private fellCard: Layer;
+  /** The link as it looks with the pointer over it (a glow), shown on top of a card then. */
+  private linkLit: Layer;
+  /** How far the player got, in whole percent, for the card after a fall. */
+  private reached = 0;
+  /** The run ended against a ring (the card's title says so). */
+  private knocked = false;
   private needle = new Needle();
 
   private shownSpeed = -1;
@@ -154,9 +167,22 @@ export class Hud {
 
     // The pause card, in the middle of the screen.
     this.pauseCard = add(
-      new Layer("centre", PAUSE_BOX, (c) => paintPause(c, texts, touch), 0),
+      new Layer("centre", CARD_BOX, (c) => paintPause(c, texts, touch), 0),
     );
     this.pauseCard.mesh.visible = false;
+    this.fellCard = add(
+      new Layer(
+        "centre",
+        CARD_BOX,
+        (c) => paintFell(c, texts, this.reached, touch, this.knocked),
+        0,
+      ),
+    );
+    this.fellCard.mesh.visible = false;
+    this.linkLit = add(
+      new Layer("centre", CARD_BOX, (c) => paintLink(c, texts.link, true), 1),
+    );
+    this.linkLit.mesh.visible = false;
 
     this.root.add(this.needle.pivot);
 
@@ -196,6 +222,34 @@ export class Hud {
   /** Show or hide the pause card. */
   setPaused(paused: boolean) {
     this.pauseCard.mesh.visible = paused;
+  }
+
+  /** Show the card after a fall (with how far the player got, 0 to 1), or hide it. */
+  setFell(show: boolean, reached = 0, knocked = false) {
+    if (show) {
+      this.reached = Math.round(reached * 100);
+      this.knocked = knocked;
+      this.fellCard.repaint();
+    }
+    this.fellCard.mesh.visible = show;
+  }
+
+  /** Light the link while the pointer is over it (only while a card shows). */
+  setLinkHover(on: boolean) {
+    this.linkLit.mesh.visible =
+      on && (this.pauseCard.mesh.visible || this.fellCard.mesh.visible);
+  }
+
+  /** Whether a point of the screen (CSS pixels from its top-left corner) is on the link of a card showing. */
+  overLink(x: number, y: number): boolean {
+    if (!this.visible) return false;
+    if (!this.pauseCard.mesh.visible && !this.fellCard.mesh.visible)
+      return false;
+    toScreen(this.view, "centre", LINK_HIT[0], LINK_HIT[1], corner);
+    const left = corner.x;
+    const top = corner.y;
+    toScreen(this.view, "centre", LINK_HIT[2], LINK_HIT[3], corner);
+    return x >= left && x <= corner.x && y >= top && y <= corner.y;
   }
 
   /** Whether a point of the screen (CSS pixels from its top-left corner) is on the sound button. */

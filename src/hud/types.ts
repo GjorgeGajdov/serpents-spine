@@ -20,6 +20,14 @@ export interface HudTexts {
   /** The pause card: its title, and the name of the move its keys make (carry on). */
   paused: string;
   resume: string;
+  /** The link to the source code on the cards. */
+  link: string;
+  /** The card after a fall: its title, the line saying how far the player got (with `{n}` for the percent), and the move's name. */
+  fell: string;
+  /** The title instead of `fell` when the run ended against a ring. */
+  knocked: string;
+  reached: string;
+  retry: string;
 }
 
 /** A key cap in the key hints. */
