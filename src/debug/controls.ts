@@ -1144,6 +1144,13 @@ export const FOLDERS: Folder[] = [
         step: 0.05,
       },
       {
+        key: "BALANCE_FALL_ACROSS",
+        label: "Fall once out this far (of drift)",
+        min: 0,
+        max: 1,
+        step: 0.01,
+      },
+      {
         key: "BALANCE_DRIFT_MAX",
         label: "Drift at most (of radius)",
         min: 0,

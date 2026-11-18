@@ -33,8 +33,8 @@ export const ARRIVE_STOP = 2;
  * - PUSH: how hard A and D push back (not scaled).
  * - DAMP: how quickly a lean settles.
  */
-export const BALANCE_TIP = 0.54;
-export const BALANCE_GUST = 0.855;
+export const BALANCE_TIP = 0.62;
+export const BALANCE_GUST = 0.95;
 export const BALANCE_SLOPE = 1.44;
 export const BALANCE_PUSH = 3.2;
 export const BALANCE_DAMP = 2.4;

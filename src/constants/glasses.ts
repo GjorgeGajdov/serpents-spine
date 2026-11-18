@@ -12,6 +12,8 @@ export const GLASSES_KEY = "g";
 export const GLASSES_STORAGE = "serpents-spine.glasses";
 
 /** How long the arm takes to put the glasses on, and to take them off, in seconds. */
+/** At the head, how long after the arrival begins (the runner slowing) the glasses come off by themselves, in seconds: about when the runner is walking. */
+export const GLASSES_OFF_DELAY = 1.5;
 export const GLASSES_PUT_ON_TIME = 1.3;
 export const GLASSES_TAKE_OFF_TIME = 1.15;
 /**

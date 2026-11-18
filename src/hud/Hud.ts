@@ -3,6 +3,7 @@ import { DESIGN_H, DESIGN_W, HUD_FONT_WEIGHTS } from "../constants";
 import { Layer } from "./Layer";
 import { Needle } from "./Needle";
 import { Shade } from "./Shade";
+import { BUTTONS_BOX, paintButtonsShade } from "./art/buttonsShade";
 import { GLASSES_BOX, GLASSES_HIT, paintGlasses } from "./art/glasses";
 import {
   KEYS,
@@ -164,6 +165,8 @@ export class Hud {
     }
 
     // The sound button, bottom right.
+    // One soft shade behind both buttons in the bottom-right corner.
+    add(new Layer("br", BUTTONS_BOX, (c) => paintButtonsShade(c, touch), 0));
     this.soundOn = add(
       new Layer("br", MUTE_BOX, (c) => paintMute(c, false, touch), 0),
     );

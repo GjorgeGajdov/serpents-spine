@@ -26,31 +26,15 @@ export const GLASSES_HIT: Box = [
   CY + R + 8,
 ];
 
-// The shades: two wraparound lenses, the bridge, and the temples running back.
+// The shades, as in the sunglasses emoji: two wide lenses with flat tops, the bottom outer corner swept round and the inner one
+// tighter, a curved bridge across the top, and thin arms running out and a little down.
 const LENSES =
-  "M3.2 9.9c0-1 .7-1.7 1.8-1.7h4.9c1 0 1.7.6 1.9 1.6l.3 1.5c.2 1.7-.8 3-2.5 3H6c-1.5 0-2.4-1-2.6-2.4zM20.8 9.9c0-1-.7-1.7-1.8-1.7h-4.9c-1 0-1.7.6-1.9 1.6l-.3 1.5c-.2 1.7.8 3 2.5 3H18c1.5 0 2.4-1 2.6-2.4z";
-const FRAME = "M11.7 10.2q.3-.5.6 0M3.2 9.6L1.4 8.8M20.8 9.6l1.8-.8";
-
-/** A soft, round shade behind the button (and its key cap), like the one behind the sound button. */
-function shade(ctx: Ctx, withKey: boolean) {
-  ctx.save();
-  ctx.translate(withKey ? CX - 18 : CX, CY);
-  ctx.scale(withKey ? 95 : 58, 56);
-  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-  g.addColorStop(0, "rgba(6,6,12,0.32)");
-  g.addColorStop(0.55, "rgba(6,6,12,0.18)");
-  g.addColorStop(1, "rgba(6,6,12,0)");
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.arc(0, 0, 1, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-}
+  "M3.6 8.6h7.2V12c0 2.4-1.4 3.8-3.4 3.8C4.6 15.8 3 14 3 11.6V9.2q0-.6.6-.6zM20.4 8.6h-7.2V12c0 2.4 1.4 3.8 3.4 3.8 2.8 0 4.4-1.8 4.4-4.2V9.2q0-.6-.6-.6z";
+const FRAME = "M10.8 9.4Q12 8 13.2 9.4M3.1 9L1.2 9.9M20.9 9l1.9.9";
 
 /** The button, showing the sunglasses `on` or off; on a touch screen (`touch`) without the G key cap beside it. */
 export function paintGlasses(ctx: Ctx, on: boolean, touch = false) {
   const k = scaleOf(ctx);
-  shade(ctx, !touch);
 
   ctx.beginPath();
   ctx.arc(CX, CY, R, 0, Math.PI * 2);
@@ -68,14 +52,17 @@ export function paintGlasses(ctx: Ctx, on: boolean, touch = false) {
   ctx.lineCap = "round";
   ctx.lineWidth = 1.5;
   const lenses = new Path2D(LENSES);
+  // Solid lenses: jade and glowing while they are on, a dim gold while off.
   if (on) {
     ctx.shadowColor = `rgba(${JADE},0.9)`;
     ctx.shadowBlur = 6 * k;
-    ctx.fillStyle = `rgba(${JADE},0.55)`;
+    ctx.fillStyle = `rgba(${JADE},0.7)`;
     ctx.fill(lenses);
     ctx.shadowBlur = 0;
     ctx.strokeStyle = `rgb(${JADE})`;
   } else {
+    ctx.fillStyle = `rgba(${GOLD},0.3)`;
+    ctx.fill(lenses);
     ctx.strokeStyle = `rgba(${GOLD},0.95)`;
   }
   ctx.stroke(lenses);

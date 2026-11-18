@@ -47,3 +47,9 @@ export const BALANCE_TREMBLE_SIZE = 0.018;
 export const BALANCE_DRIFT = 2.4;
 export const BALANCE_DRIFT_BACK = 0.5;
 export const BALANCE_DRIFT_MAX = 0.55;
+/**
+ * The fall waits for the runner to be out near the edge of the back: with the needle at its end, they fall only once they
+ * are this far out (a part of the furthest they can drift, BALANCE_DRIFT_MAX), so they are over the side and the view does
+ * not cut into the body. Until then the needle stays at its end and can still be pushed back.
+ */
+export const BALANCE_FALL_ACROSS = 0.8;

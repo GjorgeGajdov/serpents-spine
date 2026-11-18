@@ -8,6 +8,7 @@ import {
   BALANCE_DRIFT,
   BALANCE_DRIFT_BACK,
   BALANCE_DRIFT_MAX,
+  BALANCE_FALL_ACROSS,
   BALANCE_GUST,
   BALANCE_LEAN_CURVE,
   BALANCE_PUSH,
@@ -157,6 +158,7 @@ export class Runner {
     BALANCE_DRIFT,
     BALANCE_DRIFT_BACK,
     BALANCE_DRIFT_MAX,
+    BALANCE_FALL_ACROSS,
   };
   /** Metres a second, and metres travelled along the serpent since its tail. */
   speed = SPEED_RUN;
@@ -247,6 +249,9 @@ export class Runner {
   /** How far across the back from the spine the player is, in metres (positive: right), and how fast it changes. */
   private across = 0;
   private acrossRate = 0;
+  /** The needle is at its end, waiting for the runner to be out far enough to fall; and how fast it was going outward then. */
+  private pegged = false;
+  private pegOut = 0;
   /**
    * A fall carries on the motion the player had: how far they have gone on forward since it began and how fast
    * (metres, metres a second), how far they have dropped and how fast, and how far the view has tumbled and how
@@ -354,7 +359,20 @@ export class Runner {
           push * (1 - arrive),
         )
       ) {
-        this.startFall();
+        // At the end of the dial the fall waits until the runner is out near the edge of the back; the needle's outward
+        // speed is not allowed to grow meanwhile, so a push back can still save them.
+        const side = Math.sign(this.balance.value);
+        const out = this.balance.rate * side;
+        if (!this.pegged) {
+          this.pegged = true;
+          this.pegOut = out;
+        } else if (out > this.pegOut) {
+          this.balance.rate = this.pegOut * side;
+        }
+        if (Math.abs(this.across) >= s.BALANCE_FALL_ACROSS * most)
+          this.startFall();
+      } else {
+        this.pegged = false;
       }
       if (arrive > 0) this.balance.calm(dt * 3 * arrive);
     }
@@ -552,6 +570,7 @@ export class Runner {
     this.spin = 0;
     this.height = 0;
     this.balance.reset();
+    this.pegged = false;
     this.across = 0;
     this.acrossRate = 0;
     this.speed = s.FALL_RESTART_SPEED;

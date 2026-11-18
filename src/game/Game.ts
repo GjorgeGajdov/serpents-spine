@@ -23,6 +23,7 @@ import {
   GLASSES_CLICK_VOLUME,
   GLASSES_DIM,
   GLASSES_KEY,
+  GLASSES_OFF_DELAY,
   GLASSES_PUT_ON,
   GLASSES_STORAGE,
   GLASSES_SWISH_VOLUME,
@@ -216,6 +217,8 @@ export class Game {
   /** Whether the player wants the sunglasses on (their choice, kept in the browser): the head takes them off, not this. */
   private wantGlasses = false;
   private shownGlasses = false;
+  /** Seconds since the arrival at the head began (0 before it), for when the glasses come off. */
+  private arrivedFor = 0;
   /** Dev only: the dev tools' scrub is holding the sunglasses' animation. */
   private scrubbing = false;
   /** Whether the sound is muted (the player's choice, kept in the browser). */
@@ -708,9 +711,9 @@ export class Game {
   private updateGlasses(dt: number) {
     if (__DEBUG__ && this.scrubGlasses()) return;
     const free = this.armFree();
+    this.arrivedFor = this.runner.arrival > 0 ? this.arrivedFor + dt : 0;
     if (
-      dt > 0 &&
-      this.runner.arrival > 0 &&
+      this.arrivedFor >= GLASSES_OFF_DELAY &&
       free &&
       !this.glasses.busy &&
       this.glasses.worn
