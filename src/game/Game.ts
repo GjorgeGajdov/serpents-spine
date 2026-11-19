@@ -1,9 +1,6 @@
 import {
   ACESFilmicToneMapping,
-  NoToneMapping,
   PerspectiveCamera,
-  SRGBColorSpace,
-  TextureLoader,
   Vector3,
   WebGLRenderer,
 } from "three";
@@ -78,7 +75,7 @@ import {
 } from "../constants";
 import { cursors } from "../cursor";
 import type { DevTools } from "../debug/DevTools";
-import { REFERENCE_URL, debugOptions } from "../debug/options";
+import { debugOptions } from "../debug/options";
 import type { DevTarget } from "../debug/types";
 import { Hud } from "../hud/Hud";
 import type { HudTexts } from "../hud/types";
@@ -271,8 +268,6 @@ export class Game {
   private heightPx = 1;
   /** Dev only: the tuning panel (see debug/DevTools.ts). */
   private devTools: DevTools | null = null;
-  /** Dev only: the design is shown instead of the world, so nothing is tone mapped. */
-  private showingDesign = false;
 
   constructor(private host: HTMLElement) {
     // The runner meets the rings where the obstacles stand.
@@ -449,16 +444,6 @@ export class Game {
       run.distance = options.from;
       this.runner.travelled = options.from * this.runner.settings.RUN_LENGTH;
     }
-    if (options.reference) {
-      new TextureLoader().load(REFERENCE_URL, (picture) => {
-        picture.colorSpace = SRGBColorSpace;
-        // The design is shown as painted: no sky, and no tone mapping to shift its colours.
-        this.sky.object.visible = false;
-        this.showingDesign = true;
-        this.renderer.toneMapping = NoToneMapping;
-        this.world.showPicture(picture);
-      });
-    }
   }
 
   /** Dev only: what the dev tools can reach. */
@@ -594,17 +579,15 @@ export class Game {
     if (!this.started) this.load(frameMs);
     // While playing, the sky keeps baking what it needs as the sun sinks, a thin piece a frame.
     else this.sky.bake(this.renderer);
-    if (!this.showingDesign) {
-      // The eye adapts as the light fades: the exposure rises toward dusk.
-      const { EXPOSURE: start, EXPOSURE_END: end } = this.settings;
-      // A fall darkens the view before the player is put back.
-      this.renderer.toneMappingExposure =
-        (start + (end - start) * this.sky.dusk) *
-        (1 - this.runner.darkness) *
-        (this.paused ? PAUSE_DIM : 1) *
-        (1 - GLASSES_DIM * this.glasses.tint) *
-        (1 - GLASSES_BLINK * this.glasses.blink);
-    }
+    // The eye adapts as the light fades: the exposure rises toward dusk.
+    const { EXPOSURE: start, EXPOSURE_END: end } = this.settings;
+    // A fall darkens the view before the player is put back.
+    this.renderer.toneMappingExposure =
+      (start + (end - start) * this.sky.dusk) *
+      (1 - this.runner.darkness) *
+      (this.paused ? PAUSE_DIM : 1) *
+      (1 - GLASSES_DIM * this.glasses.tint) *
+      (1 - GLASSES_BLINK * this.glasses.blink);
 
     // The serpent's head arrives in the background and is got ready a little each frame; until it is, the runner may
     // not go all the way to it (on a fast connection it is in long before, and this never holds anyone back).

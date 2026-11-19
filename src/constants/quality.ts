@@ -1,5 +1,5 @@
 /**
- * How much the game draws, by device and by how it is running (see src/quality/ and specs/performance.md).
+ * How much the game draws, by device and by how it is running (see src/quality/).
  *
  * Two things decide it:
  * - The device's PROFILE (phone, tablet, desktop, or low for a software renderer), chosen once at the start. It sets what

@@ -10,8 +10,6 @@
  * - `?look=-30,5` turns the camera that many degrees right and up, to look round the sky.
  * - `?gp=0.5` holds the sunglasses being put on at that point of the animation (0 to 1); `?gt=0.5` taking them off;
  *   `?gw` has them on, with the shade.
- * - `?ref` shows the design mockup behind the HUD instead of the world. The mockup is not part of the repository
- *   (`specs/` is local only), so this does nothing without it.
  */
 
 /** The values a held run shows. */
@@ -29,15 +27,9 @@ export interface DebugOptions {
   /** Hold the sunglasses' animation at this point (putting them on, or taking them off), or have them just on. */
   glasses: { progress: number; putting: boolean } | null;
   glassesOn: boolean;
-  /** Show the design mockup behind the HUD. */
-  reference: boolean;
   /** Turn the camera this many degrees right (yaw) and up (pitch), or null to leave it. */
   look: { yaw: number; pitch: number } | null;
 }
-
-/** Where the dev server finds the mockup. */
-export const REFERENCE_URL =
-  "/specs/Dragonback%20Sunrise_%20Balance%20Run-1.png";
 
 export function debugOptions(defaultSpeed: number): DebugOptions {
   const q = new URLSearchParams(location.search);
@@ -57,7 +49,6 @@ export function debugOptions(defaultSpeed: number): DebugOptions {
         ? { progress: Number(q.get("gt")), putting: false }
         : null,
     glassesOn: q.has("gw"),
-    reference: q.has("ref"),
     look: q.has("look")
       ? {
           yaw: Number(q.get("look")?.split(",")[0] ?? 0),

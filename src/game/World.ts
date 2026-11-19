@@ -1,4 +1,4 @@
-import { Scene, type Texture, type Vector3 } from "three";
+import { Scene, type Vector3 } from "three";
 import type { Sky } from "../sky/Sky";
 import { Serpent } from "./Serpent";
 
@@ -36,11 +36,6 @@ export class World {
   }
 
   /** Dev only: show a picture in place of the world, to compare the HUD against a design. */
-  showPicture(picture: Texture) {
-    this.scene.background = picture;
-    this.serpent.object.visible = false;
-  }
-
   dispose() {
     this.serpent.dispose();
   }
