@@ -9,7 +9,6 @@ import {
   Quaternion,
   Vector3,
 } from "three";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import {
   GLASSES_FILE,
   GLASSES_GRIP_FIST,
@@ -75,6 +74,7 @@ import {
 } from "../constants";
 import type { Glasses } from "./Glasses";
 import { samplePath } from "./glassesPath";
+import { loadModel } from "./loadModel";
 
 /** What the hands show, each frame (the runner's state). */
 export interface HandsState {
@@ -271,7 +271,7 @@ export class Hands {
   }
 
   private async load() {
-    const gltf = await new GLTFLoader().loadAsync(HANDS_FILE);
+    const gltf = await loadModel(HANDS_FILE);
     this.object.add(gltf.scene);
     this.object.updateMatrixWorld(true);
     // The glasses are an extra: the game plays without them if their model does not load.
@@ -361,7 +361,7 @@ export class Hands {
 
   /** The sunglasses' model, kept out of sight until the arm brings them up. */
   private async loadGlasses() {
-    const gltf = await new GLTFLoader().loadAsync(GLASSES_FILE);
+    const gltf = await loadModel(GLASSES_FILE);
     const model = gltf.scene;
     model.traverse((o) => {
       const mesh = o as Mesh;

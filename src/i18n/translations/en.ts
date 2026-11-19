@@ -20,6 +20,7 @@ export const en = {
   "end.info": "You reached the serpent's head",
   "end.again": "Run again",
   "rotate.hint": "Turn your phone sideways to play",
+  "boot.fetching": "Raising the serpent from the stone",
   "boot.tuning": "Tuning the game to your device",
   "boot.ready": "Ready for your run",
 } as const;

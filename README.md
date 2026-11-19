@@ -85,4 +85,12 @@ plays, only how much is drawn.
 
 The numbers (the profiles, the levels and the limits) are in `src/constants/quality.ts`.
 
+## Loading
+
+The loading screen is plain HTML, so it is up before any script runs, and its bar shows real progress: the code arriving, the models
+downloading, the sky being baked and the device being measured. The serpent's head, the largest file and only needed at the very end
+of the run, is fetched in the background once the run has begun, and the built page tells the browser about the fonts and the
+startup models up front so they download early. The details are in the comments in `src/boot.ts`, `src/game/SerpentHead.ts` and
+`vite.config.ts`.
+
 The GitHub mark on the pause card is from GitHub's [Octicons](https://github.com/primer/octicons) (MIT license).

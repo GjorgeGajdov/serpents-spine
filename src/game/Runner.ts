@@ -44,6 +44,7 @@ import {
   FALL_TIME,
   FOV_BASE,
   FOV_PER_SPEED,
+  HEAD_HOLD_EASE,
   IRON_AVOID_REACH,
   IRON_AVOID_WIDTH,
   IRON_Z,
@@ -187,6 +188,12 @@ export class Runner {
   /** Metres a second, and metres travelled along the serpent since its tail. */
   speed = SPEED_RUN;
   travelled = 0;
+  /**
+   * The furthest the runner may go for now, in metres along the serpent. The game lowers it while the serpent's head is
+   * still being fetched, so the runner eases to a stop short of the arrival and waits (see HEAD_HOLD_BEFORE), and raises
+   * it again (to Infinity) once the head is ready.
+   */
+  holdAt = Number.POSITIVE_INFINITY;
   /**
    * How dark the view is, 0 to 1, as a fall ends and the player is put back: the game lowers the camera's
    * exposure by it.
@@ -344,9 +351,18 @@ export class Runner {
         input.has("w") && arrive === 0 ? s.SPEED_FAST : s.SPEED_RUN;
       this.speed += (target - this.speed) * Math.min(1, dt * s.SPEED_RESPONSE);
       if (arrive > 0) this.speed = Math.min(this.speed, this.arrivalSpeed());
+      // Waiting for the head to arrive (a very slow connection): brake smoothly to a stop at the hold.
+      if (this.holdAt < s.RUN_LENGTH)
+        this.speed = Math.min(
+          this.speed,
+          Math.max(0, (this.holdAt - this.travelled) * HEAD_HOLD_EASE),
+        );
       // The run ends behind the serpent's head, standing.
       const before = this.travelled;
-      this.travelled = Math.min(s.RUN_LENGTH, this.travelled + this.speed * dt);
+      const next = Math.min(s.RUN_LENGTH, this.travelled + this.speed * dt);
+      // The hold only stops going on; it never pulls the runner back (a dev jump can land past it).
+      this.travelled =
+        next > this.holdAt ? Math.max(this.travelled, this.holdAt) : next;
       if (this.travelled >= s.RUN_LENGTH - 0.005) this.speed = 0;
       this.moves(dt, input, arrive > 0);
       if (this.low < s.RING_SLIDE_CLEAR && this.reachedRing(before)) {

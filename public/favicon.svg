@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- The game's mark, the same as the loading screen's emblem (index.html): a jade serpent winding along its spine, the
+       cinnabar diamond as its head, inside a thin pale-gold ring, on a round disc of the loading screen's violet-grey (lighter
+       at the top so it does not read as black). Thick lines only: thin ones would turn to mush at 16 px. -->
+  <defs>
+    <radialGradient id="disc" cx="34%" cy="24%" r="100%">
+      <stop offset="0" stop-color="#4b4272" />
+      <stop offset="0.55" stop-color="#2c2644" />
+      <stop offset="1" stop-color="#171325" />
+    </radialGradient>
+  </defs>
+  <circle cx="32" cy="32" r="32" fill="url(#disc)" />
+  <circle cx="32" cy="32" r="28.6" fill="none" stroke="#ecd9b0" stroke-opacity="0.45" stroke-width="2" />
+  <g transform="translate(-3 2)">
+    <path
+      d="M12.7 40 C18.7 20 28 20 32 32 C36 44 44.7 44 48.7 28.7"
+      fill="none"
+      stroke="#7ee6bd"
+      stroke-width="5.5"
+      stroke-linecap="round"
+    />
+    <path d="M52 15.5 L58.1 21.6 L52 27.7 L45.9 21.6 Z" fill="#e84832" />
+  </g>
+</svg>

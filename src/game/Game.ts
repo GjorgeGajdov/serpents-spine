@@ -8,8 +8,9 @@ import {
   WebGLRenderer,
 } from "three";
 import { Sound } from "../audio/Sound";
-import { bootDone, bootLine, bootProgress } from "../boot";
+import { bootDone, bootLine, bootStage } from "../boot";
 import {
+  BOOT_SLOW_MS,
   BREATH_FAST,
   BREATH_HELD,
   BREATH_VOLUME,
@@ -38,6 +39,8 @@ import {
   GLASSES_STORAGE,
   GLASSES_SWISH_VOLUME,
   GLASSES_TAKE_OFF,
+  HEAD_FETCH_DELAY_MS,
+  HEAD_HOLD_BEFORE,
   JUMP_EFFORT_SPREAD,
   JUMP_EFFORT_VOLUME,
   LEVELS,
@@ -203,6 +206,8 @@ export class Game {
   /** Frames the HUD and the head are drawn behind the loading screen before the run (first draws are slow). */
   private warmFrames = 0;
   private warming = false;
+  /** The serpent's head (fetched after the run begins) is in and prepared, or will never come: the runner may reach it. */
+  private headReady = false;
   /** Measuring the device behind the loading screen (see Calibrator), and the frames the "ready" line is held for. */
   private calibrator: Calibrator | null = null;
   private calibrated = quality.calibrated;
@@ -350,13 +355,17 @@ export class Game {
       this.worldReady = true;
       this.sound.start();
     });
+    // A fast load goes by without the line changing; a slow one says what it is waiting for.
+    setTimeout(() => {
+      if (!this.worldReady) bootLine(t("boot.fetching"), false);
+    }, BOOT_SLOW_MS);
   }
 
   /** While loading, each frame: bake the next piece of the sky, and start the run once everything is ready. */
   private load(frameMs: number) {
     if (!this.sky.baked) {
       this.sky.bake(this.renderer);
-      bootProgress(0.3 + 0.6 * this.sky.progress);
+      bootStage("sky", this.sky.progress);
       if (__DEBUG__ && this.sky.baked)
         console.info(`Sky baked by ${Math.round(performance.now())} ms`);
       return;
@@ -390,7 +399,7 @@ export class Game {
     }
     if (this.calibrator) {
       this.calibrator.frame(frameMs);
-      bootProgress(0.9 + 0.09 * this.calibrator.progress);
+      bootStage("tune", this.calibrator.progress);
       if (!this.calibrator.done) return;
       // Settled: keep the level, tell the governor where it stands, and hold the "ready" line for a moment.
       this.setLevel(this.calibrator.level);
@@ -406,6 +415,8 @@ export class Game {
       return;
     }
     this.started = true;
+    // The serpent's head is the biggest file and only wanted at the end: fetch it once the run is under way.
+    setTimeout(() => this.world.serpent.beginHead(), HEAD_FETCH_DELAY_MS);
     // One frame with everything in place, so the run never appears half drawn.
     requestAnimationFrame(() =>
       bootDone(() => {
@@ -595,6 +606,17 @@ export class Game {
         (1 - GLASSES_BLINK * this.glasses.blink);
     }
 
+    // The serpent's head arrives in the background and is got ready a little each frame; until it is, the runner may
+    // not go all the way to it (on a fast connection it is in long before, and this never holds anyone back).
+    if (this.started && !this.headReady)
+      this.headReady = this.world.serpent.prepareHead(
+        this.renderer,
+        this.camera,
+        this.world.scene,
+      );
+    this.runner.holdAt = this.headReady
+      ? Number.POSITIVE_INFINITY
+      : this.runner.settings.RUN_LENGTH - HEAD_HOLD_BEFORE;
     this.runner.update(dt, this.input, running && !this.held);
     this.updateGlasses(running ? dt : 0);
     this.world.serpent.flare = this.runner.endFlare;

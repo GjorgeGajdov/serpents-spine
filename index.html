@@ -4,11 +4,15 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <title>Serpent's Spine</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- Tints a phone browser's address bar to the loading screen's dark. -->
+    <meta name="theme-color" content="#0b0a12" />
   </head>
   <body style="background: #0b0a12">
     <!-- The loading screen, shown before any script runs. The game moves its bar (src/boot.ts) and fades it out
          when the first frame of the run is ready. Only a transform and an opacity change, so a busy main thread
-         cannot make it stutter. -->
+         cannot make it stutter. It speaks the HUD's language (jade, pale gold, cinnabar, key-fret, chevron scales),
+         and shows the game's name and one line, nothing more. -->
     <style>
       #boot {
         position: fixed;
@@ -18,7 +22,8 @@
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        gap: 26px;
+        gap: 22px;
+        overflow: hidden;
         background: radial-gradient(ellipse at center, #1c1826 0%, #0b0a12 72%);
         color: #ecd9b0;
         font-family: "Chakra Petch", "Segoe UI", system-ui, sans-serif;
@@ -30,9 +35,57 @@
         opacity: 0;
         pointer-events: none;
       }
+      /* Two slow banks of mist, like the sea of clouds the serpent hangs over. Only a transform moves. */
+      #boot .mist {
+        position: absolute;
+        left: -20%;
+        right: -20%;
+        bottom: -8%;
+        height: 42%;
+        pointer-events: none;
+        background:
+          radial-gradient(ellipse at 28% 62%, rgba(126, 230, 189, 0.07), transparent 62%),
+          radial-gradient(ellipse at 72% 44%, rgba(236, 217, 176, 0.06), transparent 58%);
+        animation: boot-drift 38s ease-in-out infinite alternate;
+        will-change: transform;
+      }
+      #boot .mist.high {
+        bottom: auto;
+        top: -10%;
+        height: 34%;
+        opacity: 0.6;
+        animation-duration: 54s;
+        animation-direction: alternate-reverse;
+      }
+      @keyframes boot-drift {
+        from {
+          transform: translateX(-4%);
+        }
+        to {
+          transform: translateX(4%);
+        }
+      }
+      /* A key-fret border along the top and bottom, as on the HUD. */
+      #boot .fret {
+        position: absolute;
+        left: 0;
+        right: 0;
+        height: 12px;
+        pointer-events: none;
+        opacity: 0.16;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='12' viewBox='0 0 16 12'%3E%3Cpath d='M0 10H4V2H12V10H16' fill='none' stroke='%23ecd9b0' stroke-width='1.5' shape-rendering='crispEdges'/%3E%3C/svg%3E");
+        background-repeat: repeat-x;
+        background-position: center;
+      }
+      #boot .fret.top {
+        top: max(22px, env(safe-area-inset-top));
+      }
+      #boot .fret.bottom {
+        bottom: max(22px, env(safe-area-inset-bottom));
+      }
       #boot .emblem {
-        width: 54px;
-        height: 54px;
+        width: 64px;
+        height: 64px;
         filter: drop-shadow(0 0 10px rgba(126, 230, 189, 0.35));
       }
       #boot h1 {
@@ -45,16 +98,21 @@
         text-transform: uppercase;
         text-shadow: 0 0 22px rgba(126, 230, 189, 0.25);
       }
+      /* A thin rule under the name: gold lines and a cinnabar diamond, the serpent's head. */
+      #boot .rule {
+        width: min(220px, 48vw);
+        height: 10px;
+        margin-top: -6px;
+      }
       #boot p {
-        margin: -10px 0 0;
+        margin: 0;
         font-size: clamp(11px, 1.1vw, 15px);
         font-weight: 500;
         letter-spacing: 0.3em;
         margin-right: -0.3em;
         text-transform: uppercase;
         color: rgba(236, 217, 176, 0.62);
-      }
-      #boot p {
+        text-align: center;
         transition: opacity 0.25s ease;
       }
       #boot p.swap {
@@ -77,16 +135,52 @@
         }
       }
       @media (prefers-reduced-motion: reduce) {
-        #boot.tuning .emblem circle {
+        #boot.tuning .emblem circle,
+        #boot .mist {
           animation: none;
         }
       }
-      #boot .bar {
+      /* The bar is the serpent: a straight row of upright chevron scales, the same cells as the HUD's speed and distance bars,
+         that light one by one in place as the game loads (src/boot.ts). Each cell's place is set inline, so nothing is worked out at load. Only an opacity or a transform changes. */
+      #boot .snake {
         position: relative;
-        width: min(300px, 56vw);
-        height: 3px;
-        overflow: hidden;
-        background: rgba(236, 217, 176, 0.16);
+        width: 319px;
+        height: 28px;
+      }
+      @media (max-width: 560px) {
+        #boot .snake {
+          transform: scale(0.74);
+          margin: -4px 0;
+        }
+      }
+      @media (max-width: 420px) {
+        #boot .snake {
+          transform: scale(0.6);
+          margin: -6px 0;
+        }
+      }
+      /* A cell: the HUD's chevron, dim until it lights (a jade layer fades in over it); the leading one is near white. */
+      #boot .snake i {
+        position: absolute;
+        width: 9px;
+        height: 18px;
+        background: rgba(255, 255, 255, 0.13);
+        clip-path: polygon(0 0, 59.5% 0, 100% 50%, 59.5% 100%, 0 100%, 40.5% 50%);
+      }
+      #boot .snake i::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: #7ee6bd;
+        opacity: 0;
+        transition: opacity 0.25s ease-out;
+        will-change: opacity;
+      }
+      #boot .snake i.on::after {
+        opacity: 1;
+      }
+      #boot .snake i.lead::after {
+        background: #f3fff9;
       }
       /* Turn the phone: shown over everything on a touch screen held upright (src/rotate.ts). */
       #rotate {
@@ -132,18 +226,12 @@
           transform: rotate(-90deg);
         }
       }
-      #boot .bar i {
-        position: absolute;
-        inset: 0;
-        background: #7ee6bd;
-        box-shadow: 0 0 10px rgba(126, 230, 189, 0.8);
-        transform: scaleX(0.03);
-        transform-origin: left;
-        transition: transform 0.4s ease-out;
-        will-change: transform;
-      }
     </style>
     <div id="boot">
+      <div class="mist"></div>
+      <div class="mist high"></div>
+      <div class="fret top"></div>
+      <div class="fret bottom"></div>
       <!-- The serpent: a winding jade body with a red head, inside a ring. -->
       <svg class="emblem" viewBox="0 0 48 48" aria-hidden="true">
         <circle cx="24" cy="24" r="21.5" fill="none" stroke="#ecd9b0" stroke-opacity="0.4" />
@@ -157,8 +245,38 @@
         <path d="M39 11.6 l4.6 4.6 -4.6 4.6 -4.6 -4.6z" fill="#e84832" />
       </svg>
       <h1>Serpent's Spine</h1>
-      <p id="boot-line">Reach the serpent's head</p>
-      <div class="bar"><i id="boot-fill"></i></div>
+      <svg class="rule" viewBox="0 0 220 10" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+        <path d="M0 5H92M128 5H220" stroke="#ecd9b0" stroke-opacity="0.35" stroke-width="1" />
+        <path d="M110 0.6 l4.4 4.4 -4.4 4.4 -4.4 -4.4z" fill="#e84832" />
+      </svg>
+      <p id="boot-line" aria-live="polite">Reach the serpent's head</p>
+      <!-- The serpent as a progress bar: 24 upright chevron scales in a row, with air between them. -->
+      <div class="snake" id="boot-cells" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <i style="left:10.0px;top:5.0px"></i>
+        <i style="left:22.6px;top:5.0px"></i>
+        <i style="left:35.2px;top:5.0px"></i>
+        <i style="left:47.8px;top:5.0px"></i>
+        <i style="left:60.4px;top:5.0px"></i>
+        <i style="left:73.0px;top:5.0px"></i>
+        <i style="left:85.6px;top:5.0px"></i>
+        <i style="left:98.2px;top:5.0px"></i>
+        <i style="left:110.8px;top:5.0px"></i>
+        <i style="left:123.4px;top:5.0px"></i>
+        <i style="left:136.0px;top:5.0px"></i>
+        <i style="left:148.6px;top:5.0px"></i>
+        <i style="left:161.2px;top:5.0px"></i>
+        <i style="left:173.8px;top:5.0px"></i>
+        <i style="left:186.4px;top:5.0px"></i>
+        <i style="left:199.0px;top:5.0px"></i>
+        <i style="left:211.6px;top:5.0px"></i>
+        <i style="left:224.2px;top:5.0px"></i>
+        <i style="left:236.8px;top:5.0px"></i>
+        <i style="left:249.4px;top:5.0px"></i>
+        <i style="left:262.0px;top:5.0px"></i>
+        <i style="left:274.6px;top:5.0px"></i>
+        <i style="left:287.2px;top:5.0px"></i>
+        <i style="left:299.8px;top:5.0px"></i>
+      </div>
     </div>
     <!-- A phone, turning on its side: shown on a touch screen held upright. Its line is filled in from the game's
          text (src/rotate.ts). -->

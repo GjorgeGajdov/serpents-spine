@@ -24,6 +24,12 @@ Setup, scripts and the map of the code are in [README.md](README.md).
 - **three.js and nothing else: no React, no UI framework** (decided; React was removed).
 - **No title screen, no menus.** The page opens on the loading screen (plain HTML in `index.html`, driven
   by `src/boot.ts`) and goes straight into the run when the game is ready.
+- **The loading screen** (plain HTML in `index.html`) uses the HUD's look: a row of upright chevron cells like its bars, lit one
+  by one in place. Only a transform or an opacity changes, no blur, and it shows the game's name and one line. The bar is real
+  progress: report a step with `bootStage` (weights in `constants/boot.ts`), and load a startup model with `game/loadModel.ts`.
+  The serpent's head is deliberately not part of it (it is the biggest file): it is fetched after the run starts
+  (`SerpentHead.begin()`), and the runner holds short of it on a slow connection (`HEAD_HOLD_BEFORE`). Load any new big file that
+  is only wanted late the same way, not at startup.
 - **Two small cards, nothing more** (decided 2026-11-18, replacing a bare pause): Esc pauses (so does leaving the
   window), Esc or Enter carries on, and the world freezes and dims under the card. After a fall or a crash the screen
   goes black and a card waits for the player ("Try again": Enter or Space, or a tap; the run does not restart by

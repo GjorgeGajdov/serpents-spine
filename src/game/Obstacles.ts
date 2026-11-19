@@ -8,7 +8,6 @@ import {
   type MeshStandardMaterial,
   Vector3,
 } from "three";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import {
   OBSTACLES_FILE,
   OBSTACLE_END_CLEAR,
@@ -20,6 +19,7 @@ import {
   SERPENT_SEGMENT,
 } from "../constants";
 import { quality } from "../quality";
+import { loadModel } from "./loadModel";
 import {
   OBSTACLE_PLACE,
   SERPENT_FRAG_HEAD,
@@ -112,7 +112,7 @@ export class Obstacles {
   }
 
   private async load(place: (s: number, out: SerpentFrame) => void) {
-    const gltf = await new GLTFLoader().loadAsync(OBSTACLES_FILE);
+    const gltf = await loadModel(OBSTACLES_FILE);
     await shrinkTextures(gltf.scene, quality.profile.textureScale.obstacles);
     const parts: Mesh[] = [];
     gltf.scene.traverse((o) => {

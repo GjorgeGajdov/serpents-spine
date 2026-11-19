@@ -1,4 +1,4 @@
-import { BOOT_FADE_MS, BOOT_MIN_SHOWN_MS } from "./constants";
+import { BOOT_FADE_MS, BOOT_MIN_SHOWN_MS, BOOT_WEIGHTS } from "./constants";
 
 /**
  * The loading screen is plain HTML in index.html, so it is on screen before any script runs. The game moves its
@@ -6,11 +6,70 @@ import { BOOT_FADE_MS, BOOT_MIN_SHOWN_MS } from "./constants";
  */
 const started = performance.now();
 
-/** Move the bar to `fraction` (0 to 1). */
+type Stage = keyof typeof BOOT_WEIGHTS;
+
+/** How far each step is (0 to 1). */
+const stages: Record<Stage, number> = { code: 0, models: 0, sky: 0, tune: 0 };
+/** The furthest the bar has been: it never goes back, even when a step learns it has more to do. */
+let shown = 0;
+
+/** The bar's cells, in order along the serpent (see index.html), and how many are lit. */
+const cells = Array.from(
+  document.querySelectorAll<HTMLElement>("#boot-cells i"),
+);
+let lit = 0;
+
+/** Light the first `count` cells, the last of them near white (as on the HUD's bars). Only a change does any work. */
+function light(count: number): void {
+  if (count === lit) return;
+  lit = count;
+  cells.forEach((cell, i) => {
+    cell.classList.toggle("on", i < count);
+    cell.classList.toggle("lead", i === count - 1);
+  });
+}
+
+/** Move the bar to `fraction` (0 to 1): that share of its cells lit (a cell's light is an opacity, so a busy main thread cannot stutter it). */
 export function bootProgress(fraction: number): void {
-  const fill = document.getElementById("boot-fill");
-  if (fill)
-    fill.style.transform = `scaleX(${Math.min(1, Math.max(0.03, fraction))})`;
+  shown = Math.max(shown, Math.min(1, Math.max(0, fraction)));
+  light(Math.floor(shown * cells.length + 1e-6));
+  document
+    .getElementById("boot-cells")
+    ?.setAttribute("aria-valuenow", String(Math.round(shown * 100)));
+}
+
+/** Say how far one step of the loading has got (0 to 1); the bar is the weighted sum of all of them. */
+export function bootStage(stage: Stage, fraction: number): void {
+  stages[stage] = Math.min(1, Math.max(0, fraction));
+  let sum = 0;
+  for (const key of Object.keys(BOOT_WEIGHTS) as Stage[])
+    sum += BOOT_WEIGHTS[key] * stages[key];
+  bootProgress(sum);
+}
+
+/** The models being downloaded: bytes so far and bytes in all, by address. */
+const downloads = new Map<string, { loaded: number; total: number }>();
+
+/**
+ * A model has `loaded` of `total` bytes (a browser that does not know the size says 0): the models step is bytes in
+ * over bytes expected, across every model that has started.
+ */
+export function bootDownload(url: string, loaded: number, total: number): void {
+  downloads.set(url, { loaded: Math.min(loaded, total), total });
+  let have = 0;
+  let want = 0;
+  for (const d of downloads.values()) {
+    have += d.loaded;
+    want += d.total;
+  }
+  if (want > 0) bootStage("models", have / want);
+}
+
+/** A model has arrived whole (also for one whose size was never known). */
+export function bootDownloaded(url: string): void {
+  const d = downloads.get(url);
+  const size = Math.max(1, d?.total ?? 0);
+  bootDownload(url, size, size);
 }
 
 /** Fill the bar and fade the loading screen out; `then` runs as the fade starts. */

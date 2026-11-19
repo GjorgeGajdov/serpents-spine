@@ -1,15 +1,17 @@
 import {
+  type Camera,
   Group,
   InstancedMesh,
   Matrix4,
   type Mesh,
   type MeshStandardMaterial,
+  type Scene,
   type Texture,
   Vector2,
   Vector3,
   Vector4,
+  type WebGLRenderer,
 } from "three";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import {
   ENDING_EYES_FLARE,
   GAP_SLOTS,
@@ -46,6 +48,7 @@ import type { Level } from "../constants";
 import { quality } from "../quality";
 import { Obstacles } from "./Obstacles";
 import { SerpentHead } from "./SerpentHead";
+import { loadModel } from "./loadModel";
 import {
   SERPENT_BODY_FRAG,
   SERPENT_FRAG_HEAD,
@@ -159,15 +162,27 @@ export class Serpent {
     this.object.add(this.head.object);
     this.obstacles = new Obstacles(this.uniforms, this.placeAt);
     this.object.add(this.obstacles.object);
-    this.ready = Promise.all([
-      this.load(),
-      this.head.ready,
-      this.obstacles.ready,
-    ]).then(() => {});
+    // The head is not waited for: it is fetched after the run begins (see beginHead).
+    this.ready = Promise.all([this.load(), this.obstacles.ready]).then(
+      () => {},
+    );
+  }
+
+  /** Start fetching the head, the biggest file, in the background (call once the run has begun). */
+  beginHead() {
+    this.head.begin();
+  }
+
+  /**
+   * Each frame once the run has begun: get the head ready to be drawn (see SerpentHead.prepare). True when it is drawn,
+   * or never will be (it did not load), so nothing needs to wait for it any more.
+   */
+  prepareHead(renderer: WebGLRenderer, camera: Camera, scene: Scene): boolean {
+    return this.head.prepare(renderer, camera, scene) || this.head.failed;
   }
 
   private async load() {
-    const gltf = await new GLTFLoader().loadAsync(SERPENT_FILE);
+    const gltf = await loadModel(SERPENT_FILE);
     await shrinkTextures(gltf.scene, quality.profile.textureScale.body);
     const parts: Mesh[] = [];
     gltf.scene.traverse((o) => {

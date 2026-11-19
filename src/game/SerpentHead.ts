@@ -1,20 +1,24 @@
 import {
+  type Camera,
   Color,
   Group,
   Matrix4,
   type Mesh,
   type MeshStandardMaterial,
   type Object3D,
+  type Scene,
+  type Texture,
   type Vector2,
   Vector3,
+  type WebGLRenderer,
 } from "three";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import {
   ENDING_EYES_RED,
   SERPENT_HEAD_FAR,
   SERPENT_HEAD_FILE,
 } from "../constants";
 import { quality } from "../quality";
+import { loadModel } from "./loadModel";
 import {
   HEAD_PLACE,
   SERPENT_FRAG_HEAD,
@@ -44,10 +48,24 @@ const frame: SerpentFrame = {
  *
  * The model has the head twice, near ("head") and light ("head_far", drawn past SERPENT_HEAD_FAR); two amber eyes
  * ("eye_r", "eye_l") whose glow the game sets; and "gaze", a point between the eyes, for the view at the end.
+ *
+ * It is the biggest file, and only wanted at the very end of the run, so it is not part of the loading screen: `begin`
+ * fetches it once the run has started, `prepare` (a little each frame) compiles its shaders and uploads its pictures
+ * so nothing stalls when it first comes into view, and it is drawn only once `shown`.
  */
 export class SerpentHead {
   readonly object = new Group();
-  readonly ready: Promise<void>;
+  /** The model is in the scene (not yet drawn: see `shown`). */
+  loaded = false;
+  /** Fetching it failed: the game goes on without a head. */
+  failed = false;
+  /** Prepared, and so drawn. */
+  shown = false;
+  private loading: Promise<void> | null = null;
+  /** Its pictures still to be uploaded to the graphics card, a few at a time (see prepare). */
+  private pictures: Texture[] = [];
+  private compiling = false;
+  private compiled = false;
   /** Where the eyes are, in the world (updated each frame). */
   readonly gaze = new Vector3();
   private materials: MeshStandardMaterial[] = [];
@@ -67,11 +85,39 @@ export class SerpentHead {
   /** `uniforms` are the body's (Serpent): the same haze, fade and mask. */
   constructor(private uniforms: Record<string, { value: unknown }>) {
     this.object.matrixAutoUpdate = false;
-    this.ready = this.load();
+  }
+
+  /** Start fetching the model (once; later calls do nothing). It does not move the loading screen's bar. */
+  begin(): void {
+    if (this.loading) return;
+    this.loading = this.load().catch((error) => {
+      this.failed = true;
+      console.warn("The serpent's head did not load", error);
+    });
+  }
+
+  /**
+   * Call each frame until it returns true: once the model is in, start compiling its shaders against the real scene
+   * (without drawing it) and upload one of its pictures a frame, so no single frame carries the lot.
+   */
+  prepare(renderer: WebGLRenderer, camera: Camera, scene: Scene): boolean {
+    if (this.shown) return true;
+    if (!this.loaded) return false;
+    if (!this.compiling) {
+      this.compiling = true;
+      const done = () => {
+        this.compiled = true;
+      };
+      renderer.compileAsync(this.object, camera, scene).then(done, done);
+    }
+    const next = this.pictures.shift();
+    if (next) renderer.initTexture(next);
+    if (this.compiled && this.pictures.length === 0) this.shown = true;
+    return this.shown;
   }
 
   private async load() {
-    const gltf = await new GLTFLoader().loadAsync(SERPENT_HEAD_FILE);
+    const gltf = await loadModel(SERPENT_HEAD_FILE, false);
     await shrinkTextures(gltf.scene, quality.profile.textureScale.head);
     // One material can be shared by several meshes (the near and far head): give each its haze once.
     const done = new Map<MeshStandardMaterial, MeshStandardMaterial>();
@@ -100,7 +146,15 @@ export class SerpentHead {
     this.near = gltf.scene.getObjectByName("head") ?? null;
     this.far = gltf.scene.getObjectByName("head_far") ?? null;
     this.gazeNode = gltf.scene.getObjectByName("gaze") ?? null;
+    // Every picture the head's materials use, once each (the near and far head share them).
+    const pictures = new Set<Texture>();
+    for (const material of this.materials)
+      for (const value of Object.values(material))
+        if ((value as Texture | null)?.isTexture)
+          pictures.add(value as Texture);
+    this.pictures = [...pictures];
     this.object.add(gltf.scene);
+    this.loaded = true;
   }
 
   /** The body's haze and fade, for a model that is placed rather than bent. */
@@ -150,7 +204,9 @@ export class SerpentHead {
     // Past the body's far fade the head is wholly dissolved into the haze: draw nothing (the head is some 60 m long).
     const fadeEnd = (this.uniforms.serpentFade.value as Vector2).y;
     this.gone = distance - HEAD_REACH > fadeEnd;
-    this.object.visible = this.warming || (!this.gone && !this.masked);
+    this.object.visible = this.shown
+      ? this.warming || (!this.gone && !this.masked)
+      : this.warming;
     if (this.near && this.far) {
       this.near.visible = this.warming || !far;
       this.far.visible = this.warming || far;
@@ -183,7 +239,7 @@ export class SerpentHead {
   /** Leave the head out of the shafts' mask, or put it back. */
   setMasked(masked: boolean) {
     this.masked = masked;
-    this.object.visible = !this.gone && !masked;
+    this.object.visible = this.shown && !this.gone && !masked;
   }
 
   dispose() {

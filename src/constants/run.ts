@@ -23,6 +23,20 @@ export const ARRIVE_WALK_SPEED = 1.4;
 export const ARRIVE_STOP = 2;
 
 /**
+ * The serpent's head is fetched in the background once the run has begun (it is the biggest file, and only wanted at the
+ * end). On a very slow connection it may not be in when the runner gets there: they then ease to a stop this many
+ * metres before the end (past ARRIVE_FROM, and inside the stretch with no obstacles) and wait for it, at the rate
+ * HEAD_HOLD_EASE (a larger number brakes later and harder).
+ */
+export const HEAD_HOLD_BEFORE = 55;
+export const HEAD_HOLD_EASE = 0.8;
+/**
+ * How long after the run has begun the head starts to be fetched, in milliseconds: the first seconds are left alone, because
+ * the quality governor is watching the frame rate then, and the head's compiling and uploads would only read as a slow device.
+ */
+export const HEAD_FETCH_DELAY_MS = 5000;
+
+/**
  * Balance (see game/Balance.ts). It is -1 to 1 across the dial; at either end the player falls off. All of these
  * are scaled by speed: at an easy run as given, gentler when slow, much harder flat out (by speed / SPEED_RUN to
  * the power BALANCE_SPEED_POWER).
