@@ -1,4 +1,4 @@
-<h1 align="center"><img src="docs/run.svg" alt="Serpent's Spine: a first-person run along the cobbled back of a stone serpent, above a sea of clouds at sunrise. Reach the serpent's head." width="100%"></h1>
+<h1 align="center"><img src="docs/run.svg" alt="Serpent's Spine: a looping first-person run along the cobbled back of a stone serpent, above a sea of clouds at sunrise." width="100%"></h1>
 
 A first-person run along the spine of a colossal stone serpent hanging in the sky, in the browser. Keep your balance and reach its head.
 

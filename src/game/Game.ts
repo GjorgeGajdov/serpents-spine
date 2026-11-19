@@ -56,6 +56,7 @@ import {
   RETRY_KEYS,
   SERPENT_HEAD_GAP,
   SERPENT_LOOK_FROM,
+  SERPENT_SEGMENT,
   SLIDE_FAST,
   SLIDE_SPREAD,
   SLIDE_VOLUME,
@@ -75,6 +76,13 @@ import {
 } from "../constants";
 import { cursors } from "../cursor";
 import type { DevTools } from "../debug/DevTools";
+import {
+  LOOP_CLOUD_SWAY,
+  LOOP_GLOW,
+  LOOP_LIGHT,
+  LOOP_PACE,
+  LOOP_STRIDES,
+} from "../debug/loop";
 import { debugOptions } from "../debug/options";
 import type { DevTarget } from "../debug/types";
 import { Hud } from "../hud/Hud";
@@ -439,6 +447,21 @@ export class Game {
       put: GLASSES_PUT_ON,
       take: GLASSES_TAKE_OFF,
       hands: this.hands.settings,
+    };
+    // Reachable from the console: pose frame `phase` (0 to 1) of a seamless loop of a run, to capture as a looping picture (hold
+    // the run still first: `?d=0.12&v=13.5&b=0&nohud`). Round the loop the road slides one segment past, the runner takes
+    // whole strides, and the sky breathes (the far clouds sway, the sun's beams and the light swell), each by a sine, so the
+    // last frame leads back to the first. Numbers: debug/loop.ts.
+    const baseShafts = this.sky.settings.SHAFT_STRENGTH;
+    const baseExposure = this.settings.EXPOSURE;
+    (globalThis as Record<string, unknown>).__loop = (phase: number) => {
+      const turn = 2 * Math.PI * phase;
+      this.runner.poseStride(turn * LOOP_STRIDES, LOOP_PACE);
+      this.world.serpent.scroll(SERPENT_SEGMENT * phase);
+      this.sky.extraTurn = LOOP_CLOUD_SWAY * Math.sin(turn);
+      this.sky.settings.SHAFT_STRENGTH =
+        baseShafts * (1 + LOOP_GLOW * Math.sin(turn + 1));
+      this.settings.EXPOSURE = baseExposure * (1 + LOOP_LIGHT * Math.sin(turn));
     };
     if (options.glassesOn) this.glasses.snap(true);
     if (options.glasses)

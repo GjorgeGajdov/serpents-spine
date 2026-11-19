@@ -139,6 +139,8 @@ export class Serpent {
   /** Shared by every part of the body and the head. */
   private uniforms = {
     serpentLength: { value: 8 },
+    /** Metres the stones are slid back along the path: 0 in play (see `scroll`). */
+    serpentScroll: { value: 0 },
     serpentSway: { value: new Vector4() },
     serpentRise: { value: new Vector4() },
     serpentEnd: { value: new Vector4() },
@@ -166,6 +168,14 @@ export class Serpent {
     this.ready = Promise.all([this.load(), this.obstacles.ready]).then(
       () => {},
     );
+  }
+
+  /**
+   * Dev only: slide the stones back `metres` along the path, toward the player, while the path and everything else stay put
+   * (a looping picture of a run: one segment's length is one whole loop, as the segment repeats).
+   */
+  scroll(metres: number) {
+    this.uniforms.serpentScroll.value = metres;
   }
 
   /** Start fetching the head, the biggest file, in the background (call once the run has begun). */

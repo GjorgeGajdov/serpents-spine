@@ -11,6 +11,8 @@
 const COMMON = /* glsl */ `
 uniform float serpentFirst;
 uniform float serpentLength;
+/** Metres the stones are slid back along the path (0 in play; the dev tools use it to make a looping picture of a run). */
+uniform float serpentScroll;
 /** Sway: amplitude, wave number; wiggle: amplitude, wave number. */
 uniform vec4 serpentSway;
 /** Rise: amplitude, wave number; the second, shorter rise: amplitude, wave number. */
@@ -46,7 +48,9 @@ vec3 serpentPath(float s) {
 
 /** Replaces <beginnormal_vertex>: the path's frame at this vertex, and its normal turned into it. */
 export const SERPENT_FRAME = /* glsl */ `
-float serpentS = (serpentFirst + float(gl_InstanceID)) * serpentLength - position.z;
+float serpentSTrue = (serpentFirst + float(gl_InstanceID)) * serpentLength - position.z;
+// Where this vertex is placed: the stones slid back along the same path (the path itself does not move).
+float serpentS = serpentSTrue - serpentScroll;
 vec3 serpentCentre = serpentPath(serpentS);
 vec3 serpentForward = normalize(serpentPath(serpentS + 0.5) - serpentPath(serpentS - 0.5));
 // Level across: the back never tips sideways.
@@ -60,7 +64,8 @@ vec3 objectNormal = serpentRight * normal.x + serpentUp * normal.y - serpentForw
 export const SERPENT_PLACE = /* glsl */ `
 vec3 transformed = serpentCentre + serpentRight * position.x + serpentUp * position.y;
 vSerpentWorld = transformed;
-vSerpentS = serpentS;
+// Its place along the path as if nothing had slid: the gaps, the fade and the hand-over stay where they are.
+vSerpentS = serpentSTrue;
 `;
 
 /** After <begin_vertex>, for the head (placed, not bent): where it is in the world, and how far along it is. */

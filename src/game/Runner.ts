@@ -459,6 +459,17 @@ export class Runner {
   }
 
   /**
+   * Dev only: show the runner mid-run at this point of the stride (radians; a foot lands at each multiple of pi) and pace,
+   * while a dev option holds the run still. The arms swing and the eyes bob by the stride, so a stride that goes round a whole
+   * number of turns makes a loop (see Game, `__loop`).
+   */
+  poseStride(stride: number, pace: number) {
+    this.stride = stride;
+    this.handsState.stride = stride;
+    this.handsState.pace = pace;
+  }
+
+  /**
    * How far into the arrival the runner is: 0 before ARRIVE_FROM metres from the end, 1 by ARRIVE_WALK_AT. As it
    * begins, the speed then is kept, to slow from.
    */
