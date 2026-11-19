@@ -183,8 +183,6 @@ export class Sky {
   private shafts: SunShafts;
   private wind = new Vector2();
   private cloudTurn = new Vector2(1, 0);
-  /** Dev only: degrees added to how far the far clouds have turned (a looping picture of a run makes them sway). */
-  extraTurn = 0;
   private seconds = 0;
   private sunRadiance = new Vector3();
   /** The sunlight the start's clouds were lit by, and the sunlight now over it (see the dome's startSunScale). */
@@ -428,7 +426,7 @@ export class Sky {
     const flowX = -s.SEA_WIND_X;
     const flowZ = -s.SEA_WIND_Z;
     this.wind.set(-flowX * seconds, -flowZ * seconds);
-    const turn = MathUtils.degToRad(s.CLOUD_DRIFT * progress + this.extraTurn);
+    const turn = MathUtils.degToRad(s.CLOUD_DRIFT * progress);
     this.cloudTurn.set(Math.cos(turn), Math.sin(turn));
     this.wisps.update(seconds, flowX, flowZ);
     const fov = MathUtils.degToRad(camera.fov);

@@ -11,9 +11,3 @@
 export const LOOP_STRIDES = 2;
 /** The runner's pace in the loop: the speed it stands for over an easy run's (13.5 / 8). */
 export const LOOP_PACE = 1.6875;
-/** The far clouds sway this many degrees either side of where they are, round the loop. */
-export const LOOP_CLOUD_SWAY = 1.5;
-/** The sun's beams swell and fade by this share of their strength, round the loop. */
-export const LOOP_GLOW = 0.25;
-/** The light swells and fades by this share of the exposure, round the loop. */
-export const LOOP_LIGHT = 0.03;

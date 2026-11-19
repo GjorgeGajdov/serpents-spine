@@ -108,7 +108,7 @@ Follow the layout already there (it follows the author's other games):
 - **Checking a visual change:** hold the run still with `?d=0.34&v=12&b=0.2` (time stops too, so two builds can be
   compared pixel for pixel). Add `&nohud` to hide the HUD for a clean picture of the world (a screenshot). For the README's looping
   picture, hold the run at `?d=0.12&v=13.5&b=0&nohud` and call `__loop(phase)` (0 to 1) from the console: the road slides one segment
-  past, the runner takes two strides, the sky breathes, and the last frame leads back to the first (`src/debug/loop.ts`). A 1672 x 941 window is
+  past, the runner takes two strides, the sky stays still, and the last frame leads back to the first (`src/debug/loop.ts`). A 1672 x 941 window is
   one to one with the HUD's artwork. Say what was looked at and what was not; a type check is not a look.
 - **Models and art: choose Blender or three.js first, and say which and why.** Blender (scripts in
   `tools/blender/`, exported to `public/models/`) for things that need real modelling and that the player looks at,
