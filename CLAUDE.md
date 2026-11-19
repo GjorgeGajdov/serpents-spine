@@ -106,8 +106,8 @@ Follow the layout already there (it follows the author's other games):
 - **Headless browser runs** (software GL) use all of the maintainer's CPU: ask first, run one at a time at idle priority, and stop
   every process and server started when done.
 - **Checking a visual change:** hold the run still with `?d=0.34&v=12&b=0.2` (time stops too, so two builds can be
-  compared pixel for pixel). A 1672 x 941 window is one to one
-  with the HUD's artwork. Say what was looked at and what was not; a type check is not a look.
+  compared pixel for pixel). Add `&nohud` to hide the HUD for a clean picture of the world (a screenshot). A 1672 x 941 window is
+  one to one with the HUD's artwork. Say what was looked at and what was not; a type check is not a look.
 - **Models and art: choose Blender or three.js first, and say which and why.** Blender (scripts in
   `tools/blender/`, exported to `public/models/`) for things that need real modelling and that the player looks at,
   such as the hands, the serpent, big props; three.js for effects, things that change shape, and simple repeated

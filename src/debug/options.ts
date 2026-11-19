@@ -10,6 +10,7 @@
  * - `?look=-30,5` turns the camera that many degrees right and up, to look round the sky.
  * - `?gp=0.5` holds the sunglasses being put on at that point of the animation (0 to 1); `?gt=0.5` taking them off;
  *   `?gw` has them on, with the shade.
+ * - `?nohud` hides the HUD, for a clean picture of the world (a screenshot).
  */
 
 /** The values a held run shows. */
@@ -27,6 +28,8 @@ export interface DebugOptions {
   /** Hold the sunglasses' animation at this point (putting them on, or taking them off), or have them just on. */
   glasses: { progress: number; putting: boolean } | null;
   glassesOn: boolean;
+  /** Hide the HUD. */
+  hideHud: boolean;
   /** Turn the camera this many degrees right (yaw) and up (pitch), or null to leave it. */
   look: { yaw: number; pitch: number } | null;
 }
@@ -49,6 +52,7 @@ export function debugOptions(defaultSpeed: number): DebugOptions {
         ? { progress: Number(q.get("gt")), putting: false }
         : null,
     glassesOn: q.has("gw"),
+    hideHud: q.has("nohud"),
     look: q.has("look")
       ? {
           yaw: Number(q.get("look")?.split(",")[0] ?? 0),

@@ -1,4 +1,4 @@
-# Serpent's Spine
+<h1 align="center"><img src="docs/run.svg" alt="Serpent's Spine: a first-person run along the cobbled back of a stone serpent, above a sea of clouds at sunrise. Reach the serpent's head." width="100%"></h1>
 
 A first-person run along the spine of a colossal stone serpent hanging in the sky, in the browser. Keep your balance and reach its head.
 
@@ -41,7 +41,7 @@ npm run check    # Biome lint + format check
 
 Dependencies are pinned to exact versions, and `.npmrc` refuses any package version published less than seven days ago. In a
 dev build a tuning panel (the backtick key, above Tab) changes the game while it runs, and the address bar can hold the run still, for example
-`?d=0.34&v=12&b=0.2` (distance, speed, lean).
+`?d=0.34&v=12&b=0.2` (distance, speed, lean); add `&nohud` to hide the HUD for a clean picture of the world.
 
 ## Models and sounds
 

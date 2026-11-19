@@ -261,6 +261,8 @@ export class Game {
   private held = false;
   /** Dev only: degrees the camera is turned right and up (see debug/options.ts). */
   private look: { yaw: number; pitch: number } | null = null;
+  /** Dev only: the HUD is hidden (see debug/options.ts). */
+  private hideHud = false;
   private hudReady = false;
   private worldReady = false;
   private started = false;
@@ -430,6 +432,7 @@ export class Game {
       run.balance = options.hold.balance;
     }
     this.look = options.look;
+    this.hideHud = options.hideHud;
     // Reachable from the console, to step the sunglasses through their animation by hand.
     (globalThis as Record<string, unknown>).__glasses = this.glasses;
     (globalThis as Record<string, unknown>).__tune = {
@@ -657,7 +660,9 @@ export class Game {
       },
     );
     this.hud.setShade(this.paused ? 1 : 0);
-    this.hud.setVisible(playing || this.warming || this.calibrator !== null);
+    this.hud.setVisible(
+      !this.hideHud && (playing || this.warming || this.calibrator !== null),
+    );
     this.hud.update(
       run.distance,
       run.speed,
