@@ -1,4 +1,5 @@
 import {
+  Color,
   Group,
   Matrix4,
   type Mesh,
@@ -8,7 +9,11 @@ import {
   Vector3,
 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { SERPENT_HEAD_FAR, SERPENT_HEAD_FILE } from "../constants";
+import {
+  ENDING_EYES_RED,
+  SERPENT_HEAD_FAR,
+  SERPENT_HEAD_FILE,
+} from "../constants";
 import { quality } from "../quality";
 import {
   HEAD_PLACE,
@@ -47,6 +52,9 @@ export class SerpentHead {
   readonly gaze = new Vector3();
   private materials: MeshStandardMaterial[] = [];
   private eyes: MeshStandardMaterial[] = [];
+  /** The eyes' own emissive colour, and the red they go to in the ending. */
+  private eyeBase = new Color();
+  private eyeRed = new Color(...ENDING_EYES_RED);
   /** Wholly dissolved into the haze (not drawn), and left out of the sun's shafts (the weaker devices' mask). */
   private gone = false;
   private masked = false;
@@ -82,7 +90,10 @@ export class SerpentHead {
         this.haze(material);
         done.set(original, material);
         this.materials.push(material);
-        if (material.emissiveMap) this.eyes.push(material);
+        if (material.emissiveMap) {
+          if (this.eyes.length === 0) this.eyeBase.copy(material.emissive);
+          this.eyes.push(material);
+        }
       }
       mesh.material = material;
     });
@@ -117,7 +128,7 @@ export class SerpentHead {
 
   /**
    * Each frame: stand the head at `at` metres along the serpent (`place` says where that is), facing on; draw the
-   * near or the light version for a camera at `eye`; and light the eyes by `glow`. (The body never moves, but the
+   * near or the light version for a camera at `eye`; and light the eyes by `glow`, turned `red` (0 to 1) of the way to red. (The body never moves, but the
    * dev tools can reshape it, so the head follows.)
    */
   update(
@@ -125,6 +136,7 @@ export class SerpentHead {
     place: (s: number, out: SerpentFrame) => void,
     eye: Vector3,
     glow: number,
+    red = 0,
   ) {
     place(at, frame);
     // The model's +x is the serpent's right, +y its up, and -z the way the body runs.
@@ -143,7 +155,10 @@ export class SerpentHead {
       this.near.visible = this.warming || !far;
       this.far.visible = this.warming || far;
     }
-    for (const m of this.eyes) m.emissiveIntensity = glow;
+    for (const m of this.eyes) {
+      m.emissiveIntensity = glow;
+      m.emissive.copy(this.eyeBase).lerp(this.eyeRed, red);
+    }
     if (this.gazeNode)
       this.gaze.copy(this.gazeNode.position).applyMatrix4(basis);
     else this.gaze.copy(frame.centre);

@@ -85,6 +85,8 @@ export class Hud {
   private reached = 0;
   /** The run ended against a ring (the card's title says so). */
   private knocked = false;
+  /** The run ended at the head (the card says thanks). */
+  private ended = false;
   private needle = new Needle();
 
   private shownSpeed = -1;
@@ -195,7 +197,8 @@ export class Hud {
       new Layer(
         "centre",
         CARD_BOX,
-        (c) => paintFell(c, texts, this.reached, touch, this.knocked),
+        (c) =>
+          paintFell(c, texts, this.reached, touch, this.knocked, this.ended),
         0,
       ),
     );
@@ -263,10 +266,11 @@ export class Hud {
   }
 
   /** Show the card after a fall (with how far the player got, 0 to 1), or hide it. */
-  setFell(show: boolean, reached = 0, knocked = false) {
+  setFell(show: boolean, reached = 0, knocked = false, ended = false) {
     if (show) {
       this.reached = Math.round(reached * 100);
       this.knocked = knocked;
+      this.ended = ended;
       this.fellCard.repaint();
     }
     this.fellCard.mesh.visible = show;

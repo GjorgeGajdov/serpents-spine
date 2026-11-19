@@ -94,6 +94,8 @@ export interface HandsState {
   slide: number;
   /** How far through a jump the runner is, 0 (take-off) to 1 (landing), or -1 when not jumping: the arms lift and float. */
   jump: number;
+  /** How hard the ground shakes at the end of the run, 0 to 1: the arms fling about for balance. */
+  quake: number;
 }
 
 const FINGERS = ["index", "middle", "ring", "little"] as const;
@@ -417,7 +419,10 @@ export class Hands {
     this.brace +=
       ((falling || crashed ? 0 : danger) - this.brace) *
       (1 - Math.exp(-dt * 8));
-    this.flail += ((falling ? 1 : 0) - this.flail) * (1 - Math.exp(-dt * 5));
+    // The quake at the head flings the arms about, half way to a fall's flailing.
+    this.flail +=
+      ((falling ? 1 : 0.6 * state.quake) - this.flail) *
+      (1 - Math.exp(-dt * 5));
     // The blow throws the arms wide at once.
     this.splay += ((crashed ? 1 : 0) - this.splay) * (1 - Math.exp(-dt * 16));
     // A jump lifts the arms quickly at take-off, holds them through the arc, and lowers them for the landing.

@@ -31,5 +31,11 @@
   ],
   "breath": [
     "breath-01.mp3"
+  ],
+  "roar": [
+    "roar-01.mp3"
+  ],
+  "roar-low": [
+    "roar-low-01.mp3"
   ]
 }

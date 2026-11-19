@@ -13,6 +13,8 @@ export interface DevTarget {
   settings: Record<Group, Settings>;
   /** Put a group's changed settings to work (some parts read theirs every frame and need nothing). */
   apply(group: Group): void;
+  /** Put the runner just before the arrival at the head, so the ending can be watched again. */
+  simulateEnd(): void;
   /** Bake the far sky again from scratch. */
   rebakeSky(): void;
   /** Whether the run and time are held still. */

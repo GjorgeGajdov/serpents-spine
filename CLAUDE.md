@@ -38,6 +38,16 @@ Setup, scripts and the map of the code are in [README.md](README.md).
   so nothing fades on its own afterwards. **They come off by themselves when the arrival begins** (as the ending's music starts); the player's choice is kept
   and applies to the next run. The sounds are made in the browser (`Sound.tick`, `Sound.swish`). Dev: `?gp=0.5` or `?gt=0.5`
   holds the put-on or take-off at that point, `?gw` has them on.
+- **The ending (built 2026-11-19):** the runner reaches the head and stands. After about 1 s the head's eyes flare for about
+  0.35 s (igniting the instant the roar starts, turning a pure, piercing red and staying red, with a slow pulse; kept low, because a bright glow washes out to white) while the view slowly pushes in, and the moment the glow peaks a quake starts (about 4 s): a roar (a deep, guttural dragon roar with a deeper one under it, both generated with Stable Audio 3), a boom and a rumble made
+  in the browser, beats that come quicker, the music fading out, the mouse look switched off, the view and head thrown left and
+  right, the arms flinging about, the needle swinging wildly (the balance is driven by hand, irregular and then leaning to one
+  side), the runner walking backward (about 8 m, faster and faster) and staggering out across the back, quickening toward the edge. Once they are near the edge, the shaking throws them
+  over it: they fall **backward with the speed they had, looking up at the dragon** (the drop is slow until they are out past the flank, so the view does not sink into the body), and the screen goes black on the card "Thanks for playing" with "Run
+  again" (the fall card's layout; `Runner.ended`). All of it is in `Runner.ts` (`ending()`, `endPhase`, `endFlare`,
+  `endQuake`) and `constants/ending.ts`; the stone does not move. Dev: the dev tools have a button "Simulate the end" (back to
+  just before the arrival, from anywhere, as often as you like) and an "Ending" folder. The road does not break: that was dropped
+  for the earthquake.
 - **Touch screens are played sideways** (decided 2026-11-16): tilt balances, swipes jump and slide, a held finger
   runs faster, a two-finger tap pauses and a tap carries on (`src/game/Touch.ts`, numbers in
   `constants/touch.ts`). Held upright, a plain-HTML picture asks to turn the phone (`src/rotate.ts`). The HUD
@@ -99,12 +109,3 @@ Follow the layout already there (it follows the author's other games):
 - **The test room is gone:** the serpent's body was wanted early (2026-11-15), so pieces are now built and
   tried on the serpent's back (`World.ts`, `Serpent.ts`): HUD, first-person body, run, sprint, dive, hands.
 
-## Ideas agreed but not built yet
-
-Decided direction; none of these is started. Ask which to do next.
-
-- **The ending's collapse:** after the runner stands at the head, the road breaks under them and they fall, ending on a
-  "Thanks for playing" card with a way to run again. Only worth doing if the break and the fall look authentic.
-- **The pause's look (built 2026-11-19):** the exposure at 0.6 plus a soft dark frame closing in round the edges (`hud/Shade.ts`, a
-  ring of about 136 triangles that blends only the border, not on the `low` profile), so it reads as "stopped" and is not
-  mistaken for the sunglasses (a plain dim) or for the black after a fall. Black and white was dropped.

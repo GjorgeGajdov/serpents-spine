@@ -240,6 +240,37 @@ export class Sound {
     source.stop(now + length + 0.05);
   }
 
+  /**
+   * A deep rumble, made here, like the ground shaking: noise through a low filter whose level swells over `rise` seconds,
+   * holds to `length`, and is cut by the fall's own sounds.
+   */
+  rumble(volume: number, rise: number, length: number) {
+    if (this.context.state !== "running") return;
+    const now = this.context.currentTime;
+    const source = this.noiseSource();
+    const low = this.context.createBiquadFilter();
+    low.type = "lowpass";
+    low.frequency.setValueAtTime(70, now);
+    low.frequency.linearRampToValueAtTime(150, now + length);
+    low.Q.value = 1.2;
+    const gain = this.context.createGain();
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(volume, now + rise);
+    gain.gain.setValueAtTime(volume, now + length);
+    gain.gain.linearRampToValueAtTime(0, now + length + 0.6);
+    // A slow wobble in the level, as the ground heaves.
+    const wobble = this.context.createOscillator();
+    wobble.frequency.value = 5.5;
+    const depth = this.context.createGain();
+    depth.gain.value = volume * 0.25;
+    wobble.connect(depth).connect(gain.gain);
+    source.connect(low).connect(gain).connect(this.master);
+    source.start(now, Math.random() * 0.5);
+    wobble.start(now);
+    source.stop(now + length + 0.7);
+    wobble.stop(now + length + 0.7);
+  }
+
   /** The music: a streamed file (not decoded whole: it is long), through the same master level as everything else. */
   private music: {
     el: HTMLAudioElement;

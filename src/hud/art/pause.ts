@@ -191,16 +191,24 @@ export function paintFell(
   reached: number,
   touch = false,
   knocked = false,
+  ended = false,
 ) {
   paintCard(
     ctx,
     tx,
-    {
-      title: knocked ? tx.knocked : tx.fell,
-      info: tx.reached.replace("{n}", String(reached)),
-      keys: ["ENTER"],
-      action: tx.retry,
-    },
+    ended
+      ? {
+          title: tx.thanks,
+          info: tx.endInfo,
+          keys: ["ENTER"],
+          action: tx.again,
+        }
+      : {
+          title: knocked ? tx.knocked : tx.fell,
+          info: tx.reached.replace("{n}", String(reached)),
+          keys: ["ENTER"],
+          action: tx.retry,
+        },
     touch,
   );
 }

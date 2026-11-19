@@ -11,6 +11,7 @@ import {
 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import {
+  ENDING_EYES_FLARE,
   GAP_SLOTS,
   OBSTACLE_BEHIND,
   OBSTACLE_GAP_LENGTH,
@@ -83,6 +84,10 @@ function smoothstep(a: number, b: number, x: number): number {
  * Its tunable numbers are in `settings`, read every frame (so the dev tools can reshape it).
  */
 export class Serpent {
+  /** The ending's flare of the head's eyes, 0 to 1 (set by the game): it adds ENDING_EYES_FLARE to their glow. */
+  flare = 0;
+  /** How red the eyes are, 0 (amber) to 1 (set by the game, in the ending). */
+  red = 0;
   readonly settings = {
     SERPENT_SWAY,
     SERPENT_SWAY_WAVE,
@@ -338,7 +343,13 @@ export class Serpent {
       SERPENT_EYES_GLOW +
       (SERPENT_EYES_GLOW_END - SERPENT_EYES_GLOW) *
         smoothstep(SERPENT_EYES_NEAR, 0, toEnd);
-    this.head.update(headAt, this.placeAt, eye, glow);
+    this.head.update(
+      headAt,
+      this.placeAt,
+      eye,
+      glow + ENDING_EYES_FLARE * this.flare,
+      this.red,
+    );
     // The gaps from just behind the player on, for the shader to cut.
     const gaps = this.obstacles.gaps;
     const slots = u.serpentGaps.value;

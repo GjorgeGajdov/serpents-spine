@@ -26,6 +26,18 @@ import {
   CRASH_RECOIL,
   CRASH_TIME,
   CRASH_TIP,
+  ENDING_BACK,
+  ENDING_EYES_AFTER,
+  ENDING_FALL_LOOK,
+  ENDING_FALL_SLOW,
+  ENDING_GLOW,
+  ENDING_QUAKE,
+  ENDING_SHAKE,
+  ENDING_SHAKE_SHIFT,
+  ENDING_STAND,
+  ENDING_STEP_TIME,
+  ENDING_SWAY,
+  ENDING_ZOOM,
   EYE_HEIGHT,
   FALL_DROP,
   FALL_RESTART_SPEED,
@@ -159,6 +171,18 @@ export class Runner {
     BALANCE_DRIFT_BACK,
     BALANCE_DRIFT_MAX,
     BALANCE_FALL_ACROSS,
+    ENDING_STAND,
+    ENDING_GLOW,
+    ENDING_QUAKE,
+    ENDING_SHAKE,
+    ENDING_SHAKE_SHIFT,
+    ENDING_FALL_LOOK,
+    ENDING_FALL_SLOW,
+    ENDING_EYES_AFTER,
+    ENDING_SWAY,
+    ENDING_BACK,
+    ENDING_STEP_TIME,
+    ENDING_ZOOM,
   };
   /** Metres a second, and metres travelled along the serpent since its tail. */
   speed = SPEED_RUN;
@@ -241,6 +265,7 @@ export class Runner {
     stride: 0,
     slide: 0,
     jump: -1,
+    quake: 0,
   };
   /** Which way the fall goes: -1 off the left side, 1 off the right. */
   private fallSide = 1;
@@ -251,6 +276,20 @@ export class Runner {
   private acrossRate = 0;
   /** The needle is at its end, waiting for the runner to be out far enough to fall; and how fast it was going outward then. */
   private pegged = false;
+  /** Seconds the runner has stood at the end of the run (the ending's clock), or 0. */
+  private endClock = 0;
+  /** The fall in progress is the ending's (backward, looking up), and the run ended that way: the card says thanks. */
+  private endingFall = false;
+  ended = false;
+  /** Which way the runner staggers to at the end of the quake (-1 left, 1 right), chosen as it begins; and the steps back taken. */
+  private endSide = 0;
+  private endStepped = 0;
+  /** How fast the runner is going backward as they stagger (metres a second): they fall on with it. */
+  private endBackSpeed = 0;
+  /** How hard the view is shaking now (0 to 1): the quake's, carried on into the fall and dying away there. */
+  private shakeAmp = 0;
+  /** How far the view has pushed in over the ending (0 to 1, eased). */
+  private endZoom = 0;
   private pegOut = 0;
   /**
    * A fall carries on the motion the player had: how far they have gone on forward since it began and how fast
@@ -375,6 +414,14 @@ export class Runner {
         this.pegged = false;
       }
       if (arrive > 0) this.balance.calm(dt * 3 * arrive);
+      // Standing at the head, the ending's clock runs (it goes on after a step back).
+      if (
+        (this.endClock > 0 || this.travelled >= s.RUN_LENGTH - 0.01) &&
+        dt > 0
+      ) {
+        this.endClock += dt;
+        this.ending(dt);
+      }
     }
 
     // The distance is where the player is: the faster the run, the sooner the head (and the sunset).
@@ -392,6 +439,7 @@ export class Runner {
     h.stride = this.stride;
     h.slide = this.low;
     h.jump = this.jumping >= 0 ? Math.min(1, this.jumping / s.JUMP_TIME) : -1;
+    h.quake = this.endQuake;
   }
 
   /**
@@ -560,6 +608,40 @@ export class Runner {
   }
 
   /** After a fall or a crash, once the player says so: the run starts over from the serpent's tail, coming back from black. */
+  /**
+   * Dev only: put the runner back just before the arrival at the head, at an easy run and upright, from wherever they are
+   * (in a run, in a fall, on the card), so the ending can be watched again and again.
+   */
+  simulateEnd() {
+    const s = this.settings;
+    this.over = false;
+    this.falling = -1;
+    this.gapFall = false;
+    this.crashing = -1;
+    this.jumping = -1;
+    this.sliding = -1;
+    this.low = 0;
+    this.knockedOut = false;
+    this.spin = 0;
+    this.height = 0;
+    this.balance.reset();
+    this.pegged = false;
+    this.endClock = 0;
+    this.endingFall = false;
+    this.ended = false;
+    this.endSide = 0;
+    this.endStepped = 0;
+    this.endBackSpeed = 0;
+    this.shakeAmp = 0;
+    this.endZoom = 0;
+    this.across = 0;
+    this.acrossRate = 0;
+    this.speed = s.SPEED_RUN;
+    this.travelled = s.RUN_LENGTH - s.ARRIVE_FROM - 4;
+    this.darkness = 1;
+    this.restarting = true;
+  }
+
   restart() {
     if (!this.over) return;
     const s = this.settings;
@@ -571,6 +653,14 @@ export class Runner {
     this.height = 0;
     this.balance.reset();
     this.pegged = false;
+    this.endClock = 0;
+    this.endingFall = false;
+    this.ended = false;
+    this.endSide = 0;
+    this.endStepped = 0;
+    this.endBackSpeed = 0;
+    this.shakeAmp = 0;
+    this.endZoom = 0;
     this.across = 0;
     this.acrossRate = 0;
     this.speed = s.FALL_RESTART_SPEED;
@@ -675,6 +765,111 @@ export class Runner {
     this.acrossRate = this.fallSide * Math.max(Math.abs(this.acrossRate), 1);
   }
 
+  /**
+   * One frame of the ending at the head. The view pushes in as the eyes flare. In the quake the runner staggers: the balance
+   * is thrown about, irregular at first and then to one side, which sways the view, throws the arms out and drifts them
+   * across the back; they step back as they go, and once they are out near the edge the shaking throws them over it.
+   */
+  private ending(dt: number) {
+    const s = this.settings;
+    const want = this.endPhase >= 2 && !this.endingFall ? 1 : 0;
+    this.endZoom += (want - this.endZoom) * (1 - Math.exp(-dt * 0.8));
+    const q = this.endQuakeTime;
+    if (q <= 0 || this.endingFall) return;
+    if (this.endSide === 0) this.endSide = Math.random() < 0.5 ? -1 : 1;
+    const total = s.ENDING_QUAKE;
+    // The stagger: an uneven sway that grows, and in the second half leans harder and harder to one side.
+    const grow = smooth(0, total * 0.6, q);
+    const wobble =
+      0.5 * Math.sin(q * 2.1) +
+      0.3 * Math.sin(q * 3.7 + 1.3) +
+      0.15 * Math.sin(q * 5.9 + 0.4);
+    const bias = this.endSide * smooth(total * 0.5, total * 0.85, q);
+    const lean =
+      (0.25 + 0.65 * grow) * wobble * (1 - Math.abs(bias)) + bias * 0.9;
+    this.balance.value = Math.max(-0.92, Math.min(0.92, lean));
+    this.balance.rate = 0;
+    // They walk backward, faster and faster, a step every ENDING_STEP_TIME seconds, and keep going while the shaking lasts.
+    const x = Math.min(1, q / total);
+    const rate = (s.ENDING_BACK / total) * (0.35 + 1.3 * x);
+    const back =
+      s.ENDING_BACK * (0.35 * x + 0.65 * x * x) +
+      Math.max(0, q - total) * (s.ENDING_BACK / total) * 1.65;
+    this.endBackSpeed = q > total ? (s.ENDING_BACK / total) * 1.65 : rate;
+    while (this.endStepped < Math.floor(q / s.ENDING_STEP_TIME)) {
+      this.endStepped++;
+      this.footfalls++;
+      this.landed = false;
+    }
+    this.travelled = s.RUN_LENGTH - back;
+    this.speed = 0;
+    // They stagger out across the back, quickening toward the edge, and the shaking throws them over it as it ends.
+    const most = s.BALANCE_DRIFT_MAX * this.radius;
+    const out = Math.max(0, (q - total * 0.2) / (total * 0.8));
+    const before = this.across;
+    this.across = this.endSide * most * Math.min(1, out ** 1.5);
+    this.acrossRate = dt > 0 ? (this.across - before) / dt : 0;
+    this.shakeAmp = this.endQuake;
+    if (q >= total) this.startEndingFall();
+  }
+
+  /** Which part of the ending the run is in: 0 not yet, 1 standing, 2 the eyes flare, 3 the quake, 4 the fall. */
+  get endPhase(): number {
+    const s = this.settings;
+    if (this.endingFall) return 4;
+    if (this.endClock <= 0) return 0;
+    if (this.endClock < s.ENDING_STAND) return 1;
+    if (this.endClock < s.ENDING_STAND + s.ENDING_GLOW) return 2;
+    return 3;
+  }
+
+  /** How red the head's eyes are, 0 to 1: they go red over the glow and stay red. */
+  get endRed(): number {
+    const s = this.settings;
+    if (this.endingFall) return 1;
+    return smooth(0, s.ENDING_GLOW, this.endClock - s.ENDING_STAND);
+  }
+
+  /** How far the head's eyes have flared (0 to 1): up over the glow, held, then dimmed to a rest once the quake is going. */
+  get endFlare(): number {
+    const s = this.settings;
+    if (this.endingFall) return s.ENDING_EYES_AFTER;
+    const t = this.endClock - s.ENDING_STAND;
+    if (t <= 0) return 0;
+    // Up over the glow, with a slow pulse like a heartbeat as it brightens.
+    if (t < s.ENDING_GLOW)
+      return (
+        smooth(0, s.ENDING_GLOW, t) *
+        (1 + 0.16 * Math.sin(t * 6) * smooth(0, 1, t))
+      );
+    const q = t - s.ENDING_GLOW;
+    return 1 - (1 - s.ENDING_EYES_AFTER) * smooth(1.6, 3.8, q);
+  }
+
+  /** Seconds into the quake, or 0 outside it. */
+  get endQuakeTime(): number {
+    const s = this.settings;
+    if (this.endingFall) return 0;
+    return Math.max(0, this.endClock - s.ENDING_STAND - s.ENDING_GLOW);
+  }
+
+  /** How hard the ground shakes, 0 to 1, building through the quake. */
+  get endQuake(): number {
+    const s = this.settings;
+    const q = Math.min(1, this.endQuakeTime / (s.ENDING_QUAKE * 0.7));
+    return q * q;
+  }
+
+  /** The shaking throws the runner over a side: they fall backward, looking up at the dragon. */
+  private startEndingFall() {
+    this.startFall();
+    this.endingFall = true;
+    this.fallSide = Math.sign(this.across) || this.endSide || 1;
+    // They fall on with the speed they were going backward, and out across the flank.
+    this.fallSpeed = -this.endBackSpeed;
+    this.acrossRate = this.fallSide * Math.max(2.5, Math.abs(this.acrossRate));
+  }
+
   /** A fall in progress: the view darkens toward its end, then the player is put back on the serpent's back. */
   private fall(dt: number) {
     if (this.over) return;
@@ -699,22 +894,29 @@ export class Runner {
       this.fallSpeed = 0;
     }
     this.jolt *= Math.exp(-dt * 6);
+    // The shaking dies away over the first moments of the ending's fall, not all at once.
+    this.shakeAmp *= Math.exp(-dt * 2.5);
     // Gravity pulls them on over the side: with the forward speed, the path runs diagonally.
     this.acrossRate += this.fallSide * 4.5 * dt;
     this.across += this.acrossRate * dt;
     // Up off the back with the hop, then down; faster once clear of the flank.
     const pull = (2 * s.FALL_DROP) / (s.FALL_TIME * s.FALL_TIME);
-    const clear =
-      this.gapFall || Math.abs(this.across) > this.radius * 0.95 ? 1.6 : 0.8;
+    // The ending's fall drops slowly until they are out past the flank, so the view does not sink into the body.
+    const out = Math.abs(this.across) > this.radius * 0.95;
+    const clear = this.gapFall || out ? 1.6 : this.endingFall ? 0.12 : 0.8;
     this.fallDropRate += pull * clear * dt;
     this.fallDrop += this.fallDropRate * dt;
     // The tumble carries on the lean's roll, and speeds up.
     this.fallRollRate += this.fallSide * 1.6 * dt;
     this.fallRoll += this.fallRollRate * dt;
-    this.darkness = smooth(s.FALL_TIME * 0.55, s.FALL_TIME, this.falling);
-    if (this.falling < s.FALL_TIME) return;
+    const time = this.endingFall
+      ? s.FALL_TIME * s.ENDING_FALL_SLOW
+      : s.FALL_TIME;
+    this.darkness = smooth(time * 0.55, time, this.falling);
+    if (this.falling < time) return;
     // The screen is black: the run waits for the player (see `restart`).
     this.over = true;
+    this.ended = this.endingFall;
     this.darkness = 1;
 
     this.spin = 0;
@@ -783,24 +985,55 @@ export class Runner {
       camera.rotation.x += size * 0.6 * Math.sin(this.shake * 2.3 + 1);
     }
 
+    // The quake at the head: the view and the hands tremble harder and harder.
+    if (this.shakeAmp > 0.001) {
+      const q = this.shakeAmp;
+      const a = s.ENDING_SHAKE * q;
+      const k = this.shake;
+      camera.rotation.z +=
+        a * (Math.sin(k * 0.55) + 0.6 * Math.sin(k * 1.1 + 1));
+      camera.rotation.x += 0.7 * a * Math.sin(k * 0.8 + 2);
+      // The head is thrown left and right (the mouse look is off in the quake).
+      camera.rotation.y +=
+        s.ENDING_SWAY *
+        q *
+        (Math.sin(k * 0.33) + 0.5 * Math.sin(k * 0.81 + 1.7));
+      camera.position.addScaledVector(
+        under.right,
+        s.ENDING_SHAKE_SHIFT * q * Math.sin(k * 0.95 + 0.5),
+      );
+      camera.position.addScaledVector(
+        under.up,
+        0.5 * s.ENDING_SHAKE_SHIFT * q * Math.sin(k * 1.3),
+      );
+    }
+
     if (this.falling >= 0) {
       // The fall carries on the run: on forward the way the serpent was heading, over the side (placed above, by
       // `across`), down toward the clouds, the view tumbling on from the lean and tipping toward the drop.
       camera.position.addScaledVector(under.forward, this.fallForward);
       camera.position.y -= this.fallDrop;
       camera.rotation.z -= this.fallRoll;
-      camera.rotation.x -= 0.9 * smooth(0.4, 1.8, this.falling);
-      // Look the way the body is going: forward and over to the side, a diagonal.
-      const heading = Math.atan2(
-        Math.abs(this.acrossRate),
-        Math.max(0.5, this.fallSpeed),
-      );
-      camera.rotation.y -= this.fallSide * heading * 0.6;
+      if (this.endingFall) {
+        // The ending's fall is backward: the view tips up and stays on the dragon above.
+        camera.rotation.x +=
+          s.ENDING_FALL_LOOK * smooth(0.2, 1.4, this.falling);
+      } else {
+        camera.rotation.x -= 0.9 * smooth(0.4, 1.8, this.falling);
+        // Look the way the body is going: forward and over to the side, a diagonal.
+        const heading = Math.atan2(
+          Math.abs(this.acrossRate),
+          Math.max(0.5, this.fallSpeed),
+        );
+        camera.rotation.y -= this.fallSide * heading * 0.6;
+      }
       if (this.gapFall) this.keepInGap(camera, track);
     }
 
     const fov =
-      s.FOV_BASE + Math.min(this.speed, s.SPEED_FAST) * s.FOV_PER_SPEED;
+      s.FOV_BASE +
+      Math.min(this.speed, s.SPEED_FAST) * s.FOV_PER_SPEED -
+      s.ENDING_ZOOM * this.endZoom;
     if (Math.abs(fov - this.fov) > 0.02) {
       this.fov = fov;
       camera.fov = fov;

@@ -28,6 +28,10 @@ export interface HudTexts {
   knocked: string;
   reached: string;
   retry: string;
+  /** The card at the end of the game, after the quake: its title, a line under it, and the move's name. */
+  thanks: string;
+  endInfo: string;
+  again: string;
 }
 
 /** A key cap in the key hints. */

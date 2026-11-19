@@ -1,5 +1,6 @@
 export * from "./audio";
 export * from "./boot";
+export * from "./ending";
 export * from "./glasses";
 export * from "./hands";
 export * from "./hud";

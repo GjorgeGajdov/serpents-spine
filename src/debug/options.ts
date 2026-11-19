@@ -6,6 +6,7 @@
  *   (-1 to 1). Time stops too, so the picture is identical from one load to the next and two builds can be
  *   compared pixel for pixel.
  * - `?from=0.3` starts the run there (0 to 1) instead of at the tail, running as usual: to try a stretch of it.
+ * - `?from=0.995` starts the run next to the head; the dev tools' "Simulate the end" button does it from anywhere, any time.
  * - `?look=-30,5` turns the camera that many degrees right and up, to look round the sky.
  * - `?gp=0.5` holds the sunglasses being put on at that point of the animation (0 to 1); `?gt=0.5` taking them off;
  *   `?gw` has them on, with the shade.

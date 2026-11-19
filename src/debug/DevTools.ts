@@ -91,6 +91,9 @@ export class DevTools {
     panel.style.maxHeight = "calc(100vh - 140px)";
     panel.style.zIndex = "20";
 
+    this.gui
+      .add(target, "simulateEnd")
+      .name("Simulate the end (walk to the head)");
     this.gui.add(this.actions, "copy").name("Copy changed values");
     this.gui.add(this.actions, "reset").name("Reset all");
     this.gui.add(this.actions, "close").name("Close (reload to bring back)");

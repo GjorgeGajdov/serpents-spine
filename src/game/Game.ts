@@ -14,6 +14,16 @@ import {
   BREATH_HELD,
   BREATH_VOLUME,
   DEATH_HOLD,
+  ENDING_BEAT_FAST,
+  ENDING_BEAT_SLOW,
+  ENDING_BEAT_VOLUME,
+  ENDING_BOOM_VOLUME,
+  ENDING_QUAKE,
+  ENDING_ROAR_LOW_PITCH,
+  ENDING_ROAR_LOW_VOLUME,
+  ENDING_ROAR_PITCH,
+  ENDING_ROAR_VOLUME,
+  ENDING_RUMBLE_VOLUME,
   EXPOSURE,
   EXPOSURE_END,
   FOOTSTEP_PITCH_SPREAD,
@@ -87,6 +97,9 @@ const WARM_FRAMES = 3;
 /** How many frames the "ready" line stays on the loading screen after the device is tuned (about half a second). */
 const READY_HOLD_FRAMES = 30;
 
+/** A pointer that is in the middle (the mouse look is off in the ending's quake). */
+const NO_POINTER = { x: 0, y: 0, inside: false };
+
 /** Scratch, so nothing is allocated per frame. */
 const lookDir = new Vector3();
 
@@ -126,6 +139,9 @@ function hudTexts(): HudTexts {
     knocked: t("fell.knocked"),
     reached: t("fell.reached"),
     retry: t("fell.retry"),
+    thanks: t("end.title"),
+    endInfo: t("end.info"),
+    again: t("end.again"),
   };
 }
 
@@ -219,6 +235,9 @@ export class Game {
   private shownGlasses = false;
   /** Seconds since the arrival at the head began (0 before it), for when the glasses come off. */
   private arrivedFor = 0;
+  /** The ending's part last heard (see endingSounds), and when its next beat falls, in seconds into the quake. */
+  private heardEndPhase = 0;
+  private beatAt = 0;
   /** Dev only: the dev tools' scrub is holding the sunglasses' animation. */
   private scrubbing = false;
   /** Whether the sound is muted (the player's choice, kept in the browser). */
@@ -447,6 +466,7 @@ export class Game {
       apply: (group) => {
         if (group === "sky") this.sky.apply();
       },
+      simulateEnd: () => this.simulateEnd(),
       rebakeSky: () => this.sky.rebake(),
       get held() {
         return game.held;
@@ -577,7 +597,10 @@ export class Game {
 
     this.runner.update(dt, this.input, running && !this.held);
     this.updateGlasses(running ? dt : 0);
+    this.world.serpent.flare = this.runner.endFlare;
+    this.world.serpent.red = this.runner.endRed;
     this.runner.applyTo(this.camera, this.world.serpent);
+    this.endingSounds(running);
     // The run ended and the screen is black: the card waits for the player.
     if (this.runner.over !== this.overShown) {
       this.overShown = this.runner.over;
@@ -586,6 +609,7 @@ export class Game {
         this.runner.over,
         this.runner.reached,
         this.runner.knockedOut,
+        this.runner.ended,
       );
       this.dirty = true;
       this.applyCursor();
@@ -598,7 +622,11 @@ export class Game {
     this.wind(running);
     this.breath(running, dt);
     // The head turns on the frame's real time, so it can look round while a dev option holds the run still.
-    this.head.update(frameDt, this.input.pointer);
+    // In the quake the mouse look is off: the head is thrown about on its own.
+    this.head.update(
+      frameDt,
+      this.runner.endPhase >= 3 ? NO_POINTER : this.input.pointer,
+    );
     this.head.applyTo(this.camera);
     this.hands.update(this.runner.handsState, this.clock, this.glasses);
     if (__DEBUG__ && this.look) {
@@ -741,6 +769,47 @@ export class Game {
     return on;
   }
 
+  /**
+   * The ending's sounds, all made in the browser: a deep swell as the eyes flare, then the rumble as the quake begins and a
+   * heavy beat that comes quicker as it builds.
+   */
+  private endingSounds(running: boolean) {
+    const phase = this.runner.endPhase;
+    if (!running) return;
+    if (phase !== this.heardEndPhase) {
+      // The eyes ignite and the roar starts together; the quake follows at once.
+      if (phase === 2) {
+        this.sound.play("roar", {
+          volume: ENDING_ROAR_VOLUME,
+          rate: ENDING_ROAR_PITCH,
+        });
+        this.sound.play("roar-low", {
+          volume: ENDING_ROAR_LOW_VOLUME,
+          rate: ENDING_ROAR_LOW_PITCH,
+        });
+        this.sound.thump(ENDING_BOOM_VOLUME, 60, 26, 0.6, 2.4);
+      }
+      if (phase === 3) {
+        this.sound.rumble(ENDING_RUMBLE_VOLUME, 2.5, ENDING_QUAKE);
+      }
+      this.heardEndPhase = phase;
+      this.beatAt = 0;
+    }
+    if (phase !== 3) return;
+    const q = this.runner.endQuakeTime;
+    if (q < this.beatAt) return;
+    const build = Math.min(1, q / (ENDING_QUAKE * 0.8));
+    this.beatAt =
+      q + ENDING_BEAT_SLOW + (ENDING_BEAT_FAST - ENDING_BEAT_SLOW) * build;
+    this.sound.thump(
+      ENDING_BEAT_VOLUME * (0.4 + 0.6 * build),
+      80,
+      32,
+      0.3,
+      0.7,
+    );
+  }
+
   /** A sound for a moment of the sunglasses' animation (all made in the browser). */
   private glassesCue(cue: GlassesCue) {
     const swish = GLASSES_SWISH_VOLUME;
@@ -777,6 +846,19 @@ export class Game {
     } catch {
       // Storage can be blocked (a private window): the choice just lasts for this visit.
     }
+  }
+
+  /** Dev only: back to just before the arrival at the head, from anywhere (a run, a fall, a card), to watch the ending again. */
+  private simulateEnd() {
+    this.runner.simulateEnd();
+    if (this.paused) this.setPaused(false);
+    this.overShown = false;
+    this.hud.setFell(false);
+    this.glasses.snap(this.wantGlasses);
+    this.heardEndPhase = 0;
+    this.arrivedFor = 0;
+    this.dirty = true;
+    this.applyCursor();
   }
 
   private onPointerDown = (e: PointerEvent) => {
@@ -948,7 +1030,9 @@ export class Game {
    * `running`: the run is going (not paused, not over).
    */
   private music(running: boolean) {
-    const arriving = this.runner.arrival > 0 && !this.runner.over;
+    // The music fades out as the quake begins, and does not come back.
+    const arriving =
+      this.runner.arrival > 0 && !this.runner.over && this.runner.endPhase < 3;
     if (running && run.distance > MUSIC_PREFETCH_FROM)
       this.sound.prepareMusic(MUSIC_ENDING_FILE);
     if (running && arriving) {
