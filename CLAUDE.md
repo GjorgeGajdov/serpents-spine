@@ -52,8 +52,7 @@ Setup, scripts and the map of the code are in [README.md](README.md).
   over it: they fall **backward with the speed they had, looking up at the dragon** (the drop is slow until they are out past the flank, so the view does not sink into the body), and the screen goes black on the card "Thanks for playing" with "Run
   again" (the fall card's layout; `Runner.ended`). All of it is in `Runner.ts` (`ending()`, `endPhase`, `endFlare`,
   `endQuake`) and `constants/ending.ts`; the stone does not move. Dev: the dev tools have a button "Simulate the end" (back to
-  just before the arrival, from anywhere, as often as you like) and an "Ending" folder. The road does not break: that was dropped
-  for the earthquake.
+  just before the arrival, from anywhere, as often as you like) and an "Ending" folder.
 - **Touch screens are played sideways** (decided 2026-11-16): tilt balances, swipes jump and slide, a held finger
   runs faster, a tap carries on after the page was left or before the run starts; there is no pause gesture or button
   (`src/game/Touch.ts`, numbers in `constants/touch.ts`). Held upright, a plain-HTML picture asks to turn the phone (`src/rotate.ts`). The HUD
@@ -75,7 +74,7 @@ Setup, scripts and the map of the code are in [README.md](README.md).
     says what it is (a cloud scroll for speed, a serpent for distance).
   - Not brass, lacquer or heavy ornament (tried once, rejected).
   - Flat: no curve. A bend like a curved screen was tried (Cyberpunk 2077's HUD as the reference) and dropped (2026-11-16) as not worth it.
-  - Not built yet, on purpose: a pause button on the HUD (Esc is the pause) and dragon figures on the dial.
+  - Not built, on purpose: a pause button on the HUD (Esc is the pause).
 
 ### How the code is organised
 

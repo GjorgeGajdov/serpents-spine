@@ -6,21 +6,10 @@ import {
   RepeatWrapping,
   UnsignedByteType,
 } from "three";
+import { random } from "../math";
 
 /** The texture's edge in pixels. It tiles, so the sea repeats it at several scales without a seam. */
 const SIZE = 256;
-
-/** A small seeded random generator, so the sea looks the same on every load. */
-function random(seed: number): () => number {
-  let s = seed >>> 0;
-  return () => {
-    s = (s + 0x6d2b79f5) >>> 0;
-    let t = s;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 /** Smooth gradient noise that repeats every `period` cells, as a function of x, y in cells. */
 function perlin(

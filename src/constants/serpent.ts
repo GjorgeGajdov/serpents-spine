@@ -60,12 +60,6 @@ export const SERPENT_RISE_WAVE = 360;
 export const SERPENT_RISE2 = 7;
 export const SERPENT_RISE2_WAVE = 150;
 
-/**
- * How sharply the body's textures are filtered when seen at a low angle (anisotropic filtering, clamped to what the
- * GPU allows): the road ahead is always seen almost edge-on, and blurs into a smear without it.
- */
-export const SERPENT_ANISOTROPY = 8;
-
 /** How much of the body is drawn ahead of and behind the player, in metres. The far end fades into the haze. */
 export const SERPENT_AHEAD = 800;
 export const SERPENT_BEHIND = 8;

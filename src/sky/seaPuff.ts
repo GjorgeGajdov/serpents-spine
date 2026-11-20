@@ -6,6 +6,7 @@ import {
   RepeatWrapping,
   UnsignedByteType,
 } from "three";
+import { random } from "../math";
 
 /** How many metres of sea the map covers (it tiles). */
 export const PUFF_TILE = 6000;
@@ -30,17 +31,6 @@ export interface PuffSpec {
   scale: number;
   /** 0 to 1: how much the big rolling shapes are pressed flat, leaving the small puffs as the shape. */
   flatten: number;
-}
-
-function random(seed: number): () => number {
-  let s = seed >>> 0;
-  return () => {
-    s = (s + 0x6d2b79f5) >>> 0;
-    let t = s;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
 }
 
 /** Domes, one to a cell, repeating every `cells` cells: 0 at the edge of a dome, 1 at its top (see seaNoise.ts). */

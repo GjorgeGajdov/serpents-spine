@@ -23,16 +23,6 @@ export const SUN_ELEVATION_END = -1.2;
 export const SUN_SINK_EASE = 1;
 
 /**
- * The baked sky's cube maps: pixels along each face's edge for the clouds, and how many strips a cloud face is
- * baked in, one a frame: few behind the loading screen (quick), many while playing (each frame barely notices).
- * The air is smooth and needs far fewer pixels; it is baked again, a face a frame, as the sun sinks.
- */
-export const SKY_BAKE_SIZE = 1024;
-export const SKY_BAKE_STRIPS = 8;
-export const SKY_BAKE_STRIPS_PLAYING = 128;
-export const SKY_AIR_SIZE = 256;
-
-/**
  * How far the far clouds turn round the player over the whole run, in degrees (positive: from the sun's side toward
  * the right). It follows the distance run, like the sunset, so a point of the run always looks the same however
  * fast it was reached. The air and the sun stay put.

@@ -1,6 +1,6 @@
 import GUI from "three/examples/jsm/libs/lil-gui.module.min.js";
 import { FOLDERS } from "./controls";
-import { SEA_LOOKS, type SeaLook } from "./seaLooks";
+import { GAME_LOOK, SEA_LOOKS, type SeaLook } from "./seaLooks";
 import type { DevTarget, Group, Settings } from "./types";
 
 /** Where the tuned values are kept between reloads, in this browser only. */
@@ -67,7 +67,7 @@ export class DevTools {
     triangles: 0,
     quality: "",
   };
-  private seaLook = { name: SEA_LOOKS[0].name };
+  private seaLook = { name: GAME_LOOK };
   private lookButtons = new Map<string, { $button: HTMLButtonElement }>();
   private frames = 0;
   private since = 0;
@@ -249,7 +249,7 @@ export class DevTools {
       this.assign(this.target.settings[group], this.defaults[group]);
     for (const group of GROUPS) this.target.apply(group);
     for (const c of this.gui.controllersRecursive()) c.updateDisplay();
-    this.seaLook.name = SEA_LOOKS[0].name;
+    this.seaLook.name = GAME_LOOK;
     this.markLook();
     this.save();
   }

@@ -45,6 +45,7 @@ import {
   SERPENT_WIGGLE_WAVE,
 } from "../constants";
 import type { Level } from "../constants";
+import { smooth } from "../math";
 import { quality } from "../quality";
 import { Obstacles } from "./Obstacles";
 import { SerpentHead } from "./SerpentHead";
@@ -66,12 +67,6 @@ const CAPACITY = 256;
 const ahead = new Vector3();
 const behind = new Vector3();
 const DEG = Math.PI / 180;
-
-/** GLSL's smoothstep: 0 below a, 1 above b, eased between. */
-function smoothstep(a: number, b: number, x: number): number {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-}
 
 /**
  * The serpent: an ancient stone statue of a serpent-dragon, hanging in the sky by no means anyone can see. Its body
@@ -278,7 +273,7 @@ export class Serpent {
     const start = this.curveStart();
     if (s <= start) {
       // The winding dies away before the last curve.
-      const calm = 1 - smoothstep(start - k.SERPENT_CALM, start, s);
+      const calm = 1 - smooth(start - k.SERPENT_CALM, start, s);
       return out.set(
         calm *
           (k.SERPENT_SWAY * Math.sin(s * sway + 1.3) +
@@ -298,7 +293,7 @@ export class Serpent {
     const on = Math.max(u - arc, 0);
     return out.set(
       radius * (Math.cos(a) - 1) - on * Math.sin(turn),
-      k.SERPENT_CURVE_CLIMB * smoothstep(0, arc, u),
+      k.SERPENT_CURVE_CLIMB * smooth(0, arc, u),
       -start - radius * Math.sin(a) - on * Math.cos(turn),
     );
   }
@@ -367,7 +362,7 @@ export class Serpent {
     const glow =
       SERPENT_EYES_GLOW +
       (SERPENT_EYES_GLOW_END - SERPENT_EYES_GLOW) *
-        smoothstep(SERPENT_EYES_NEAR, 0, toEnd);
+        smooth(SERPENT_EYES_NEAR, 0, toEnd);
     this.head.update(
       headAt,
       this.placeAt,

@@ -72,6 +72,7 @@ import {
   HANDS_Y,
   HANDS_Z,
 } from "../constants";
+import { smooth } from "../math";
 import type { Glasses } from "./Glasses";
 import { samplePath } from "./glassesPath";
 import { loadModel } from "./loadModel";
@@ -164,11 +165,6 @@ const gripElbow = new Vector3();
  */
 function through(back: number, mid: number, front: number, u: number): number {
   return mid + (u * (front - back)) / 2 + u * u * ((front + back) / 2 - mid);
-}
-
-function smooth(a: number, b: number, x: number): number {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
 }
 
 /**

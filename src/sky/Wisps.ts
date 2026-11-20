@@ -20,25 +20,11 @@ import {
   WISP_SIZE_MIN,
   WISP_SPREAD,
 } from "../constants";
+import { glsl, random } from "../math";
 import { WISPS_FRAG, WISPS_VERT } from "./shaders/wisps";
 
 /** How far behind the player the box of wisps reaches, in metres, so a passing wisp is seen out of the view. */
 const WISP_BEHIND = 60;
-
-/** GLSL for a number, always with a decimal point. */
-const glsl = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
-
-/** A small seeded random generator, so the wisps are the same on every load. */
-function random(seed: number): () => number {
-  let s = seed >>> 0;
-  return () => {
-    s = (s + 0x6d2b79f5) >>> 0;
-    let t = s;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 /** The most wisps there can be; `WISP_COUNT` of them are drawn. */
 const CAPACITY = 128;

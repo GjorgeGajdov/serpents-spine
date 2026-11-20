@@ -66,6 +66,7 @@ import {
   STEP_BOB,
   STEP_RATE,
 } from "../constants";
+import { smooth } from "../math";
 import { Balance } from "./Balance";
 import type { Input } from "./Input";
 import { run } from "./run";
@@ -111,11 +112,6 @@ const GAP_FACE_CLEAR = 0.75;
 /** 0 below a, 1 above b, smooth between. */
 /** How long into a crash the back and head hit the road, in seconds. */
 const CRASH_LANDS = 1.2;
-
-function smooth(a: number, b: number, x: number): number {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-}
 
 /**
  * The player's run along the serpent's back, and the camera that shows it.

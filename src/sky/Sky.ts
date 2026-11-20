@@ -71,6 +71,7 @@ import {
   WISP_SIZE_MIN,
 } from "../constants";
 import type { Level } from "../constants";
+import { glsl, smooth } from "../math";
 import { quality } from "../quality";
 import { SkyBake } from "./SkyBake";
 import { SunShafts } from "./SunShafts";
@@ -88,15 +89,6 @@ const SEA_FAR = 60000;
 const END_FADE_IN = 1 / 120;
 /** The air is baked again once the sun has moved this many degrees since it was last baked (the profile's). */
 const AIR_REBAKE_DEGREES = quality.profile.airRebakeDegrees;
-
-/** GLSL for a number, always with a decimal point. */
-const glsl = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
-
-/** 0 below a, 1 above b, smooth between. */
-function smooth(a: number, b: number, x: number): number {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-}
 
 /** Point `out` at the sun, `azimuth` degrees left of the run and `elevation` degrees up. */
 function sunToward(azimuth: number, elevation: number, out: Vector3): Vector3 {
@@ -587,7 +579,6 @@ export class Sky {
       SEA_STYLE: Math.round(s.SEA_STYLE),
       SEA_NORMAL_SOFT: glsl(s.SEA_NORMAL_SOFT),
       SEA_AO: glsl(s.SEA_AO),
-      SEA_GAP: glsl(s.SEA_GAP),
       SEA_FLOOR: glsl(s.SEA_FLOOR),
       SEA_CREASE: glsl(s.SEA_CREASE),
       SEA_SKY_CONTRAST: glsl(s.SEA_SKY_CONTRAST),
@@ -599,7 +590,6 @@ export class Sky {
       ),
       SEA_TINT_END: `vec3(${s.SEA_TINT_END.map(glsl).join(", ")})`,
       PUFF_TILE: glsl(PUFF_TILE),
-      SEA_CAULI: glsl(s.SEA_CAULI),
       SEA_TINT: `vec3(${s.SEA_TINT.map(glsl).join(", ")})`,
       HORIZON_MIST: glsl(Math.max(0.001, s.HORIZON_MIST)),
       HORIZON_MIST_AMOUNT: glsl(s.HORIZON_MIST_AMOUNT),

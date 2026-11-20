@@ -15,6 +15,9 @@ export interface SeaLook {
   settings: Settings;
 }
 
+/** The look that is the game's own sea (it has no settings of its own): what the panel shows before anything is clicked. */
+export const GAME_LOOK = "2 · Small puffs, no hills";
+
 export const SEA_LOOKS: SeaLook[] = [
   {
     name: "1 · Smooth lilac blanket",

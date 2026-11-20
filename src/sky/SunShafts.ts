@@ -19,6 +19,7 @@ import {
   type WebGLRenderer,
 } from "three";
 import { SHAFT_STRENGTH, SHAFT_TINT } from "../constants";
+import { smooth } from "../math";
 import {
   BLUR_FRAG,
   COMPOSITE_FRAG,
@@ -190,10 +191,4 @@ export class SunShafts {
     (this.blurPass.material as ShaderMaterial).dispose();
     this.compositeMaterial.dispose();
   }
-}
-
-/** 0 below a, 1 above b, smooth between. */
-function smooth(a: number, b: number, x: number): number {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
 }
