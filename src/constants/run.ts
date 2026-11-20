@@ -31,10 +31,14 @@ export const ARRIVE_STOP = 2;
 export const HEAD_HOLD_BEFORE = 55;
 export const HEAD_HOLD_EASE = 0.8;
 /**
- * How long after the run has begun the head starts to be fetched, in milliseconds: the first seconds are left alone, because
- * the quality governor is watching the frame rate then, and the head's compiling and uploads would only read as a slow device.
+ * How far along the run (0 to 1) the player must be before the head starts to be fetched. It is the biggest file and only
+ * wanted at the end, and the quality governor is watching the frame rate in the first seconds (the head's compiling and
+ * uploads would only read as a slow device), so it waits until the run is well under way: far enough to leave the first
+ * seconds alone, and far short of the head, which cannot be seen until the last few hundred metres. It is a place along
+ * the run, not a time, so a run that jumps ahead (the dev tools' "Simulate the end", a start part-way along) fetches it
+ * at once, and a fast runner is not left waiting for a timer.
  */
-export const HEAD_FETCH_DELAY_MS = 5000;
+export const HEAD_FETCH_AT = 0.1;
 
 /**
  * Balance (see game/Balance.ts). It is -1 to 1 across the dial; at either end the player falls off. All of these

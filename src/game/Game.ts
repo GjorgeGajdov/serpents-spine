@@ -36,7 +36,7 @@ import {
   GLASSES_STORAGE,
   GLASSES_SWISH_VOLUME,
   GLASSES_TAKE_OFF,
-  HEAD_FETCH_DELAY_MS,
+  HEAD_FETCH_AT,
   HEAD_HOLD_BEFORE,
   JUMP_EFFORT_SPREAD,
   JUMP_EFFORT_VOLUME,
@@ -414,8 +414,6 @@ export class Game {
       return;
     }
     this.started = true;
-    // The serpent's head is the biggest file and only wanted at the end: fetch it once the run is under way.
-    setTimeout(() => this.world.serpent.beginHead(), HEAD_FETCH_DELAY_MS);
     // One frame with everything in place, so the run never appears half drawn.
     requestAnimationFrame(() =>
       bootDone(() => {
@@ -605,6 +603,13 @@ export class Game {
 
     // The serpent's head arrives in the background and is got ready a little each frame; until it is, the runner may
     // not go all the way to it (on a fast connection it is in long before, and this never holds anyone back).
+    // The head is the biggest file and only wanted at the end: it is fetched once the run is HEAD_FETCH_AT of the way
+    // along (at once if the run starts or jumps past that), not on a timer.
+    if (
+      this.started &&
+      this.runner.travelled >= this.runner.settings.RUN_LENGTH * HEAD_FETCH_AT
+    )
+      this.world.serpent.beginHead();
     if (this.started && !this.headReady)
       this.headReady = this.world.serpent.prepareHead(
         this.renderer,
