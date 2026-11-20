@@ -61,10 +61,12 @@ export class Touch {
   /** How the player chose to balance (kept only while the page is open: a reload asks again). */
   private chosen: BalanceMode = "tilt";
   private tilt = 0;
-  /** Whether the tilt has been refused, and whether a request for it is out; and how many times the whole screen was asked for. */
+  /** Whether the tilt has been refused, and whether a request for it is out; and how the whole screen was asked for. */
   private tiltRefused = false;
   private tiltAsking = false;
+  /** Refusals so far, and whether the screen has been entered: once it has, it is never asked for again this visit. */
   private fullscreenTries = 0;
+  private fullscreenEntered = false;
 
   constructor(
     private input: Input,
@@ -198,7 +200,9 @@ export class Touch {
   /**
    * When a finger lifts: ask for what only the player's own touch may ask for. The tilt (iOS asks the player, and only
    * answers a request made as a finger lifts; a refusal is final, so it is not asked again), and the whole screen,
-   * locked sideways (Android; iOS has neither, so the game shows a picture asking to turn the phone, see rotate.ts).
+   * locked sideways (Android; iOS has neither, so the game shows a picture asking to turn the phone, see rotate.ts). The
+   * whole screen is asked for until it has been entered once (a browser may refuse a request, so a refused one is tried again,
+   * up to 3 times): after that never, so a player who leaves it is not pulled back in. A reload starts afresh.
    */
   private ask() {
     const ask = (DeviceOrientationEvent as AskingOrientation).requestPermission;
@@ -223,20 +227,22 @@ export class Touch {
     const root = document.documentElement;
     if (
       root.requestFullscreen &&
+      !this.fullscreenEntered &&
       !document.fullscreenElement &&
       this.fullscreenTries++ < 3
     ) {
       root
         .requestFullscreen({ navigationUI: "hide" })
-        .then(() =>
-          (
+        .then(() => {
+          this.fullscreenEntered = true;
+          return (
             screen.orientation as ScreenOrientation & {
               lock?: (o: string) => Promise<void>;
             }
           )
             .lock?.("landscape")
-            .catch(() => {}),
-        )
+            .catch(() => {});
+        })
         .catch(() => {});
     }
   }
