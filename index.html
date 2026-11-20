@@ -204,9 +204,17 @@
         display: flex;
       }
       #rotate svg {
-        width: 92px;
-        height: 92px;
-        animation: turn 2.4s ease-in-out infinite;
+        width: 200px;
+        height: 200px;
+        overflow: visible;
+      }
+      /* Only the phone turns, about the middle of the picture; the arrow and the dashed target stay still. */
+      #rotate .phone {
+        transform-origin: 80px 80px;
+        animation: turn 3.4s ease-in-out infinite;
+      }
+      #rotate .arrow {
+        animation: nudge 3.4s ease-in-out infinite;
       }
       #rotate p {
         margin: 0;
@@ -215,15 +223,50 @@
         letter-spacing: 0.22em;
         text-transform: uppercase;
         color: rgba(236, 217, 176, 0.8);
+        text-wrap: balance;
       }
+      /* Upright, then it turns onto its side and rests on the dashed outline, then it fades and starts again. */
       @keyframes turn {
-        0%,
+        0% {
+          transform: rotate(0deg);
+          opacity: 0;
+        }
+        10%,
         25% {
           transform: rotate(0deg);
+          opacity: 1;
         }
         55%,
-        100% {
+        80% {
           transform: rotate(-90deg);
+          opacity: 1;
+        }
+        90% {
+          transform: rotate(-90deg);
+          opacity: 0;
+        }
+        90.01%,
+        100% {
+          transform: rotate(0deg);
+          opacity: 0;
+        }
+      }
+      /* The arrow glows while the phone is turning. */
+      @keyframes nudge {
+        0%,
+        20%,
+        60%,
+        100% {
+          opacity: 0.55;
+        }
+        38% {
+          opacity: 1;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #rotate .phone,
+        #rotate .arrow {
+          animation: none;
         }
       }
     </style>
@@ -278,14 +321,24 @@
         <i style="left:299.8px;top:5.0px"></i>
       </div>
     </div>
-    <!-- A phone, turning on its side: shown on a touch screen held upright. Its line is filled in from the game's
-         text (src/rotate.ts). -->
+    <!-- A phone turning onto its side, with an arrow round it and a dashed outline of where it ends up: shown on a touch
+         screen held upright. Its line is filled in from the game's text (src/rotate.ts). -->
     <div id="rotate">
-      <svg viewBox="0 0 48 48" aria-hidden="true">
-        <rect x="15" y="5" width="18" height="38" rx="3.5" fill="none" stroke="#ecd9b0" stroke-width="2.2" />
-        <line x1="21" y1="9" x2="27" y2="9" stroke="#ecd9b0" stroke-opacity="0.6" stroke-width="1.6" stroke-linecap="round" />
-        <path d="M18 24 C18 17 23 15 27 18" fill="none" stroke="#7ee6bd" stroke-width="2" stroke-linecap="round" />
-        <path d="M27 18 l-3.2 -0.4 M27 18 l-0.6 3.1" stroke="#7ee6bd" stroke-width="2" stroke-linecap="round" />
+      <svg viewBox="0 0 160 160" aria-hidden="true">
+        <!-- Where the phone ends up: on its side, drawn as a dashed outline. -->
+        <rect x="30" y="58" width="100" height="44" rx="9" fill="none" stroke="#7ee6bd" stroke-opacity="0.55" stroke-width="2" stroke-dasharray="5 5" />
+        <!-- The turn: an arrow round the phone's top-left, from upright to on its side. -->
+        <g class="arrow" fill="none" stroke="#7ee6bd" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M80 12 A68 68 0 0 0 12 80" />
+          <path d="M3.5 71 L12 82 L20.5 71" />
+        </g>
+        <!-- The phone, upright to begin with: the notch is at its top and the home bar at its foot. -->
+        <g class="phone">
+          <rect x="58" y="30" width="44" height="100" rx="10" fill="#15131f" stroke="#ecd9b0" stroke-width="2.6" />
+          <rect x="63.5" y="35.5" width="33" height="89" rx="5.5" fill="#241f33" />
+          <rect x="72" y="40" width="16" height="5" rx="2.5" fill="#ecd9b0" fill-opacity="0.85" />
+          <rect x="71" y="118" width="18" height="2.6" rx="1.3" fill="#ecd9b0" fill-opacity="0.6" />
+        </g>
       </svg>
       <p id="rotate-text"></p>
     </div>
