@@ -64,6 +64,7 @@ import {
   SPEED_RUN,
   TOUCH_BALANCE_EASE,
   TOUCH_BALANCE_PUSH,
+  TOUCH_GAP_FORGIVE,
   TOUCH_PIXEL_RATIO,
   WALL_HIT_LAND_VOLUME,
   WALL_HIT_LOWPASS,
@@ -321,6 +322,7 @@ export class Game {
       this.renderer.domElement.style.touchAction = "none";
       // Gentler balance on a touch screen (a thumb on glass is less exact than a key).
       this.runner.easeBalance(TOUCH_BALANCE_EASE, TOUCH_BALANCE_PUSH);
+      this.runner.easeGaps(TOUCH_GAP_FORGIVE);
       this.touch = new Touch(this.input, this.renderer.domElement, {
         tap: () => {
           if (this.linkTapped) {

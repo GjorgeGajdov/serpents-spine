@@ -28,5 +28,11 @@ export const TILT_STILL = 3;
  */
 export const TOUCH_BALANCE_EASE = 0.85;
 export const TOUCH_BALANCE_PUSH = 1.1;
+/**
+ * On a touch screen a jump over a gap forgives more (a swipe comes later than a key press): the feet still hold this far in
+ * from each broken lip, in metres (0.15 with a keyboard). About a tenth of a second of running each side, so the moment
+ * to jump is nearly twice as long. Fixed, not growing with falls: a jump is a timing the player learns.
+ */
+export const TOUCH_GAP_FORGIVE = 0.6;
 /** The most device pixels a CSS pixel is drawn with on a touch screen: phones keep their frame rate. */
 export const TOUCH_PIXEL_RATIO = 1.25;

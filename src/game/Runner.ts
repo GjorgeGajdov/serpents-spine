@@ -268,6 +268,14 @@ export class Runner {
   /** The furthest any run has got this visit, 0 to 1. */
   private furthest = 0;
 
+  /** How far in from a gap's broken lips the feet still hold, in metres (more on a touch screen, where a swipe is later). */
+  private lipHold = 0.15;
+
+  /** Forgive a late or short jump over a gap: the feet hold `metres` further in from each lip. */
+  easeGaps(metres: number) {
+    this.lipHold = metres;
+  }
+
   /** Make the balance gentler (`ease` below 1 weakens the wind and the tipping) and the push back stronger (`push` above 1). */
   easeBalance(ease: number, push: number) {
     this.baseEase = ease;
@@ -734,8 +742,8 @@ export class Runner {
   private overGap(): boolean {
     for (const at of this.gaps) {
       if (
-        this.travelled > at + 0.15 &&
-        this.travelled < at + this.gapLength - 0.15
+        this.travelled > at + this.lipHold &&
+        this.travelled < at + this.gapLength - this.lipHold
       )
         return true;
     }
