@@ -55,8 +55,8 @@ Setup, scripts and the map of the code are in [README.md](README.md).
   just before the arrival, from anywhere, as often as you like) and an "Ending" folder. The road does not break: that was dropped
   for the earthquake.
 - **Touch screens are played sideways** (decided 2026-11-16): tilt balances, swipes jump and slide, a held finger
-  runs faster, a two-finger tap pauses and a tap carries on (`src/game/Touch.ts`, numbers in
-  `constants/touch.ts`). Held upright, a plain-HTML picture asks to turn the phone (`src/rotate.ts`). The HUD
+  runs faster, a tap carries on after the page was left or before the run starts; there is no pause gesture or button
+  (`src/game/Touch.ts`, numbers in `constants/touch.ts`). Held upright, a plain-HTML picture asks to turn the phone (`src/rotate.ts`). The HUD
   shows drawn gestures instead of key caps there.
 - **The HUD is drawn by three.js** (`src/hud/`). `art/` paints the artwork with the 2D canvas API into textures, in
   the pixels of the design's screen (1672 x 941, `constants/hud.ts`); `Hud.ts` shows them as quads in a second

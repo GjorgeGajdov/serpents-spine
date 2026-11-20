@@ -1,6 +1,6 @@
 /**
  * Small drawn icons for the touch screen's moves, in place of key caps: a held fingertip, a swipe up or down, a
- * device tilting, two fingers, a tap. Each is about 30 design pixels wide, centred on (x, y), in the HUD's gold with
+ * device tilting, a tap. Each is about 30 design pixels wide, centred on (x, y), in the HUD's gold with
  * jade for the motion, so it says what to do rather than reading as an empty box.
  */
 import { GOLD, JADE } from "../../constants";
@@ -103,14 +103,6 @@ export function tiltIcon(ctx: Ctx, x: number, y: number) {
     ctx.lineTo(px, py);
     ctx.lineTo(px - tx * 3.4 - nx * 2.6, py - ty * 3.4 - ny * 2.6);
     hair(ctx, `rgb(${JADE})`, 1.3, [`rgba(${JADE},0.6)`, 4]);
-  }
-}
-
-/** Two fingers: two fingertips side by side, each pressing. */
-export function twoFingersIcon(ctx: Ctx, x: number, y: number) {
-  for (const dx of [-5, 5]) {
-    tip(ctx, x + dx, y, 3.2);
-    ring(ctx, x + dx, y, 5.6, 0.7);
   }
 }
 

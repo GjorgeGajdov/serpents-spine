@@ -10,13 +10,12 @@ import {
 } from "../constants";
 import type { Input } from "./Input";
 
-/** What the touch screen tells the game beyond the moves: a tap (to carry on) and a two-finger tap (to pause). */
+/** What the touch screen tells the game beyond the moves: a tap (to carry on). */
 /** How the player balances: by tilting the phone, or by holding a finger at the left or right edge of the screen. */
 export type BalanceMode = "tilt" | "edges";
 
 export interface TouchEvents {
   tap(): void;
-  pause(): void;
 }
 
 /** One finger on the screen. */
@@ -46,7 +45,7 @@ type AskingOrientation = typeof DeviceOrientationEvent & {
  * - Tilt the device left or right to balance (as far as TILT_FULL degrees for a full push).
  * - Swipe up to jump, down to slide.
  * - Hold a finger down to run faster.
- * - Tap with two fingers to pause; tap to carry on.
+ * - Tap to carry on (there is no pause on a touch screen: the game only waits when it is not yet started, or the page was left).
  * Where the device cannot tell its tilt (no sensor, or the player said no), a finger held at the left or right edge
  * of the screen balances that way instead.
  *
@@ -66,10 +65,6 @@ export class Touch {
   private tiltRefused = false;
   private tiltAsking = false;
   private fullscreenTries = 0;
-  /** Two fingers paused the run and one is still down: its lifting is not a tap (it would carry the run on again). */
-  private afterPause = false;
-  /** Two fingers down together: when the second came down, for a two-finger tap. */
-  private pair = -1;
 
   constructor(
     private input: Input,
@@ -144,7 +139,6 @@ export class Touch {
         edge: this.tiltBalances ? 0 : side,
       });
     }
-    if (e.touches.length === 2) this.pair = now;
   };
 
   private onMove = (e: TouchEvent) => {
@@ -177,20 +171,8 @@ export class Touch {
       if (Math.hypot(t.clientX - f.x, t.clientY - f.y) < TOUCH_SWIPE / 2)
         tapped = true;
     }
-    // Two fingers never lift at the very same moment: the one still down after a pause is not a tap to carry on.
-    if (this.afterPause) {
-      if (e.touches.length === 0) this.afterPause = false;
-      return;
-    }
-    if (!tapped) return;
-    // Two fingers that came down together and lifted quickly: pause. One: carry on.
-    if (this.pair >= 0 && now - this.pair < TOUCH_TAP_TIME) {
-      this.pair = -1;
-      this.afterPause = e.touches.length > 0;
-      this.events.pause();
-    } else if (e.touches.length === 0) {
-      this.events.tap();
-    }
+    // A quick tap, once every finger is up: carry on.
+    if (tapped && e.touches.length === 0) this.events.tap();
   };
 
   private onTilt = (e: DeviceOrientationEvent) => {

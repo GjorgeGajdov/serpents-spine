@@ -6,13 +6,7 @@
 import { DESIGN_H, GOLD, JADE } from "../../constants";
 import type { Ctx, HudTexts, KeyCap } from "../types";
 import { hair, scaleOf, text } from "./draw";
-import {
-  edgesIcon,
-  holdIcon,
-  swipeIcon,
-  tiltIcon,
-  twoFingersIcon,
-} from "./gestures";
+import { edgesIcon, holdIcon, swipeIcon, tiltIcon } from "./gestures";
 
 /** The rows, from the top: the middle of each, in design pixels from the top of the screen. */
 const ROW = [
@@ -129,7 +123,8 @@ function shade(ctx: Ctx, x: number, y: number, rx: number, ry: number) {
 /**
  * The bottom-left corner: a soft shade, the bracket, the key caps and the moves' names. On a touch screen
  * (`touch`), each row shows the gesture instead of the keys: hold, swipe down, tilt (or, where the device does not
- * report its tilt, hold an edge: `tilt` false), swipe up, two fingers. (The caller draws it larger on a small screen.)
+ * report its tilt, hold an edge: `tilt` false), swipe up: four rows, with no pause. (The caller draws it larger on a small
+ * screen.)
  */
 export function paintBottomLeft(
   ctx: Ctx,
@@ -141,7 +136,7 @@ export function paintBottomLeft(
 
   // The bracket: a gold line down the left of the rows, a key-fret at each end.
   const top = ROW[0] - 16;
-  const bottom = ROW[ROW.length - 1] + 16;
+  const bottom = ROW[touch ? 3 : ROW.length - 1] + 16;
   ctx.beginPath();
   ctx.moveTo(LEFT - 16, top);
   ctx.lineTo(LEFT - 16, bottom);
@@ -156,12 +151,12 @@ export function paintBottomLeft(
     if (tilt) tiltIcon(ctx, x - 2, ROW[2]);
     else edgesIcon(ctx, x - 2, ROW[2]);
     swipeIcon(ctx, x, ROW[3], -1);
-    twoFingersIcon(ctx, x, ROW[4]);
   } else {
     for (const name of Object.keys(KEYS) as KeyName[])
       keyCap(ctx, KEYS[name], false);
   }
-  const names = [tx.accelerate, tx.slide, tx.balanceKeys, tx.jump, tx.pause];
+  const names = [tx.accelerate, tx.slide, tx.balanceKeys, tx.jump];
+  if (!touch) names.push(tx.pause);
   names.forEach((name, row) => {
     text(ctx, name.toUpperCase(), NAMES_AT, ROW[row] + 4.3, {
       size: 12,

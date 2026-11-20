@@ -24,7 +24,7 @@ The arrow keys work the same as W, A, S and D.
 | Enter / Space | After a fall: try again (or tap on a touch screen) |
 | M | Mute or unmute the sound (or click the speaker button, bottom right) |
 | G | Put the sunglasses on or take them off with your right hand (or click or tap the button above the speaker), even in a jump, a slide or a fall; they come off by themselves as you reach the head |
-| Touch screen | Played sideways: tilt to balance (where the phone reports its tilt; otherwise hold a finger at the left or right edge of the screen); swipe up to jump, down to slide; hold a finger down to run faster; tap with two fingers to pause, and tap to carry on. Tried on an iPhone |
+| Touch screen | Played sideways: tilt to balance (where the phone reports its tilt; otherwise hold a finger at the left or right edge of the screen); swipe up to jump, down to slide; hold a finger down to run faster. There is no pause on a touch screen. Tried on an iPhone |
 | Mouse | Look around (the head turns toward the cursor) |
 
 ## Development

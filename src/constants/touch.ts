@@ -1,6 +1,6 @@
 /**
  * Playing on a touch screen (a phone or a tablet, turned sideways): tilt to balance, swipe up to jump and down to
- * slide, hold a finger down to run faster, tap with two fingers to pause and tap to carry on. Where the device cannot
+ * slide, hold a finger down to run faster, tap to carry on (no pause on a touch screen). Where the device cannot
  * tell its tilt, holding the left or right edge of the screen balances instead. See game/Touch.ts.
  */
 

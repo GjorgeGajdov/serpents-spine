@@ -330,7 +330,6 @@ export class Game {
           if (this.runner.over) this.retry();
           else if (this.paused && !this.upright) this.setPaused(false);
         },
-        pause: () => this.setPaused(true),
       });
       // Held upright, the game asks to be turned, and waits.
       this.unwatchRotation = watchRotation((upright) => {
