@@ -1,5 +1,5 @@
 /**
- * The run: how far it is and how fast the player goes. Placeholder numbers until the real movement is built.
+ * The run: how far it is and how fast the player goes.
  */
 
 /** How far it is from the serpent's tail to its head, in metres: just over three minutes at an easy run (8 m a second; less flat out). */
@@ -59,7 +59,7 @@ export const BALANCE_DAMP = 2.4;
 export const BALANCE_SPEED_POWER = 1.5;
 
 /**
- * Falling off: how long the fall lasts before the player is put back on the serpent's back (seconds), how far they
+ * Falling off: how long the fall lasts before the screen is black and the card waits for the player (seconds), how far they
  * drop in that time (metres), and the speed they are put back at (metres a second).
  */
 export const FALL_TIME = 2.4;
@@ -85,7 +85,7 @@ export const SLIDE_DROP = 0.95;
  * backwards onto the road, the view tipping up toward the sky and going dark, as in a game over; then the run starts
  * over from the tail.
  * - RING_SLIDE_CLEAR: how far down into a slide (0 to 1, see SLIDE_DROP) the runner must be to pass under.
- * - CRASH_TIME: seconds from the hit until the dark and the restart.
+ * - CRASH_TIME: seconds from the hit until the screen is black and the card waits for the player.
  * - CRASH_RECOIL: how far the blow knocks them back (metres).
  * - CRASH_BACK: how far the fall carries the head back, over the heels (metres).
  * - CRASH_DROP: how far the eye drops as they go down (metres).

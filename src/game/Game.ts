@@ -796,8 +796,8 @@ export class Game {
   }
 
   /**
-   * The ending's sounds, all made in the browser: a deep swell as the eyes flare, then the rumble as the quake begins and a
-   * heavy beat that comes quicker as it builds.
+   * The ending's sounds: the roar and a boom as the eyes flare, then a rumble as the quake begins and a heavy beat that
+   * comes quicker as it builds (the roar is a recorded sound; the rest are made in the browser).
    */
   private endingSounds(running: boolean) {
     const phase = this.runner.endPhase;

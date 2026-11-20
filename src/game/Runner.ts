@@ -120,8 +120,8 @@ function smooth(a: number, b: number, x: number): number {
  * The player runs forward on their own; W speeds them up, and nothing slows them down. Space jumps and S slides
  * (low, under things), each only from the ground. They must keep their balance with A and D (Balance): the faster
  * they run, the harder it is. If the balance reaches either end, they slide off that side and fall toward the
- * clouds; the view darkens and the run starts again from the tail. (How falls and the end of the run work in the
- * finished game is still open.)
+ * clouds; the view darkens and a card waits for the player to try again from the tail. Reaching the head ends the
+ * run with the ending (see `ending`).
  */
 export class Runner {
   /**
@@ -592,7 +592,7 @@ export class Runner {
   /**
    * A crash in progress. The blow doubles them over for a moment (the view dips, the body presses on a hand's
    * breadth), then it throws them back: eased off the ring, down onto the back, the view tipping up to the sky and
-   * darkening. Then the run restarts.
+   * darkening. Then the screen is black and a card waits for the player.
    */
   private crash(dt: number) {
     if (this.over) return;
@@ -898,7 +898,7 @@ export class Runner {
     this.acrossRate = this.fallSide * Math.max(2.5, Math.abs(this.acrossRate));
   }
 
-  /** A fall in progress: the view darkens toward its end, then the player is put back on the serpent's back. */
+  /** A fall in progress: the view darkens toward its end, then the screen is black and a card waits for the player. */
   private fall(dt: number) {
     if (this.over) return;
     const s = this.settings;

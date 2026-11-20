@@ -18,7 +18,7 @@ Draw calls, lights and pixels cost more in a browser than triangles do.
   (prewarm behind the loading screen).
 - **Nothing is allocated in an update:** no `new Vector3`, `Color`, array or object, no `filter`, `map` or spread on a list
   each frame. Use a scratch value at the top of the file and mutate in place.
-- **Cap the pixel ratio** (`Math.min(devicePixelRatio, 2)`) and keep a Graphics quality setting that lowers it.
+- **Cap the pixel ratio** (`Math.min(devicePixelRatio, 2)`) and let the quality level (`src/quality`) lower it further when the frame rate needs it.
 - **Quality levels** (`src/constants/quality.ts`, `src/quality/`): a new draw that is not cheap needs a level that turns it down or
   off (pixels, steps, an effect), and a new model's pictures go through `shrinkTextures` with a size per device profile. The
   device is measured behind the loading screen and watched while it runs; nothing here may change how the game plays.

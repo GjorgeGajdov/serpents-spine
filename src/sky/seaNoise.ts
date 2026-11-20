@@ -94,7 +94,7 @@ function domes(cells: number, seed: number): (x: number, y: number) => number {
  * The sea of clouds' noise, four kinds in one texture, each read at its own scale by the sky's shader:
  * - red: broad banks (gradient noise in octaves),
  * - green: billows (domes, 6 to a tile),
- * - blue: smaller billows (domes, 13 to a tile, with a little of the green's octave blended in),
+ * - blue: smaller billows (domes, 13 to a tile, blended with a finer layer of 26 to a tile),
  * - alpha: fine detail (gradient noise in octaves).
  */
 export function seaNoiseTexture(): DataTexture {

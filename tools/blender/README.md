@@ -18,7 +18,7 @@ runs in the browser or while the game is played. You do not need them to run or 
 blender -b --factory-startup --python tools/blender/obstacles.py -- public/models/obstacles.glb
 ```
 
-Requires Blender 4.2 or later. The head takes a while to build.
+The models were built with Blender 5.2.2; other versions are untested. The head takes a while to build.
 
 `arms.py` needs the MPFB extension installed in the Blender it runs in. If your default Blender does not have it, point
 `BLENDER_USER_EXTENSIONS` and `BLENDER_USER_CONFIG` at the folders of a Blender profile that does.

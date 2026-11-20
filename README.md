@@ -4,11 +4,11 @@ A first-person run along the spine of a colossal stone serpent hanging in the sk
 
 Built with three.js, TypeScript and Vite, with no UI framework: the HUD is drawn by three.js too. Open source under the MIT license.
 
-**Status: early, and playable from the tail to the head.** You run along the back of an ancient stone serpent-dragon, a road of
+**Status: complete and playable, start to finish.** You run along the back of an ancient stone serpent-dragon, a road of
 small worn stones that winds, rises and dips, to where its dragon's head looks back down the road at you, as a low sun sets over a
 sea of clouds. Run, jump and slide, and keep your balance: the faster you run, the shakier it gets, and if you lose it you fall and
 start again from the tail. Rings of stone to slide under and gaps in the body to jump are on the road; hit a ring and you are
-stopped dead, fall back, and the screen goes dark. Reach the head and stand before it: its eyes flare, the ground shakes, and you are thrown off backward, looking up at the dragon, to a "Thanks for playing" card.
+stopped dead, fall back, and the screen goes dark. Reach the head and stand before it: its eyes flare, the ground shakes, and you are thrown off backward, looking up at the dragon, to a "Thanks for playing" card. The run is 1500 metres, a little over three minutes at an easy pace.
 
 ## Controls
 
@@ -45,9 +45,9 @@ dev build a tuning panel (the backtick key, above Tab) changes the game while it
 
 ## Models and sounds
 
-The models (the serpent's body and head, the obstacles, the player's arms) are generated with Blender scripts and committed as
+The models (the serpent's body and head, the obstacles, the player's arms, the sunglasses) are generated with Blender scripts and committed as
 `public/models/*.glb`; Blender is an offline tool, not part of the game, and you do not need it to run or change the game (see
-[tools/blender/README.md](tools/blender/README.md)). The sound effects in `public/sfx/` are made from licensed recordings and
+[tools/blender/README.md](tools/blender/README.md)); they were built with Blender 5.2.2 (other versions are untested). The sound effects in `public/sfx/` are made from licensed recordings and
 generated sounds (see [scripts/README.md](scripts/README.md)).
 
 **The sound files are not covered by the project's MIT license; each keeps its own.**
@@ -94,3 +94,5 @@ startup models up front so they download early. The details are in the comments 
 `vite.config.ts`.
 
 The GitHub mark on the pause card is from GitHub's [Octicons](https://github.com/primer/octicons) (MIT license).
+
+The lettering of the loading screen and the HUD is Chakra Petch, by Cadson Demak, under the [SIL Open Font License 1.1](https://openfontlicense.org), served through [Fontsource](https://fontsource.org/fonts/chakra-petch).

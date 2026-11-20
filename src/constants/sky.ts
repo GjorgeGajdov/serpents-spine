@@ -3,7 +3,8 @@
  * the serpent's head, the sun sinks below the horizon and the light fades to dusk.
  *
  * The far sky (the air, the cloud towers and the high streaks) is baked into cube maps. The sea of clouds below
- * the run is drawn live, so it slides past underneath as the player moves.
+ * the run is marched live in the dome's shader, reading a cloud map made once at start-up (src/sky/seaPuff.ts), so it
+ * slides past underneath as the player moves.
  */
 
 /**
@@ -95,12 +96,12 @@ export const SEA_FLOOR = 0.6;
  */
 export const SEA_CREASE = 0;
 /**
- * How much the sea's lighting is smoothed with distance, in pixels' worth of sea (the sea was first made at 3): lower keeps the
+ * How much the sea's lighting is smoothed with distance, in pixels' worth of sea (3 by default): lower keeps the
  * small puffs shaded farther out, higher blurs them away sooner.
  */
 export const SEA_NORMAL_REACH = 3;
 /**
- * How strongly the sky's light follows each small bump (0 to 1): 0 is as the sea was first made, where the bumps on the
+ * How strongly the sky's light follows each small bump (0 to 1): 0 is gentle: the bumps on the
  * side turned from the sun all take almost the same light and read as flat white; more lets them show.
  */
 export const SEA_SKY_CONTRAST = 0;

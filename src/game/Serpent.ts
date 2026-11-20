@@ -133,7 +133,7 @@ export class Serpent {
   private headAt =
     Math.floor((RUN_LENGTH + SERPENT_HEAD_GAP) / SERPENT_SEGMENT) *
     SERPENT_SEGMENT;
-  /** The obstacles on its back (spine ridges and rib rings). */
+  /** The obstacles on its back (rib rings and gaps). */
   readonly obstacles: Obstacles;
   private placeAt = (s: number, out: SerpentFrame) => this.place(s, out);
   /** Shared by every part of the body and the head. */

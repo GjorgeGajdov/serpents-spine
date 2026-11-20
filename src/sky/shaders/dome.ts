@@ -2,10 +2,10 @@
  * The sky dome, drawn behind everything each frame (last, but at the far end of the depth range, so it only shades what
  * nothing is in front of). Above the horizon it shows the baked sky: the air, with the
  * baked clouds over it turned slowly round the player (the drift) and lit between their start and dusk bakes as
- * the sun sinks, and the sun drawn here so it stays sharp. Below,
- * it marches each
- * view ray into the sea of clouds (a field of billows, as a height field in a slab under the run), lights the first
- * billow it meets with the low sun, and fades it into the baked haze with distance.
+ * the sun sinks, and the sun drawn here so it stays sharp. Below, it marches each view ray into the sea of clouds (a
+ * height field in a slab under the run, read from a cloud map made once at start-up, with small puffs added here),
+ * lights the first puff it meets with the low sun, and fades it into the baked haze with distance. (SEA_STYLE 0 is the
+ * older sea, whose billows are lit here too, with no map.)
  *
  * Units are metres in world space; the camera's position comes from three.js (cameraPosition).
  */
@@ -213,7 +213,7 @@ void main() {
         float shadow = mix(baked.a, baked.g, lowSun);
         float mu = dot(dir, sunDir);
         float rim = pow(1.0 - clamp(dot(n, -dir), 0.0, 1.0), 3.0) * 0.5;
-        // The sky's light by how far each bump faces up: gentle (as the sea was made) or steeper, so the bumps show in the
+        // The sky's light by how far each bump faces up: gentle or steeper, so the bumps show in the
         // flat white of the side the sun does not reach.
         float upward = mix(n.y * 0.5 + 0.5, smoothstep(0.72, 1.0, n.y), SEA_SKY_CONTRAST);
         vec3 ambient = mix(shadeLight, skyLight, upward) * mix(SEA_AO, 1.0, baked.b);

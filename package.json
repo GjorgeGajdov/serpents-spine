@@ -2,6 +2,7 @@
   "name": "serpents-spine",
   "private": true,
   "version": "0.0.0",
+  "description": "A browser-based first-person runner built with three.js: run along the stone spine of a giant dragon statue, keep your balance, and reach its head.",
   "type": "module",
   "author": "Gjorge Gajdov",
   "license": "MIT",

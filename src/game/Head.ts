@@ -21,7 +21,7 @@ function pastMiddle(v: number, still: number): number {
  * head turns (not all the way round). It eases toward the cursor rather than snapping, keeps still near the
  * middle, and holds its look when the cursor leaves the game (so coming back in does not swing it again).
  *
- * The HUD is a mask on the face, so it does not move: the world turns behind it.
+ * The HUD is drawn over the picture, so it does not move: the world turns behind it.
  */
 export class Head {
   /** The head's tunable numbers, named for their constants (the dev tools change them while it runs). */

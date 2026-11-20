@@ -6,7 +6,7 @@ import type { Settings } from "./types";
  * never pile up. Dev only.
  *
  * Look 2 is the game's own sea (the defaults in src/constants/sky.ts), so it has no settings of its own. Look 1 is the older
- * smooth sea, drawn live (SEA_STYLE 0). Looks 3 and 4 are other settings of the baked sea (src/sky/seaPuff.ts).
+ * smooth sea, drawn live (SEA_STYLE 0). Looks 3 to 5 are other settings of the baked sea (src/sky/seaPuff.ts).
  */
 export interface SeaLook {
   name: string;
@@ -53,7 +53,7 @@ export const SEA_LOOKS: SeaLook[] = [
   },
   {
     name: "4 · Flat calm deck",
-    note: "Low relief and bright creases: a calm stratocumulus deck. The smoothest of the four.",
+    note: "Low relief and bright creases: a calm stratocumulus deck. The smoothest of the looks.",
     settings: {
       SEA_THICKNESS: 150,
       SEA_SOFTNESS: 5,

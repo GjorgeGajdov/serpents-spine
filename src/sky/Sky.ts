@@ -128,8 +128,8 @@ function mixInto(out: Vector3, a: number[], b: number[], t: number) {
  *   run and for its end. As the sun sinks, the air is baked again and the clouds blend from one to the other.
  *   The clouds are turned slowly round the player as they are drawn, so they drift.
  * - The sun's disc and glare are drawn live, so they stay sharp.
- * - The sea of clouds is marched live in the dome's shader, in world space, so it passes beneath the player as
- *   they run and drifts in the wind. Its light, and the wisps', fades from the start's to dusk's.
+ * - The sea of clouds is marched live in the dome's shader, in world space, reading a cloud map made once at
+ *   start-up (seaPuff.ts), so it passes beneath the player as they run and drifts in the wind. Its light, and the wisps', fades from the start's to dusk's.
  * - Wisps of cloud stream past close by (Wisps).
  * - The sun's shafts are added over the finished world (SunShafts): call `drawShafts` after drawing it.
  *
@@ -464,11 +464,7 @@ export class Sky {
     const fov = MathUtils.degToRad(camera.fov);
     this.material.uniforms.seaSteps.value = Math.max(
       1,
-      Math.min(
-        Math.round(s.SEA_STEPS),
-        // The soft volume spends its steps leaping through clear air: it is allowed three times the surface's.
-        this.seaStepCap,
-      ),
+      Math.min(Math.round(s.SEA_STEPS), this.seaStepCap),
     );
     this.material.uniforms.pixelAngle.value =
       (2 * Math.tan(fov / 2)) / Math.max(1, heightPx);

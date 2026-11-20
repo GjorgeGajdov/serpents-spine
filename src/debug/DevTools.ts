@@ -48,7 +48,7 @@ function literal(value: number | number[]): string {
  * - "Copy changed values" puts the changed constants on the clipboard, ready to paste into src/constants.
  * - The ` key (above Tab) shows and hides the panel; its title bar folds it. "Close" removes it altogether, for
  *   playing with nothing in the way; a reload brings it back (and always shows it).
- * - "HUD" bends the mask more or less, like a more or less curved monitor.
+ * - "Sea looks" shows the sea of clouds as one of a few ready-made looks, the chosen one highlighted.
  * - "Time and performance" holds the run still and shows the frame rate, draw calls and triangles.
  */
 export class DevTools {

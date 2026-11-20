@@ -26,7 +26,7 @@ export interface PuffSpec {
   gap: number;
   /** How much of the small cauliflower detail rides on the big puffs (0 to 1). */
   cauliflower: number;
-  /** Puff size: 1 is as first made, 2 makes the big puffs half the width (more of them, less like hills). */
+  /** Puff size: 1 is the biggest, 2 makes the big puffs half the width (more of them, less like hills). */
   scale: number;
   /** 0 to 1: how much the big rolling shapes are pressed flat, leaving the small puffs as the shape. */
   flatten: number;

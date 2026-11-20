@@ -51,7 +51,7 @@ export interface Profile {
 }
 
 export const PROFILES: Record<ProfileName, Profile> = {
-  // The game as it was.
+  // The full picture: the game as designed.
   desktop: {
     level: 3,
     calibrateMs: 30,
@@ -162,7 +162,7 @@ export const LEVELS: readonly Level[] = [
     ahead: 800,
     near: 40,
   },
-  // As the game was: only a screen far bigger than a 4K one is drawn at less than its own pixels.
+  // The full picture: only a screen far bigger than a 4K one is drawn at less than its own pixels.
   {
     maxPixels: 9_000_000,
     seaSteps: 36,
@@ -175,8 +175,8 @@ export const LEVELS: readonly Level[] = [
 ];
 
 /**
- * The frame-rate governor: it steps the level down when the frames are too slow, never up (so it cannot flicker
- * between two). It looks at the median of GOVERNOR_FRAMES frames, ignoring the first GOVERNOR_SETTLE seconds of play
+ * The frame-rate governor: it steps the level down when the frames are too slow, and cautiously tries stepping back up (see
+ * GOVERNOR_PROBE_AFTER below), backing off if that does not hold. It looks at the median of GOVERNOR_FRAMES frames, ignoring the first GOVERNOR_SETTLE seconds of play
  * (the first-use hitches), the first GOVERNOR_QUIET seconds after a change, and any frame longer than GOVERNOR_LONGEST
  * milliseconds (a tab switch). It steps down when the median is over the profile's `governMs` in two windows in a
  * row, no more than GOVERNOR_STEPS times, and no sooner than GOVERNOR_GAP seconds after the last step.

@@ -54,10 +54,6 @@ const FONTS = HUD_FONT_WEIGHTS.map((w) => `${w} 20px "Chakra Petch"`);
  * Draw order: the artwork (0), the values (1), lit keys (2), the needle (3).
  */
 export class Hud {
-  /**
-   * The HUD's tunable numbers, named for their constants (the dev tools change them while the game runs; call
-   * `apply` after a change).
-   */
   private scene = new Scene();
   private camera = new OrthographicCamera(0, 1, 0, -1, -1, 1);
   /** Everything hangs off this, flipped so children are placed in screen pixels with y running down. */

@@ -11,6 +11,8 @@
  * - `?gp=0.5` holds the sunglasses being put on at that point of the animation (0 to 1); `?gt=0.5` taking them off;
  *   `?gw` has them on, with the shade.
  * - `?nohud` hides the HUD, for a clean picture of the world (a screenshot).
+ * - `?s=KEY:value,KEY:a/b/c` sets sky settings by their constant names (a colour is a list split with `/`).
+ * - `?profile=phone` (or tablet, desktop, low) picks a quality profile; `?q=2` forces a quality level (0 to 3).
  * - `__loop(phase)`, called from the console with 0 to 1, poses a frame of a seamless loop of a run (with the run held still at
  *   `?d=0.12&v=13.5&b=0&nohud`): the road slides past, the runner strides, the sky stays still. Numbers in debug/loop.ts.
  */
