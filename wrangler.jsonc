@@ -1,0 +1,8 @@
+{
+  // Cloudflare: serve the built game (the `dist` folder from `npm run build`) as static files.
+  "name": "serpents-spine",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./dist"
+  }
+}
