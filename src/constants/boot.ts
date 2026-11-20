@@ -17,6 +17,14 @@ export const BOOT_WEIGHTS = {
 } as const;
 
 /**
+ * A download that fails (a dropped connection, a server answering badly) is tried again, up to LOAD_TRIES attempts in all,
+ * waiting LOAD_RETRY_MS after the first failure, twice that after the second (see net.ts). After that the game says
+ * something went wrong and offers to start again.
+ */
+export const LOAD_TRIES = 3;
+export const LOAD_RETRY_MS = 1200;
+
+/**
  * How long the models may take, in milliseconds, before the loading screen's line says what is being waited for (a
  * fast load goes by without the line changing).
  */

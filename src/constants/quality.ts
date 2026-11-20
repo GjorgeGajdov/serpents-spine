@@ -231,5 +231,7 @@ export const GOVERNOR_PROBE_ASK = 6;
  */
 export const CALIBRATION_QUICK = 2.5;
 export const CALIBRATION_QUICK_FRAMES = 10;
-export const CALIBRATION_GIVE_UP = 20000;
+export const CALIBRATION_GIVE_UP = 8000;
+/** After this long (milliseconds) the loading screen says the device is slow to measure, so the bar standing still is not taken for a freeze. */
+export const CALIBRATION_NOTE_MS = 3000;
 export const GOVERNOR_LONG_RUN = 6;

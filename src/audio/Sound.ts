@@ -1,4 +1,5 @@
 import { MASTER_VOLUME, SFX_MANIFEST } from "../constants";
+import { retrying } from "../net";
 
 /** How a sound is played: its loudness (0 to 1 and more) and its speed (1 is as recorded; faster is higher). */
 export interface PlayOptions {
@@ -105,7 +106,11 @@ export class Sound {
         const buffers = await Promise.all(
           files.map(async (file) =>
             this.context.decodeAudioData(
-              await (await fetch(`sfx/${sound}/${file}`)).arrayBuffer(),
+              await retrying(async () => {
+                const response = await fetch(`sfx/${sound}/${file}`);
+                if (!response.ok) throw new Error(`${response.status}`);
+                return response.arrayBuffer();
+              }),
             ),
           ),
         );

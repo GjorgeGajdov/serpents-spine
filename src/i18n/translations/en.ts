@@ -32,4 +32,9 @@ export const en = {
   "boot.fetching": "Raising the serpent from the stone",
   "boot.tuning": "Tuning the game to your device",
   "boot.ready": "Ready for your run",
+  "boot.slow": "Your device is taking a while: making the game lighter for it",
+  "failed.title": "Something went wrong",
+  "failed.note":
+    "A file of the game could not be downloaded. Check your connection, then try again.",
+  "failed.retry": "Try again",
 } as const;

@@ -26,7 +26,7 @@ Setup, scripts and the map of the code are in [README.md](README.md).
   by `src/boot.ts`) and goes straight into the run when the game is ready.
 - **The loading screen** (plain HTML in `index.html`) uses the HUD's look: a row of upright chevron cells like its bars, lit one
   by one in place. Only a transform or an opacity changes, no blur, and it shows the game's name and one line. The bar is real
-  progress: report a step with `bootStage` (weights in `constants/boot.ts`), and load a startup model with `game/loadModel.ts`.
+  progress: report a step with `bootStage` (weights in `constants/boot.ts`), and load a startup model with `game/loadModel.ts`. A download that fails is tried again (`src/net.ts`, `LOAD_TRIES`); if a needed model still cannot arrive, a card says so and offers to reload (`src/failed.ts`).
   The serpent's head is deliberately not part of it (it is the biggest file): it is fetched once the run is a tenth of the way along (`HEAD_FETCH_AT`, a place not a timer, so a jump ahead fetches it at once)
   (`SerpentHead.begin()`), and the runner holds short of it on a slow connection (`HEAD_HOLD_BEFORE`). Load any new big file that
   is only wanted late the same way, not at startup.

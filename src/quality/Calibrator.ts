@@ -28,7 +28,7 @@ export class Calibrator {
   private seen = 0;
   private count = 0;
   /** How long the calibration has taken in all (milliseconds). */
-  private elapsed = 0;
+  elapsed = 0;
   /** How many levels have been tried (for the loading bar), and how many there are to try at most. */
   private tried = 0;
   private readonly most: number;

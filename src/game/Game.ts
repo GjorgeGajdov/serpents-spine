@@ -12,6 +12,7 @@ import {
   BREATH_FAST,
   BREATH_HELD,
   BREATH_VOLUME,
+  CALIBRATION_NOTE_MS,
   DEATH_HOLD,
   ENDING_BEAT_FAST,
   ENDING_BEAT_SLOW,
@@ -82,6 +83,7 @@ import type { DevTools } from "../debug/DevTools";
 import { LOOP_PACE, LOOP_STRIDES } from "../debug/loop";
 import { debugOptions } from "../debug/options";
 import type { DevTarget } from "../debug/types";
+import { showFailed } from "../failed";
 import { Hud } from "../hud/Hud";
 import type { HudTexts } from "../hud/types";
 import { t } from "../i18n";
@@ -360,10 +362,14 @@ export class Game {
     // The hands ride with the camera, so the camera is part of the world.
     this.world.scene.add(this.camera);
     this.camera.add(this.hands.object);
-    Promise.all([this.world.ready, this.hands.ready]).then(() => {
-      this.worldReady = true;
-      this.sound.start();
-    });
+    Promise.all([this.world.ready, this.hands.ready]).then(
+      () => {
+        this.worldReady = true;
+        this.sound.start();
+      },
+      // A model that could not be downloaded, even after trying again: say so, and offer to start again.
+      (error) => showFailed(error),
+    );
     // A fast load goes by without the line changing; a slow one says what it is waiting for.
     setTimeout(() => {
       if (!this.worldReady) bootLine(t("boot.fetching"), false);
@@ -408,6 +414,9 @@ export class Game {
     }
     if (this.calibrator) {
       this.calibrator.frame(frameMs);
+      // A slow device takes a while to measure: say so, so the bar standing still is not taken for a freeze.
+      if (this.calibrator.elapsed > CALIBRATION_NOTE_MS)
+        bootLine(t("boot.slow"), true);
       bootStage("tune", this.calibrator.progress);
       if (!this.calibrator.done) return;
       // Settled: keep the level, tell the governor where it stands, and hold the "ready" line for a moment.
