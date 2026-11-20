@@ -2,6 +2,7 @@ import { Group, OrthographicCamera, Scene, type WebGLRenderer } from "three";
 import {
   DESIGN_H,
   DESIGN_W,
+  DIAL_WIDTH,
   HUD_FONT_WEIGHTS,
   TOUCH_TARGET_PX,
 } from "../constants";
@@ -11,9 +12,11 @@ import { Shade } from "./Shade";
 import { BUTTONS_BOX, paintButtonsShade } from "./art/buttonsShade";
 import { GLASSES_BOX, GLASSES_HIT, paintGlasses } from "./art/glasses";
 import {
+  HINTS_BOX,
+  HINTS_ROWS,
+  HINTS_TEXT,
   KEYS,
   type KeyName,
-  TOUCH_HINTS_SCALE,
   keyBox,
   paintBottomLeft,
   paintKeyDown,
@@ -21,6 +24,7 @@ import {
 import { MUTE_BOX, MUTE_HIT, paintMute } from "./art/mute";
 import {
   CARD_BOX,
+  CARD_SMALLEST_TEXT,
   LINK_HIT,
   paintFell,
   paintLink,
@@ -29,11 +33,21 @@ import {
 import {
   DISTANCE_BOX,
   SPEED_BOX,
+  TOP_DIGIT,
   paintDistance,
   paintSpeed,
+  readoutLabel,
 } from "./art/readouts";
 import { paintTop } from "./art/top";
-import { cornerScale, growCorner } from "./layout";
+import {
+  type TopScales,
+  cardScale,
+  cornerScale,
+  growAbout,
+  growCorner,
+  hintsScale,
+  topScales,
+} from "./layout";
 import { toScreen, viewFor } from "./layout";
 import type { Anchor, Box, HudTexts, Painter, View } from "./types";
 
@@ -73,6 +87,16 @@ export class Hud {
   /** Whether it is a touch screen, and how much larger the bottom-right buttons are drawn then (see `cornerScale`). */
   private touch: boolean;
   private cornerS = 1;
+  /** How much larger the pause card is drawn on a touch screen (see `cardScale`). */
+  private cardS = 1;
+  /** How much larger the top and the hints are drawn on a touch screen (see `topScales`, `hintsScale`). */
+  private top: TopScales = { readout: 1, dial: 1, margin: 0, inset: 0 };
+  private hintsS = 1;
+  /** The hints' layer, and whether its balance row shows the tilt (else holding an edge: the device reports no tilt). */
+  private hints: Layer;
+  private tiltHint = true;
+  /** The pause card is showing before the run has begun (it says "Ready" and "Start"). */
+  private firstPause = false;
   /** The sound button, as it looks with the sound on and muted (one shown at a time). */
   private soundOn: Layer;
   private soundOff: Layer;
@@ -119,25 +143,27 @@ export class Hud {
     add(
       new Layer(
         "top",
-        [0, 0, DESIGN_W, 170],
-        (c, x0) => paintTop(c, texts, x0),
+        () => growAbout([0, 0, DESIGN_W, 170], this.top.dial, DESIGN_W / 2, 0),
+        this.scaled(
+          () => this.top.dial,
+          DESIGN_W / 2,
+          0,
+          (c, x0) => paintTop(c, texts, x0),
+        ),
         0,
         true,
       ),
     );
-    add(
+    this.hints = add(
       new Layer(
         "bl",
-        // Larger on a touch screen (see TOUCH_HINTS_SCALE), so its area is too.
-        touch
-          ? [
-              0,
-              DESIGN_H - 260 * TOUCH_HINTS_SCALE,
-              560 * TOUCH_HINTS_SCALE,
-              DESIGN_H,
-            ]
-          : [0, DESIGN_H - 260, 560, DESIGN_H],
-        (c) => paintBottomLeft(c, texts, touch),
+        () => growAbout(HINTS_BOX, this.hintsS, 0, DESIGN_H),
+        this.scaled(
+          () => this.hintsS,
+          0,
+          DESIGN_H,
+          (c) => paintBottomLeft(c, texts, touch, this.tiltHint),
+        ),
         0,
       ),
     );
@@ -145,20 +171,24 @@ export class Hud {
     // The values.
     this.distance = add(
       new Layer(
-        "top",
-        DISTANCE_BOX,
-        (c) => paintDistance(c, Math.max(0, this.shownPercent)),
+        touch ? "tr" : "top",
+        () => this.readoutBox("right"),
+        this.readout("right", (c) => {
+          readoutLabel(c, "right", texts.distance);
+          paintDistance(c, Math.max(0, this.shownPercent));
+        }),
         1,
       ),
     );
     this.speed = add(
       new Layer(
-        "top",
-        SPEED_BOX,
-        (c) => {
+        touch ? "tl" : "top",
+        () => this.readoutBox("left"),
+        this.readout("left", (c) => {
+          readoutLabel(c, "left", texts.speed);
           const v = Math.max(0, this.shownSpeed);
           paintSpeed(c, v, v / this.speedMax);
-        },
+        }),
         1,
       ),
     );
@@ -223,21 +253,46 @@ export class Hud {
 
     // The pause card, in the middle of the screen.
     this.pauseCard = add(
-      new Layer("centre", CARD_BOX, (c) => paintPause(c, texts, touch), 0),
+      new Layer(
+        "centre",
+        () => this.cardBox(),
+        this.scaled(
+          () => this.cardS,
+          DESIGN_W / 2,
+          DESIGN_H / 2,
+          (c) => paintPause(c, texts, touch, this.firstPause),
+        ),
+        0,
+      ),
     );
     this.pauseCard.mesh.visible = false;
     this.fellCard = add(
       new Layer(
         "centre",
-        CARD_BOX,
-        (c) =>
-          paintFell(c, texts, this.reached, touch, this.knocked, this.ended),
+        () => this.cardBox(),
+        this.scaled(
+          () => this.cardS,
+          DESIGN_W / 2,
+          DESIGN_H / 2,
+          (c) =>
+            paintFell(c, texts, this.reached, touch, this.knocked, this.ended),
+        ),
         0,
       ),
     );
     this.fellCard.mesh.visible = false;
     this.linkLit = add(
-      new Layer("centre", CARD_BOX, (c) => paintLink(c, texts.link, true), 1),
+      new Layer(
+        "centre",
+        () => this.cardBox(),
+        this.scaled(
+          () => this.cardS,
+          DESIGN_W / 2,
+          DESIGN_H / 2,
+          (c) => paintLink(c, texts.link, true),
+        ),
+        1,
+      ),
     );
     this.linkLit.mesh.visible = false;
 
@@ -262,21 +317,69 @@ export class Hud {
     this.layout();
   }
 
-  /** A painter for the bottom-right corner, drawn `cornerS` times larger about the corner. */
-  private grown(paint: Painter): Painter {
+  /** A painter drawn `scale()` times larger about the point (`cx`, `cy`) of the design. */
+  private scaled(
+    scale: () => number,
+    cx: number,
+    cy: number,
+    paint: Painter,
+  ): Painter {
     return (ctx, x0) => {
-      const s = this.cornerS;
+      const s = scale();
       if (s === 1) {
         paint(ctx, x0);
         return;
       }
       ctx.save();
-      ctx.translate(DESIGN_W, DESIGN_H);
+      ctx.translate(cx, cy);
       ctx.scale(s, s);
-      ctx.translate(-DESIGN_W, -DESIGN_H);
+      ctx.translate(-cx, -cy);
       paint(ctx, x0);
       ctx.restore();
     };
+  }
+
+  /** A painter for the bottom-right corner, drawn `cornerS` times larger about the corner. */
+  private grown(paint: Painter): Painter {
+    return this.scaled(() => this.cornerS, DESIGN_W, DESIGN_H, paint);
+  }
+
+  /**
+   * A read-out's area: as designed, or on a touch screen larger and at its own corner of the screen (its layer is
+   * anchored to that corner then, so these are that corner's own pixels).
+   */
+  private readoutBox(side: "left" | "right"): Box {
+    const box = side === "left" ? SPEED_BOX : DISTANCE_BOX;
+    if (!this.touch) return box;
+    const { readout: s, margin, inset } = this.top;
+    const w = (box[2] - box[0]) * s;
+    const h = (box[3] - box[1]) * s;
+    return side === "left"
+      ? [margin, inset, margin + w, inset + h]
+      : [DESIGN_W - margin - w, inset, DESIGN_W - margin, inset + h];
+  }
+
+  /** A painter for a read-out: its drawing carried, larger, from where it was designed to where `readoutBox` puts it. */
+  private readout(side: "left" | "right", paint: Painter): Painter {
+    return (ctx, x0) => {
+      if (!this.touch) {
+        paint(ctx, x0);
+        return;
+      }
+      const from = side === "left" ? SPEED_BOX : DISTANCE_BOX;
+      const to = this.readoutBox(side);
+      ctx.save();
+      ctx.translate(side === "left" ? to[0] : to[2], to[1]);
+      ctx.scale(this.top.readout, this.top.readout);
+      ctx.translate(side === "left" ? -from[0] : -from[2], -from[1]);
+      paint(ctx, x0);
+      ctx.restore();
+    };
+  }
+
+  /** The area of the pause card, grown with it. */
+  private cardBox(): Box {
+    return growAbout(CARD_BOX, this.cardS, DESIGN_W / 2, DESIGN_H / 2);
   }
 
   private layout() {
@@ -285,8 +388,17 @@ export class Hud {
       this.touch,
       MUTE_HIT[2] - MUTE_HIT[0],
     );
+    this.cardS = cardScale(this.view, this.touch, CARD_BOX, CARD_SMALLEST_TEXT);
+    this.top = topScales(
+      this.view,
+      this.touch,
+      SPEED_BOX[2] - SPEED_BOX[0],
+      TOP_DIGIT,
+      DIAL_WIDTH,
+    );
+    this.hintsS = hintsScale(this.view, this.touch, HINTS_ROWS, HINTS_TEXT);
     for (const layer of this.layers) layer.layout(this.view);
-    this.needle.layout(this.view);
+    this.needle.layout(this.view, this.top.dial);
   }
 
   setVisible(v: boolean) {
@@ -315,8 +427,19 @@ export class Hud {
     this.shade?.set(amount);
   }
 
-  /** Show or hide the pause card. */
-  setPaused(paused: boolean) {
+  /** Show the balance hint as tilting the phone (`true`) or, where the device reports no tilt, holding an edge. */
+  setTiltHint(tilt: boolean) {
+    if (tilt === this.tiltHint) return;
+    this.tiltHint = tilt;
+    this.hints.repaint();
+  }
+
+  /** Show or hide the pause card; `first` while the run has not begun yet (the card then says "Ready"). */
+  setPaused(paused: boolean, first = false) {
+    if (first !== this.firstPause) {
+      this.firstPause = first;
+      this.pauseCard.repaint();
+    }
     this.pauseCard.mesh.visible = paused;
   }
 
@@ -366,7 +489,12 @@ export class Hud {
     if (!this.visible) return false;
     if (!this.pauseCard.mesh.visible && !this.fellCard.mesh.visible)
       return false;
-    return this.inside("centre", LINK_HIT, x, y);
+    return this.inside(
+      "centre",
+      growAbout(LINK_HIT, this.cardS, DESIGN_W / 2, DESIGN_H / 2),
+      x,
+      y,
+    );
   }
 
   /** Whether a point of the screen (CSS pixels from its top-left corner) is on the sound button. */

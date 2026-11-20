@@ -1,9 +1,18 @@
 html,
-body,
-#root {
+body {
   margin: 0;
   width: 100%;
   height: 100%;
+  overflow: hidden;
+  background: #0b0a12;
+}
+
+/* Fixed to the edges of the screen, not sized from the page's height: on a phone that height can be stale just after the
+   device turns, or while the browser's bars come and go. */
+#root {
+  position: fixed;
+  inset: 0;
+  margin: 0;
   overflow: hidden;
   background: #0b0a12;
 }

@@ -20,6 +20,9 @@ export interface HudTexts {
   /** The pause card: its title, and the name of the move its keys make (carry on). */
   paused: string;
   resume: string;
+  /** The same card before the run has begun (a touch screen waits for the first tap): its title and the move's name. */
+  ready: string;
+  start: string;
   /** The link to the source code on the cards. */
   link: string;
   /** The card after a fall: its title, the line saying how far the player got (with `{n}` for the percent), and the move's name. */
@@ -44,10 +47,10 @@ export interface KeyCap {
 }
 
 /**
- * Which part of the screen a piece is fixed to: the top (centred), the bottom-left or the bottom-right corner, or
- * the middle of the screen both ways.
+ * Which part of the screen a piece is fixed to: the top (centred), the top-left, top-right, bottom-left or bottom-right
+ * corner, or the middle of the screen both ways.
  */
-export type Anchor = "top" | "bl" | "br" | "centre";
+export type Anchor = "top" | "tl" | "tr" | "bl" | "br" | "centre";
 
 /** An area of the design, in its own pixels: x0, y0, x1, y1. */
 export type Box = readonly [number, number, number, number];

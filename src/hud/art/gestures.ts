@@ -119,3 +119,18 @@ export function tapIcon(ctx: Ctx, x: number, y: number) {
   tip(ctx, x, y);
   ring(ctx, x, y, 7);
 }
+
+/**
+ * Hold an edge: a phone on its side with a fingertip pressing at each end. Where the device does not report its tilt,
+ * a finger held at the left or the right edge of the screen balances that way instead.
+ */
+export function edgesIcon(ctx: Ctx, x: number, y: number) {
+  ctx.save();
+  ctx.translate(x, y);
+  phone(ctx, 19, 1);
+  ctx.restore();
+  for (const dx of [-17, 17]) {
+    tip(ctx, x + dx, y, 3);
+    ring(ctx, x + dx, y, 5.8, 0.8);
+  }
+}

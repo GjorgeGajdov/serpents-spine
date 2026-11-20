@@ -20,6 +20,9 @@ const INFO_Y = CY + 18;
 const KEYS_Y = CY + 50;
 const LINK_Y = CY + 100;
 
+/** The size of the card's smallest lettering (the link and the move's name), in design pixels. */
+export const CARD_SMALLEST_TEXT = 12;
+
 /** The area the card's layer covers. */
 export const CARD_BOX: Box = [CX - 420, CY - 130, CX + 420, CY + 150];
 /** The area a click on the link counts in: a little larger than the words. */
@@ -60,7 +63,7 @@ const MARK = new Path2D(GITHUB_MARK);
  */
 export function paintLink(ctx: Ctx, label: string, lit = false) {
   const word = label.toUpperCase();
-  const style = { size: 12, weight: 500, spacing: 2.2 };
+  const style = { size: CARD_SMALLEST_TEXT, weight: 500, spacing: 2.2 };
   ctx.save();
   setFont(ctx, style);
   const textW = ctx.measureText(word).width - style.spacing;
@@ -138,7 +141,7 @@ function paintCard(ctx: Ctx, tx: HudTexts, card: Card, touch: boolean) {
   }
 
   // The keys and the move's name, centred as one row.
-  const name = { size: 12, weight: 500, spacing: 1.6 };
+  const name = { size: CARD_SMALLEST_TEXT, weight: 500, spacing: 1.6 };
   const action = card.action.toUpperCase();
   ctx.save();
   setFont(ctx, name);
@@ -174,12 +177,24 @@ function paintCard(ctx: Ctx, tx: HudTexts, card: Card, touch: boolean) {
   paintLink(ctx, tx.link);
 }
 
-/** The pause card: "Paused", Esc or Enter to carry on. */
-export function paintPause(ctx: Ctx, tx: HudTexts, touch = false) {
+/**
+ * The pause card: "Paused", Esc or Enter to carry on. Before the run has begun (`first`) it says "Ready" and "Start"
+ * instead, so a touch screen waiting for its first tap does not look as if it had been paused.
+ */
+export function paintPause(
+  ctx: Ctx,
+  tx: HudTexts,
+  touch = false,
+  first = false,
+) {
   paintCard(
     ctx,
     tx,
-    { title: tx.paused, keys: ["ESC", "ENTER"], action: tx.resume },
+    {
+      title: first ? tx.ready : tx.paused,
+      keys: ["ESC", "ENTER"],
+      action: first ? tx.start : tx.resume,
+    },
     touch,
   );
 }

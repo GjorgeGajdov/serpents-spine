@@ -11,6 +11,9 @@ import {
 import type { Input } from "./Input";
 
 /** What the touch screen tells the game beyond the moves: a tap (to carry on) and a two-finger tap (to pause). */
+/** How the player balances: by tilting the phone, or by holding a finger at the left or right edge of the screen. */
+export type BalanceMode = "tilt" | "edges";
+
 export interface TouchEvents {
   tap(): void;
   pause(): void;
@@ -47,8 +50,8 @@ type AskingOrientation = typeof DeviceOrientationEvent & {
  * Where the device cannot tell its tilt (no sensor, or the player said no), a finger held at the left or right edge
  * of the screen balances that way instead.
  *
- * The first tap also asks for what only a tap may ask for: the tilt (on iOS), and the whole screen, locked sideways
- * (Android; iOS has neither, so the game shows a picture asking to turn the phone, see rotate.ts).
+ * A finger lifting also asks for what only the player's touch may ask for: the tilt (on iOS), and the whole screen, locked
+ * sideways (Android; iOS has neither, so the game shows a picture asking to turn the phone, see rotate.ts).
  */
 export class Touch {
   private fingers = new Map<number, Finger>();
@@ -56,8 +59,15 @@ export class Touch {
   private releases = new Map<string, number>();
   /** Whether the device reports its tilt; until it does, the edges of the screen balance. */
   private tilting = false;
+  /** How the player chose to balance (kept only while the page is open: a reload asks again). */
+  private chosen: BalanceMode = "tilt";
   private tilt = 0;
-  private asked = false;
+  /** Whether the tilt has been refused, and whether a request for it is out; and how many times the whole screen was asked for. */
+  private tiltRefused = false;
+  private tiltAsking = false;
+  private fullscreenTries = 0;
+  /** Two fingers paused the run and one is still down: its lifting is not a tap (it would carry the run on again). */
+  private afterPause = false;
   /** Two fingers down together: when the second came down, for a two-finger tap. */
   private pair = -1;
 
@@ -73,9 +83,24 @@ export class Touch {
     window.addEventListener("deviceorientation", this.onTilt);
   }
 
+  /** How the player balances. */
+  get mode(): BalanceMode {
+    return this.chosen;
+  }
+
+  /**
+   * The player's choice. Call it from their tap on the choice: on an iPhone that is what lets the tilt be asked for. The
+   * tilt, if chosen, balances once the device reports it; until then (and if it never does) the edges do.
+   */
+  choose(mode: BalanceMode) {
+    this.chosen = mode;
+    this.fingers.clear();
+    this.ask();
+  }
+
   /** Whether the device's tilt is balancing (rather than the edges of the screen). */
   get tiltBalances(): boolean {
-    return this.tilting;
+    return this.chosen === "tilt" && this.tilting;
   }
 
   /** Each frame: holds, swipes let go, and the lean from the tilt or the edges. */
@@ -94,7 +119,7 @@ export class Touch {
       else held = true;
     }
     this.input.press("w", held);
-    this.input.lean = this.tilting
+    this.input.lean = this.tiltBalances
       ? this.tilt
       : Math.max(-1, Math.min(1, edge));
   }
@@ -102,7 +127,6 @@ export class Touch {
   private onStart = (e: TouchEvent) => {
     // The game owns the screen: no scrolling, zooming or long-press menus.
     e.preventDefault();
-    this.askOnce();
     const now = performance.now();
     const width = this.surface.clientWidth;
     for (const t of Array.from(e.changedTouches)) {
@@ -117,7 +141,7 @@ export class Touch {
         y: t.clientY,
         at: now,
         swiped: false,
-        edge: this.tilting ? 0 : side,
+        edge: this.tiltBalances ? 0 : side,
       });
     }
     if (e.touches.length === 2) this.pair = now;
@@ -142,6 +166,8 @@ export class Touch {
 
   private onEnd = (e: TouchEvent) => {
     e.preventDefault();
+    // Only the lifting of a finger counts as the player's own doing (not the touching down), so it is what may ask.
+    this.ask();
     const now = performance.now();
     let tapped = false;
     for (const t of Array.from(e.changedTouches)) {
@@ -151,10 +177,16 @@ export class Touch {
       if (Math.hypot(t.clientX - f.x, t.clientY - f.y) < TOUCH_SWIPE / 2)
         tapped = true;
     }
+    // Two fingers never lift at the very same moment: the one still down after a pause is not a tap to carry on.
+    if (this.afterPause) {
+      if (e.touches.length === 0) this.afterPause = false;
+      return;
+    }
     if (!tapped) return;
     // Two fingers that came down together and lifted quickly: pause. One: carry on.
     if (this.pair >= 0 && now - this.pair < TOUCH_TAP_TIME) {
       this.pair = -1;
+      this.afterPause = e.touches.length > 0;
       this.events.pause();
     } else if (e.touches.length === 0) {
       this.events.tap();
@@ -181,14 +213,37 @@ export class Touch {
     this.tilt = Math.sign(side) * Math.min(1, past);
   };
 
-  /** On the first tap: ask for the tilt (iOS), and for the whole screen, locked sideways (Android). */
-  private askOnce() {
-    if (this.asked) return;
-    this.asked = true;
+  /**
+   * When a finger lifts: ask for what only the player's own touch may ask for. The tilt (iOS asks the player, and only
+   * answers a request made as a finger lifts; a refusal is final, so it is not asked again), and the whole screen,
+   * locked sideways (Android; iOS has neither, so the game shows a picture asking to turn the phone, see rotate.ts).
+   */
+  private ask() {
     const ask = (DeviceOrientationEvent as AskingOrientation).requestPermission;
-    if (ask) ask.call(DeviceOrientationEvent).catch(() => {});
+    if (
+      ask &&
+      this.chosen === "tilt" &&
+      !this.tilting &&
+      !this.tiltRefused &&
+      !this.tiltAsking
+    ) {
+      this.tiltAsking = true;
+      ask
+        .call(DeviceOrientationEvent)
+        .then((answer) => {
+          if (answer === "denied") this.tiltRefused = true;
+        })
+        .catch(() => {})
+        .finally(() => {
+          this.tiltAsking = false;
+        });
+    }
     const root = document.documentElement;
-    if (root.requestFullscreen && !document.fullscreenElement) {
+    if (
+      root.requestFullscreen &&
+      !document.fullscreenElement &&
+      this.fullscreenTries++ < 3
+    ) {
       root
         .requestFullscreen({ navigationUI: "hide" })
         .then(() =>

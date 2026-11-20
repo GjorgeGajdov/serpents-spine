@@ -226,6 +226,100 @@
         text-wrap: balance;
       }
       /* Upright, then it turns onto its side and rests on the dashed outline, then it fades and starts again. */
+      /* For a phone with its rotation lock on, which never turns however it is held: it fades in after a few seconds. */
+      #rotate #rotate-lock {
+        max-width: 300px;
+        margin-top: -8px;
+        font-size: 13px;
+        letter-spacing: 0.06em;
+        text-transform: none;
+        color: rgba(236, 217, 176, 0.62);
+        opacity: 0;
+        animation: reveal 0.9s ease 5s forwards;
+      }
+      @keyframes reveal {
+        to {
+          opacity: 1;
+        }
+      }
+      /* How to balance: shown on a touch screen once the game has loaded (src/chooseControls.ts). */
+      #choose {
+        position: fixed;
+        inset: 0;
+        z-index: 15;
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: clamp(10px, 3.2vh, 22px);
+        padding: 0 max(16px, env(safe-area-inset-left)) 0 max(16px, env(safe-area-inset-right));
+        background: radial-gradient(ellipse at center, #1c1826 0%, #0b0a12 72%);
+        color: #ecd9b0;
+        font-family: "Chakra Petch", "Segoe UI", system-ui, sans-serif;
+        text-align: center;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      #choose.on {
+        display: flex;
+        animation: reveal-all 0.5s ease both;
+      }
+      @keyframes reveal-all {
+        from {
+          opacity: 0;
+        }
+      }
+      #choose h2 {
+        margin: 0;
+        font-size: clamp(15px, 4.4vh, 22px);
+        font-weight: 600;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+      }
+      #choose .options {
+        display: flex;
+        gap: clamp(10px, 3vw, 22px);
+        width: min(100%, 640px);
+      }
+      #choose button {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+        padding: clamp(8px, 2.6vh, 16px) 10px;
+        min-height: 56px;
+        font: inherit;
+        color: inherit;
+        background: rgba(10, 10, 18, 0.55);
+        border: 1.5px solid rgba(236, 217, 176, 0.75);
+        border-radius: 12px;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+      }
+      #choose button:active {
+        background: rgba(126, 230, 189, 0.22);
+        border-color: #7ee6bd;
+      }
+      #choose button svg {
+        width: clamp(44px, 14vh, 72px);
+        height: clamp(44px, 14vh, 72px);
+      }
+      #choose .name {
+        font-size: clamp(13px, 3.8vh, 17px);
+        font-weight: 600;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+      }
+      #choose .note {
+        font-size: clamp(11px, 3vh, 13px);
+        color: rgba(236, 217, 176, 0.7);
+      }
+      #choose #choose-allow {
+        margin: 0;
+        font-size: clamp(11px, 3vh, 13px);
+        color: rgba(236, 217, 176, 0.55);
+      }
       @keyframes turn {
         0% {
           transform: rotate(0deg);
@@ -341,6 +435,38 @@
         </g>
       </svg>
       <p id="rotate-text"></p>
+      <p id="rotate-lock"></p>
+    </div>
+    <!-- How to balance, asked of a touch screen once the game has loaded. Its words come from the game's text
+         (src/chooseControls.ts). -->
+    <div id="choose">
+      <h2 id="choose-title"></h2>
+      <div class="options">
+        <button id="choose-tilt" type="button">
+          <svg viewBox="0 0 80 80" aria-hidden="true">
+            <g transform="rotate(-16 40 46)">
+              <rect x="14" y="32" width="52" height="28" rx="6" fill="#15131f" stroke="#ecd9b0" stroke-width="2.4" />
+              <circle cx="62" cy="46" r="1.6" fill="#ecd9b0" fill-opacity="0.8" />
+            </g>
+            <path d="M18 24 A26 26 0 0 1 62 24" fill="none" stroke="#7ee6bd" stroke-width="2.4" stroke-linecap="round" />
+            <path d="M14 17 l5 8 l8 -4 M66 17 l-5 8 l-8 -4" fill="none" stroke="#7ee6bd" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span class="name" id="choose-tilt-name"></span>
+          <span class="note" id="choose-tilt-note"></span>
+        </button>
+        <button id="choose-edges" type="button">
+          <svg viewBox="0 0 80 80" aria-hidden="true">
+            <rect x="22" y="30" width="36" height="22" rx="5" fill="#15131f" stroke="#ecd9b0" stroke-width="2.4" />
+            <circle cx="10" cy="41" r="5" fill="#ecd9b0" />
+            <circle cx="10" cy="41" r="9" fill="none" stroke="#7ee6bd" stroke-width="2" />
+            <circle cx="70" cy="41" r="5" fill="#ecd9b0" />
+            <circle cx="70" cy="41" r="9" fill="none" stroke="#7ee6bd" stroke-width="2" />
+          </svg>
+          <span class="name" id="choose-edges-name"></span>
+          <span class="note" id="choose-edges-note"></span>
+        </button>
+      </div>
+      <p id="choose-allow"></p>
     </div>
     <div id="root"></div>
     <script type="module" src="/src/main.ts"></script>

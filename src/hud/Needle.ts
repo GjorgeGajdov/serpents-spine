@@ -1,5 +1,11 @@
 import { type CanvasTexture, Group, Mesh, type ShaderMaterial } from "three";
-import { DIAL_CX, DIAL_CY, DIAL_HALF, NEEDLE_MARGIN } from "../constants";
+import {
+  DESIGN_W,
+  DIAL_CX,
+  DIAL_CY,
+  DIAL_HALF,
+  NEEDLE_MARGIN,
+} from "../constants";
 import { NEEDLE_BOX, paintNeedle } from "./art/dial";
 import { LAYER_FRAG, canvasTexture, hudMaterial, quad } from "./gl";
 import { toScreen } from "./layout";
@@ -28,10 +34,11 @@ export class Needle {
     this.pivot.add(this.mesh);
   }
 
-  layout(v: View) {
+  /** `s`: how much larger the top is drawn, about its middle (see `topScales`). */
+  layout(v: View, s = 1) {
     const [x0, y0, x1, y1] = NEEDLE_BOX;
     const { canvas } = this;
-    const scale = v.k * 2;
+    const scale = v.k * 2 * s;
     canvas.width = Math.ceil((x1 - x0) * scale);
     canvas.height = Math.ceil((y1 - y0) * scale);
     // A resized canvas needs a fresh GPU texture.
@@ -44,9 +51,10 @@ export class Needle {
     this.texture.needsUpdate = true;
 
     // The pivot sits at the dial's centre; the quad is placed relative to it, in screen pixels.
-    toScreen(v, "top", DIAL_CX, DIAL_CY, point);
+    const middle = DESIGN_W / 2;
+    toScreen(v, "top", middle + (DIAL_CX - middle) * s, DIAL_CY * s, point);
     this.pivot.position.set(point.x, point.y, 0);
-    const size = v.k / v.dpr;
+    const size = (v.k / v.dpr) * s;
     this.mesh.position.set((x0 - DIAL_CX) * size, (y0 - DIAL_CY) * size, 0);
     this.mesh.scale.set((x1 - x0) * size, (y1 - y0) * size, 1);
   }

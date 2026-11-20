@@ -7,7 +7,19 @@ import {
   DESIGN_H,
   DESIGN_W,
   TOUCH_BUTTON_MAX,
+  TOUCH_CARD_FIT,
+  TOUCH_CARD_MAX,
+  TOUCH_CARD_TEXT_PX,
+  TOUCH_HINTS_FIT,
+  TOUCH_HINTS_MAX,
+  TOUCH_HINTS_TEXT_PX,
+  TOUCH_READOUT_DIGIT_PX,
+  TOUCH_READOUT_MAX,
+  TOUCH_READOUT_SHARE,
   TOUCH_TARGET_PX,
+  TOUCH_TOP_GAP_PX,
+  TOUCH_TOP_INSET_PX,
+  TOUCH_TOP_MARGIN_PX,
 } from "../constants";
 import type { Anchor, Box, View } from "./types";
 
@@ -21,13 +33,17 @@ export function viewFor(w: number, h: number, dpr: number): View {
 export const anchorX = (v: View, a: Anchor) =>
   a === "top" || a === "centre"
     ? (v.wd - DESIGN_W) / 2
-    : a === "bl"
+    : a === "bl" || a === "tl"
       ? 0
       : v.wd - DESIGN_W;
 
 /** How far down from the screen's top edge an anchor's own y = 0 sits, in the design's pixels. */
 const anchorY = (v: View, a: Anchor) =>
-  a === "top" ? 0 : a === "centre" ? (v.hd - DESIGN_H) / 2 : v.hd - DESIGN_H;
+  a === "top" || a === "tl" || a === "tr"
+    ? 0
+    : a === "centre"
+      ? (v.hd - DESIGN_H) / 2
+      : v.hd - DESIGN_H;
 
 /**
  * Where a point of the design lands on the screen, in CSS pixels, written into `out` as x, y.
@@ -58,9 +74,92 @@ export function cornerScale(v: View, touch: boolean, hitSize: number): number {
   );
 }
 
+/** A box of the design, grown by `s` about the point (`cx`, `cy`). */
+export function growAbout(box: Box, s: number, cx: number, cy: number): Box {
+  const x = (v: number) => cx + (v - cx) * s;
+  const y = (v: number) => cy + (v - cy) * s;
+  return [x(box[0]), y(box[1]), x(box[2]), y(box[3])];
+}
+
 /** A box of the bottom-right corner's artwork, grown by `s` about the screen's bottom-right corner. */
 export function growCorner(box: Box, s: number): Box {
-  const x = (v: number) => DESIGN_W - (DESIGN_W - v) * s;
-  const y = (v: number) => DESIGN_H - (DESIGN_H - v) * s;
-  return [x(box[0]), y(box[1]), x(box[2]), y(box[3])];
+  return growAbout(box, s, DESIGN_W, DESIGN_H);
+}
+
+/**
+ * How much larger the card (of the pause and after a fall, `box` its area, `smallest` the height of its smallest
+ * lettering in design pixels) is drawn: 1 with a mouse; on a touch screen enough to make that lettering TOUCH_CARD_TEXT_PX
+ * CSS pixels tall, as far as the card still fits the screen (its words take about 60% of its width) and TOUCH_CARD_MAX.
+ */
+export function cardScale(
+  v: View,
+  touch: boolean,
+  box: Box,
+  smallest: number,
+): number {
+  if (!touch) return 1;
+  const css = v.k / v.dpr;
+  const wanted = TOUCH_CARD_TEXT_PX / (smallest * css);
+  const fitH = (TOUCH_CARD_FIT * v.h) / ((box[3] - box[1]) * css);
+  const fitW = (TOUCH_CARD_FIT * v.w) / ((box[2] - box[0]) * 0.6 * css);
+  return Math.max(1, Math.min(wanted, fitH, fitW, TOUCH_CARD_MAX));
+}
+
+/** How the top is drawn: the read-outs' scale and the dial's, and how far the read-outs sit from the screen's side and top. */
+export interface TopScales {
+  readout: number;
+  dial: number;
+  /** In the design's pixels. */
+  margin: number;
+  inset: number;
+}
+
+/**
+ * How the top is drawn (see TOUCH_READOUT_DIGIT_PX and the rest): as designed with a mouse. `group` is the width of one
+ * read-out in the design, `digit` the height of its digits, `dialWidth` the dial's width.
+ */
+export function topScales(
+  v: View,
+  touch: boolean,
+  group: number,
+  digit: number,
+  dialWidth: number,
+): TopScales {
+  if (!touch) return { readout: 1, dial: 1, margin: 0, inset: 0 };
+  const css = v.k / v.dpr;
+  const readout = Math.max(
+    1,
+    Math.min(
+      TOUCH_READOUT_DIGIT_PX / (digit * css),
+      TOUCH_READOUT_MAX,
+      (TOUCH_READOUT_SHARE * v.w) / (2 * group * css),
+    ),
+  );
+  const room =
+    v.w - 2 * (TOUCH_TOP_MARGIN_PX + group * readout * css + TOUCH_TOP_GAP_PX);
+  const dial = Math.max(1, Math.min(readout, room / (dialWidth * css)));
+  return {
+    readout,
+    dial,
+    margin: TOUCH_TOP_MARGIN_PX / css,
+    inset: TOUCH_TOP_INSET_PX / css,
+  };
+}
+
+/**
+ * How much larger the hints in the bottom-left corner (`rows` design pixels tall, their lettering `text` design pixels
+ * tall) are drawn: 1 with a mouse; on a touch screen enough to make the lettering TOUCH_HINTS_TEXT_PX CSS pixels tall,
+ * as far as the rows still fit TOUCH_HINTS_FIT of the screen's height, and TOUCH_HINTS_MAX.
+ */
+export function hintsScale(
+  v: View,
+  touch: boolean,
+  rows: number,
+  text: number,
+): number {
+  if (!touch) return 1;
+  const css = v.k / v.dpr;
+  const wanted = TOUCH_HINTS_TEXT_PX / (text * css);
+  const fit = (TOUCH_HINTS_FIT * v.h) / (rows * css);
+  return Math.max(1, Math.min(wanted, fit, TOUCH_HINTS_MAX));
 }

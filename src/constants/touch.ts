@@ -21,5 +21,12 @@ export const TOUCH_EDGE = 0.24;
  */
 export const TILT_FULL = 20;
 export const TILT_STILL = 3;
+/**
+ * On a touch screen the balance is a little gentler (the game is played with a thumb on glass, or a phone in the hands): the
+ * wind and the tipping are TOUCH_BALANCE_EASE times what they are with a keyboard, and what steers back is
+ * TOUCH_BALANCE_PUSH times.
+ */
+export const TOUCH_BALANCE_EASE = 0.85;
+export const TOUCH_BALANCE_PUSH = 1.1;
 /** The most device pixels a CSS pixel is drawn with on a touch screen: phones keep their frame rate. */
 export const TOUCH_PIXEL_RATIO = 1.25;

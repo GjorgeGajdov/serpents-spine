@@ -6,6 +6,7 @@ import {
 } from "three";
 import { Sound } from "../audio/Sound";
 import { bootDone, bootLine, bootStage } from "../boot";
+import { askControls } from "../chooseControls";
 import {
   BOOT_SLOW_MS,
   BREATH_FAST,
@@ -61,6 +62,8 @@ import {
   SLIDE_SPREAD,
   SLIDE_VOLUME,
   SPEED_RUN,
+  TOUCH_BALANCE_EASE,
+  TOUCH_BALANCE_PUSH,
   TOUCH_PIXEL_RATIO,
   WALL_HIT_LAND_VOLUME,
   WALL_HIT_LOWPASS,
@@ -136,6 +139,8 @@ function hudTexts(): HudTexts {
     pause: t("control.pause"),
     paused: t("pause.title"),
     resume: t("pause.resume"),
+    ready: t("pause.ready"),
+    start: t("pause.start"),
     link: t("pause.link"),
     fell: t("fell.title"),
     knocked: t("fell.knocked"),
@@ -226,6 +231,12 @@ export class Game {
   }, this.renderer.domElement);
   /** Whether the run is paused: everything stands still until the player carries on. */
   private paused = false;
+  /** The run has really been under way once (before that, a pause card says "Ready", not "Paused"). */
+  private begun = false;
+  /** The touch screen is asking how to balance (see chooseControls.ts): the run waits. */
+  private choosing = false;
+  /** Whether the balance hint shows the tilt (see the frame). */
+  private shownTilt = true;
   /** The touch screen's gestures, and whether it is held upright (the game is played sideways). */
   private touch: Touch | null = null;
   private upright = false;
@@ -308,6 +319,8 @@ export class Game {
     if (this.touchScreen) {
       // No scrolling or zooming the page: the screen is the game's.
       this.renderer.domElement.style.touchAction = "none";
+      // Gentler balance on a touch screen (a thumb on glass is less exact than a key).
+      this.runner.easeBalance(TOUCH_BALANCE_EASE, TOUCH_BALANCE_PUSH);
       this.touch = new Touch(this.input, this.renderer.domElement, {
         tap: () => {
           if (this.linkTapped) {
@@ -325,6 +338,13 @@ export class Game {
       });
     }
     window.addEventListener("resize", this.onResize);
+    // A phone can report its size late or wrongly just after it turns, so the size is also taken again as soon as the
+    // game's own area changes, when the visible part of the page does, and a moment after a turn.
+    window.addEventListener("orientationchange", this.onTurn);
+    window.addEventListener("pageshow", this.onResize);
+    window.visualViewport?.addEventListener("resize", this.onResize);
+    this.watchSize = new ResizeObserver(this.onResize);
+    this.watchSize.observe(this.host);
     // Leaving the window (another tab or app) pauses the run, so it never runs on unseen.
     window.addEventListener("blur", this.onBlur);
     // Mobile browsers do not always report a blur when the player switches app: a hidden page pauses, and is silent.
@@ -418,6 +438,15 @@ export class Game {
     requestAnimationFrame(() =>
       bootDone(() => {
         run.screen = "playing";
+        // A touch screen asks how to balance first (the run waits, paused, until it is answered).
+        if (this.touch) {
+          this.choosing = true;
+          askControls((mode) => {
+            this.touch?.choose(mode);
+            this.choosing = false;
+            this.dirty = true;
+          });
+        }
       }),
     );
   }
@@ -528,6 +557,8 @@ export class Game {
   private resize = () => {
     const w = this.host.clientWidth;
     const h = this.host.clientHeight;
+    // Not measured yet (a phone mid-turn can say 0): wait for the next event.
+    if (w < 1 || h < 1) return;
     const cap = this.touchScreen ? TOUCH_PIXEL_RATIO : 2;
     let ratio = Math.min(window.devicePixelRatio, cap);
     const most = LEVELS[this.level].maxPixels;
@@ -557,6 +588,16 @@ export class Game {
     this.resizePending = true;
   };
 
+  /** The device turned: its new size is not always known yet, so it is taken again a little later too. */
+  private onTurn = () => {
+    this.resizePending = true;
+    for (const wait of [150, 500, 1200]) setTimeout(this.onResize, wait);
+  };
+
+  /** Watches the game's own area for any change in size (see the constructor). */
+  private watchSize: ResizeObserver | null = null;
+  private sizeCheck = 0;
+
   private frame = (now: number) => {
     // The window changed size: lay out again, once, however many events came.
     if (this.resizePending) {
@@ -572,10 +613,30 @@ export class Game {
     const frameMs = now - this.last;
     this.last = now;
     const playing = run.screen === "playing";
+    // A size missed by every event above (a phone can) is caught here, about twice a second.
+    if (++this.sizeCheck >= 30) {
+      this.sizeCheck = 0;
+      if (
+        this.host.clientWidth !== this.lastWidth ||
+        this.host.clientHeight !== this.lastHeight
+      )
+        this.resizePending = true;
+    }
     // A touch screen held upright waits, paused, until it is turned sideways and tapped.
-    if (this.upright && playing && !this.paused) this.setPaused(true);
+    if ((this.upright || this.choosing) && playing && !this.paused)
+      this.setPaused(true);
     this.touch?.update(now);
     const running = playing && !this.paused && !this.runner.over;
+    if (running) this.begun = true;
+    // The balance hint shows the tilt, or (where the device reports none, once the run is under way) holding an edge.
+    if (this.touch) {
+      const tilt =
+        this.touch.mode === "tilt" && (!this.begun || this.touch.tiltBalances);
+      if (tilt !== this.shownTilt) {
+        this.shownTilt = tilt;
+        this.hud.setTiltHint(tilt);
+      }
+    }
     // The governor reads how long frames take, while the game is really being played and in view.
     this.governor.frame(frameMs, running && !this.held && !document.hidden);
     // A paused run is a still picture: once it has been drawn (with the dimming and the pause card) nothing changes, so
@@ -695,7 +756,7 @@ export class Game {
     if (paused && (run.screen !== "playing" || this.runner.over)) return;
     this.paused = paused;
     this.dirty = true;
-    this.hud.setPaused(paused);
+    this.hud.setPaused(paused, !this.begun);
     this.applyCursor();
   }
 
@@ -1110,6 +1171,10 @@ export class Game {
       this.onPointerMove,
     );
     window.removeEventListener("resize", this.onResize);
+    window.removeEventListener("orientationchange", this.onTurn);
+    window.removeEventListener("pageshow", this.onResize);
+    window.visualViewport?.removeEventListener("resize", this.onResize);
+    this.watchSize?.disconnect();
     window.removeEventListener("blur", this.onBlur);
     document.removeEventListener("visibilitychange", this.onVisibility);
     window.removeEventListener("pagehide", this.onBlur);

@@ -1,6 +1,7 @@
 /**
  * The two read-outs at the top corners: speed on the left, distance on the right. Each has a fixed part (its mark, its
- * label, a rule) painted with the top, and a value with a bar that is repainted when the number changes.
+ * label, a rule) and a value with a bar that is repainted when the number changes: one layer each, so a touch screen can
+ * set each at its own corner of the screen, larger.
  */
 import { DESIGN_W, GOLD, JADE } from "../../constants";
 import type { Ctx } from "../types";
@@ -41,11 +42,13 @@ export function readoutLabel(ctx: Ctx, side: "left" | "right", label: string) {
   ctx.fill();
 }
 
-/** Where each changing piece sits, in mockup pixels: x0, y0, x1, y1. */
-export const SPEED_BOX = [180, 50, 440, 112] as const;
-export const DISTANCE_BOX = [DESIGN_W - 440, 50, DESIGN_W - 180, 112] as const;
+/** Where each read-out sits, with its label, in mockup pixels: x0, y0, x1, y1. */
+export const SPEED_BOX = [176, 24, 440, 112] as const;
+export const DISTANCE_BOX = [DESIGN_W - 440, 24, DESIGN_W - 176, 112] as const;
 
-const VALUE = { size: 40, weight: 500 } as const;
+/** The digits' height, in design pixels. */
+export const TOP_DIGIT = 40;
+const VALUE = { size: TOP_DIGIT, weight: 500 } as const;
 const UNIT = { size: 17, weight: 600, color: `rgb(${JADE})` } as const;
 
 /** Speed, on the left: metres a second, and how near it is to flat out. */
