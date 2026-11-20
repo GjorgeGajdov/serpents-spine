@@ -4,6 +4,9 @@ import {
   ARRIVE_STOP,
   ARRIVE_WALK_AT,
   ARRIVE_WALK_SPEED,
+  ASSIST_MAX,
+  ASSIST_PROGRESS,
+  ASSIST_STEP,
   BALANCE_DAMP,
   BALANCE_DRIFT,
   BALANCE_DRIFT_BACK,
@@ -258,6 +261,35 @@ export class Runner {
   private jumpHeld = false;
   private slideHeld = false;
   private balance = new Balance(this.settings);
+
+  /** The balance as the device sets it (see `easeBalance`), and the help earned by falling short (see `settleHelp`). */
+  private baseEase = 1;
+  private help = 0;
+  /** The furthest any run has got this visit, 0 to 1. */
+  private furthest = 0;
+
+  /** Make the balance gentler (`ease` below 1 weakens the wind and the tipping) and the push back stronger (`push` above 1). */
+  easeBalance(ease: number, push: number) {
+    this.baseEase = ease;
+    this.balance.push = push;
+    this.balance.ease = this.baseEase * (1 - this.help);
+  }
+
+  /**
+   * The run that has just ended is being left (the player says try again): a run that got no further than the best so
+   * far earns a little help for the next; one that got further does not; reaching the head clears it (see ASSIST_STEP).
+   */
+  private settleHelp() {
+    if (this.ended) {
+      this.help = 0;
+      this.furthest = 0;
+    } else {
+      if (this.reached <= this.furthest + ASSIST_PROGRESS)
+        this.help = Math.min(ASSIST_MAX, this.help + ASSIST_STEP);
+      this.furthest = Math.max(this.furthest, this.reached);
+    }
+    this.balance.ease = this.baseEase * (1 - this.help);
+  }
   private stride = 0;
   private fov = 0;
   /** Seconds into a fall, or -1 when on the serpent's back. */
@@ -672,6 +704,7 @@ export class Runner {
 
   restart() {
     if (!this.over) return;
+    this.settleHelp();
     const s = this.settings;
     this.over = false;
     this.falling = -1;

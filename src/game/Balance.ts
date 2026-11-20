@@ -27,6 +27,10 @@ export class Balance {
   /** The gusts' clock: it runs with the run, so the shoves come as the player covers ground. */
   private gustClock = 0;
 
+  /** How much gentler the wind and the tipping are (1 as set; a touch screen makes it less), and how much stronger the push back. */
+  ease = 1;
+  push = 1;
+
   constructor(private settings: BalanceSettings) {}
 
   /**
@@ -45,10 +49,10 @@ export class Balance {
         0.45 * Math.sin(t * 5.17 + 2.3)) /
       2.1;
     const accel =
-      s.BALANCE_TIP * pace * this.value +
-      s.BALANCE_GUST * pace * gust +
+      s.BALANCE_TIP * this.ease * pace * this.value +
+      s.BALANCE_GUST * this.ease * pace * gust +
       s.BALANCE_SLOPE * roll +
-      s.BALANCE_PUSH * push -
+      s.BALANCE_PUSH * this.push * push -
       s.BALANCE_DAMP * this.rate;
     this.rate += accel * dt;
     this.value += this.rate * dt;

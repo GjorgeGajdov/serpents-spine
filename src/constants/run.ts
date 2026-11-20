@@ -41,6 +41,16 @@ export const HEAD_HOLD_EASE = 0.8;
 export const HEAD_FETCH_AT = 0.1;
 
 /**
+ * Help after a fall. A run that ends (a fall, or a knock against a ring) no further along than the best one so far, within
+ * ASSIST_PROGRESS of the run, makes the next one a little easier: the wind and the tipping are ASSIST_STEP weaker, step by
+ * step, down to ASSIST_MAX weaker. A run that gets further than ever does not: the player is learning. Reaching the head
+ * takes it all away again, as does reloading the page (it is not kept).
+ */
+export const ASSIST_STEP = 0.05;
+export const ASSIST_MAX = 0.5;
+export const ASSIST_PROGRESS = 0.02;
+
+/**
  * Balance (see game/Balance.ts). It is -1 to 1 across the dial; at either end the player falls off. All of these
  * are scaled by speed: at an easy run as given, gentler when slow, much harder flat out (by speed / SPEED_RUN to
  * the power BALANCE_SPEED_POWER).
