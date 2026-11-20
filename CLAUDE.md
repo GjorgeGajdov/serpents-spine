@@ -1,7 +1,7 @@
 # Serpent's Spine: Project Notes
 
-An open-source browser game, built as a showcase: a first-person run along the spine of a stone serpent statue hanging in
-the sky. The serpent never moves (decided 2026-11-15: it used to fly and swim; still stone makes obstacles
+An open-source browser game, built as a showcase: a first-person run along the spine of a stone serpent statue high above
+the clouds. The serpent never moves (decided 2026-11-15: it used to fly and swim; still stone makes obstacles
 easy to place).
 **The goal is to reach the serpent's head. There is no clock.** three.js + TypeScript + Vite, no UI framework.
 Setup, scripts and the map of the code are in [README.md](README.md).

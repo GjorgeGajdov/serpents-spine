@@ -1,6 +1,8 @@
 <h1 align="center"><img src="docs/run.png" alt="Serpent's Spine: a looping first-person run along the cobbled back of a stone serpent, above a sea of clouds at sunrise." width="100%"></h1>
 
-A first-person run along the spine of a colossal stone serpent hanging in the sky, in the browser. Keep your balance and reach its head.
+Run along the back of a giant stone serpent, high above the clouds. Keep your balance, jump the gaps, and reach its head.
+
+**Play it in your browser: [serpent.gjorgegajdov.com](https://serpent.gjorgegajdov.com)**
 
 Built with three.js, TypeScript and Vite, with no UI framework: the HUD is drawn by three.js too. Open source under the MIT license.
 
