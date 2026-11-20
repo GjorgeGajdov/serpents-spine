@@ -1,5 +1,10 @@
 import { Group, OrthographicCamera, Scene, type WebGLRenderer } from "three";
-import { DESIGN_H, DESIGN_W, HUD_FONT_WEIGHTS } from "../constants";
+import {
+  DESIGN_H,
+  DESIGN_W,
+  HUD_FONT_WEIGHTS,
+  TOUCH_TARGET_PX,
+} from "../constants";
 import { Layer } from "./Layer";
 import { Needle } from "./Needle";
 import { Shade } from "./Shade";
@@ -28,8 +33,9 @@ import {
   paintSpeed,
 } from "./art/readouts";
 import { paintTop } from "./art/top";
+import { cornerScale, growCorner } from "./layout";
 import { toScreen, viewFor } from "./layout";
-import type { HudTexts, View } from "./types";
+import type { Anchor, Box, HudTexts, Painter, View } from "./types";
 
 /** Scratch for working out where the sound button is on the screen. */
 const corner = { x: 0, y: 0 };
@@ -64,6 +70,9 @@ export class Hud {
   private speed: Layer;
   private distance: Layer;
   private keys = new Map<KeyName, Layer>();
+  /** Whether it is a touch screen, and how much larger the bottom-right buttons are drawn then (see `cornerScale`). */
+  private touch: boolean;
+  private cornerS = 1;
   /** The sound button, as it looks with the sound on and muted (one shown at a time). */
   private soundOn: Layer;
   private soundOff: Layer;
@@ -96,6 +105,7 @@ export class Hud {
 
   /** `touch`: the game is played on a touch screen, so the hints show gestures rather than keys. */
   constructor(texts: HudTexts, touch = false, vignette = false) {
+    this.touch = touch;
     this.root.scale.y = -1;
     this.scene.add(this.root);
 
@@ -164,19 +174,46 @@ export class Hud {
 
     // The sound button, bottom right.
     // One soft shade behind both buttons in the bottom-right corner.
-    add(new Layer("br", BUTTONS_BOX, (c) => paintButtonsShade(c, touch), 0));
+    add(
+      new Layer(
+        "br",
+        () => growCorner(BUTTONS_BOX, this.cornerS),
+        this.grown((c) => paintButtonsShade(c, touch)),
+        0,
+      ),
+    );
     this.soundOn = add(
-      new Layer("br", MUTE_BOX, (c) => paintMute(c, false, touch), 0),
+      new Layer(
+        "br",
+        () => growCorner(MUTE_BOX, this.cornerS),
+        this.grown((c) => paintMute(c, false, touch)),
+        0,
+      ),
     );
     this.soundOff = add(
-      new Layer("br", MUTE_BOX, (c) => paintMute(c, true, touch), 0),
+      new Layer(
+        "br",
+        () => growCorner(MUTE_BOX, this.cornerS),
+        this.grown((c) => paintMute(c, true, touch)),
+        0,
+      ),
     );
     this.soundOff.mesh.visible = false;
     this.glassesOn = add(
-      new Layer("br", GLASSES_BOX, (c) => paintGlasses(c, true, touch), 0),
+      new Layer(
+        "br",
+        () => growCorner(GLASSES_BOX, this.cornerS),
+        this.grown((c) => paintGlasses(c, true, touch)),
+        0,
+      ),
     );
     this.glassesOff = add(
-      new Layer("br", GLASSES_BOX, (c) => paintGlasses(c, false, touch), 0),
+      new Layer(
+        "br",
+        () => growCorner(GLASSES_BOX, this.cornerS),
+        this.grown((c) => paintGlasses(c, false, touch)),
+        0,
+      ),
     );
     this.glassesOn.mesh.visible = false;
     if (vignette) {
@@ -225,7 +262,29 @@ export class Hud {
     this.layout();
   }
 
+  /** A painter for the bottom-right corner, drawn `cornerS` times larger about the corner. */
+  private grown(paint: Painter): Painter {
+    return (ctx, x0) => {
+      const s = this.cornerS;
+      if (s === 1) {
+        paint(ctx, x0);
+        return;
+      }
+      ctx.save();
+      ctx.translate(DESIGN_W, DESIGN_H);
+      ctx.scale(s, s);
+      ctx.translate(-DESIGN_W, -DESIGN_H);
+      paint(ctx, x0);
+      ctx.restore();
+    };
+  }
+
   private layout() {
+    this.cornerS = cornerScale(
+      this.view,
+      this.touch,
+      MUTE_HIT[2] - MUTE_HIT[0],
+    );
     for (const layer of this.layers) layer.layout(this.view);
     this.needle.layout(this.view);
   }
@@ -278,36 +337,48 @@ export class Hud {
       on && (this.pauseCard.mesh.visible || this.fellCard.mesh.visible);
   }
 
+  /**
+   * Whether a point of the screen (CSS pixels from its top-left corner) is inside `hit`, an area of the design under
+   * `anchor`. On a touch screen the area is never smaller than TOUCH_TARGET_PX across, so a fingertip can find it.
+   */
+  private inside(anchor: Anchor, hit: Box, x: number, y: number): boolean {
+    toScreen(this.view, anchor, hit[0], hit[1], corner);
+    let left = corner.x;
+    let top = corner.y;
+    toScreen(this.view, anchor, hit[2], hit[3], corner);
+    let right = corner.x;
+    let bottom = corner.y;
+    if (this.touch) {
+      const grow = (lo: number, hi: number) =>
+        Math.max(0, (TOUCH_TARGET_PX - (hi - lo)) / 2);
+      const gx = grow(left, right);
+      const gy = grow(top, bottom);
+      left -= gx;
+      right += gx;
+      top -= gy;
+      bottom += gy;
+    }
+    return x >= left && x <= right && y >= top && y <= bottom;
+  }
+
   /** Whether a point of the screen (CSS pixels from its top-left corner) is on the link of a card showing. */
   overLink(x: number, y: number): boolean {
     if (!this.visible) return false;
     if (!this.pauseCard.mesh.visible && !this.fellCard.mesh.visible)
       return false;
-    toScreen(this.view, "centre", LINK_HIT[0], LINK_HIT[1], corner);
-    const left = corner.x;
-    const top = corner.y;
-    toScreen(this.view, "centre", LINK_HIT[2], LINK_HIT[3], corner);
-    return x >= left && x <= corner.x && y >= top && y <= corner.y;
+    return this.inside("centre", LINK_HIT, x, y);
   }
 
   /** Whether a point of the screen (CSS pixels from its top-left corner) is on the sound button. */
   overMute(x: number, y: number): boolean {
     if (!this.visible) return false;
-    toScreen(this.view, "br", MUTE_HIT[0], MUTE_HIT[1], corner);
-    const left = corner.x;
-    const top = corner.y;
-    toScreen(this.view, "br", MUTE_HIT[2], MUTE_HIT[3], corner);
-    return x >= left && x <= corner.x && y >= top && y <= corner.y;
+    return this.inside("br", growCorner(MUTE_HIT, this.cornerS), x, y);
   }
 
   /** Whether a point of the screen (CSS pixels from its top-left corner) is on the sunglasses button. */
   overGlasses(x: number, y: number): boolean {
     if (!this.visible) return false;
-    toScreen(this.view, "br", GLASSES_HIT[0], GLASSES_HIT[1], corner);
-    const left = corner.x;
-    const top = corner.y;
-    toScreen(this.view, "br", GLASSES_HIT[2], GLASSES_HIT[3], corner);
-    return x >= left && x <= corner.x && y >= top && y <= corner.y;
+    return this.inside("br", growCorner(GLASSES_HIT, this.cornerS), x, y);
   }
 
   /** Light a key cap while its key is held. Keys the HUD does not show are ignored. */

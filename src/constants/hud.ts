@@ -13,6 +13,15 @@
 export const DESIGN_W = 1672;
 export const DESIGN_H = 941;
 
+/**
+ * On a touch screen the HUD is drawn small (the design is fitted to the screen's height, a phone's is short), so the
+ * round buttons in the bottom-right corner are made larger until the area that counts as a tap on one is at least
+ * TOUCH_TARGET_PX CSS pixels across (the usual comfortable size for a fingertip), and at most TOUCH_BUTTON_MAX times
+ * their design size. A mouse leaves them as designed.
+ */
+export const TOUCH_TARGET_PX = 56;
+export const TOUCH_BUTTON_MAX = 3;
+
 /** The balance dial is a ring around this centre, far below the top of the design's screen. */
 export const DIAL_CX = 836;
 export const DIAL_CY = 755;

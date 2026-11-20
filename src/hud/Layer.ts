@@ -30,10 +30,12 @@ export class Layer {
   private top = 0;
   /** The screen's left edge, in this layer's design pixels. */
   private screenLeft = 0;
+  /** The area of the design it covers now (a layer may size itself to the screen: see `boxOf`). */
+  private box: Box;
 
   constructor(
     private anchor: Anchor,
-    private box: Box,
+    private boxOf: Box | ((v: View) => Box),
     private paint: Painter,
     order: number,
     private wide = false,
@@ -41,6 +43,7 @@ export class Layer {
     const ctx = this.canvas.getContext("2d");
     if (!ctx) throw new Error("2D canvas is not available");
     this.ctx = ctx;
+    this.box = typeof boxOf === "function" ? [0, 0, 1, 1] : boxOf;
     this.texture = canvasTexture(this.canvas);
     this.material = hudMaterial(LAYER_FRAG, { map: { value: this.texture } });
     this.mesh = new Mesh(new BufferGeometry(), this.material);
@@ -50,6 +53,7 @@ export class Layer {
 
   layout(v: View) {
     const { canvas } = this;
+    this.box = typeof this.boxOf === "function" ? this.boxOf(v) : this.boxOf;
     this.screenLeft = -anchorX(v, this.anchor);
     this.left = this.wide ? this.screenLeft : this.box[0];
     this.top = this.box[1];

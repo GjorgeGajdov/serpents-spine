@@ -3,8 +3,13 @@
  * read-outs) is centred on the screen; the bottom-left corner (the key hints) hugs its own corner, and the pause
  * card sits in the middle both ways.
  */
-import { DESIGN_H, DESIGN_W } from "../constants";
-import type { Anchor, View } from "./types";
+import {
+  DESIGN_H,
+  DESIGN_W,
+  TOUCH_BUTTON_MAX,
+  TOUCH_TARGET_PX,
+} from "../constants";
+import type { Anchor, Box, View } from "./types";
 
 /** The view for a screen of `w` x `h` CSS pixels at `dpr` device pixels each. */
 export function viewFor(w: number, h: number, dpr: number): View {
@@ -38,4 +43,24 @@ export function toScreen(
   const css = v.k / v.dpr;
   out.x = (x + anchorX(v, a)) * css;
   out.y = (y + anchorY(v, a)) * css;
+}
+
+/**
+ * How much larger the bottom-right buttons are drawn: 1 with a mouse; on a touch screen enough to make the area that
+ * counts as a tap on one (`hitSize`, in design pixels) at least TOUCH_TARGET_PX CSS pixels across, up to TOUCH_BUTTON_MAX.
+ */
+export function cornerScale(v: View, touch: boolean, hitSize: number): number {
+  if (!touch) return 1;
+  const css = v.k / v.dpr;
+  return Math.min(
+    TOUCH_BUTTON_MAX,
+    Math.max(1, TOUCH_TARGET_PX / (hitSize * css)),
+  );
+}
+
+/** A box of the bottom-right corner's artwork, grown by `s` about the screen's bottom-right corner. */
+export function growCorner(box: Box, s: number): Box {
+  const x = (v: number) => DESIGN_W - (DESIGN_W - v) * s;
+  const y = (v: number) => DESIGN_H - (DESIGN_H - v) * s;
+  return [x(box[0]), y(box[1]), x(box[2]), y(box[3])];
 }
