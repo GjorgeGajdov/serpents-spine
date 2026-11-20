@@ -8,12 +8,22 @@ export interface PlayOptions {
   lowpass?: number;
 }
 
+/** What may wake the audio: the events that count as the player's own doing. */
+const WAKE_EVENTS = [
+  "keydown",
+  "pointerdown",
+  "pointerup",
+  "touchend",
+] as const;
+
 /**
  * The game's sound effects, played with the Web Audio API. Each sound has a few takes (public/sfx/manifest.json);
  * a play picks one at random, never the one played just before, so repeats do not stand out.
  *
- * Browsers only let sound start after the player has done something on the page, so the audio is woken on the
- * first key press, click or touch; until then plays are quietly dropped.
+ * Browsers only let sound start after the player has done something on the page, so the audio is woken on a key press,
+ * a click or a finger lifting (a finger touching down does not count on an iPhone); until then plays are quietly
+ * dropped. If the phone later takes the sound away (the page was in the background, a dialog came up), the next such
+ * touch wakes it again.
  */
 export class Sound {
   private context = new AudioContext();
@@ -31,11 +41,21 @@ export class Sound {
     }
   >();
 
+  /** Whether the wake-up listeners are on the window now. */
+  private armed = false;
+
   constructor() {
     this.master.gain.value = MASTER_VOLUME;
     this.master.connect(this.context.destination);
-    for (const event of ["keydown", "pointerdown", "touchstart", "touchend"])
-      window.addEventListener(event, this.wake, { passive: true });
+    // This is the game's sound, not a ringtone's: on an iPhone it is then heard with the silent switch on, too.
+    const session = (
+      navigator as Navigator & { audioSession?: { type: string } }
+    ).audioSession;
+    if (session) session.type = "playback";
+    this.armWake();
+    this.context.addEventListener("statechange", () => {
+      if (this.context.state !== "running" && !this.suspended) this.armWake();
+    });
   }
 
   /**
@@ -49,12 +69,31 @@ export class Sound {
     );
   }
 
+  private armWake() {
+    if (this.armed) return;
+    this.armed = true;
+    for (const event of WAKE_EVENTS)
+      window.addEventListener(event, this.wake, { passive: true });
+  }
+
+  private disarmWake() {
+    this.armed = false;
+    for (const event of WAKE_EVENTS)
+      window.removeEventListener(event, this.wake);
+  }
+
+  /** Wake the audio (also from the state Safari calls "interrupted"); the listeners go once it is running. */
   private wake = () => {
-    if (this.context.state === "suspended") this.context.resume();
     if (this.context.state === "running") {
-      for (const event of ["keydown", "pointerdown", "touchstart", "touchend"])
-        window.removeEventListener(event, this.wake);
+      this.disarmWake();
+      return;
     }
+    this.context.resume().then(
+      () => {
+        if (this.context.state === "running") this.disarmWake();
+      },
+      () => {},
+    );
   };
 
   private async load() {
@@ -87,7 +126,13 @@ export class Sound {
   resume() {
     if (!this.suspended) return;
     this.suspended = false;
-    void this.context.resume();
+    // An iPhone may refuse this (it was not the player's touch): then the next touch wakes it.
+    this.context.resume().then(
+      () => {
+        if (this.context.state !== "running") this.armWake();
+      },
+      () => this.armWake(),
+    );
   }
 
   /** Silence everything, or let it be heard again. */
