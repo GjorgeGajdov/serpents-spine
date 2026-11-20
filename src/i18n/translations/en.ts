@@ -28,7 +28,8 @@ export const en = {
   "choose.edges": "Touch the sides",
   "choose.edgesNote": "Hold a finger on the left or the right edge",
   "choose.allow": "An iPhone asks for motion access: tap Allow.",
-  "rotate.lock": "Nothing happens? Switch off your phone's rotation lock.",
+  "rotate.lock":
+    "Nothing happens? Switch off your phone's rotation lock, or open the game in Safari or Chrome.",
   "boot.fetching": "Raising the serpent from the stone",
   "boot.tuning": "Tuning the game to your device",
   "boot.ready": "Ready for your run",
