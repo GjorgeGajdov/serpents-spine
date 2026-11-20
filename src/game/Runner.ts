@@ -440,8 +440,9 @@ export class Runner {
       }
     }
 
-    // The distance is where the player is: the faster the run, the sooner the head (and the sunset).
-    run.distance = this.travelled / s.RUN_LENGTH;
+    // The distance is where the player is: the faster the run, the sooner the head (and the sunset). Once they have
+    // reached the head it stays at the whole run, though the quake then staggers them back a few metres.
+    run.distance = this.endClock > 0 ? 1 : this.travelled / s.RUN_LENGTH;
     run.speed = this.falling >= 0 ? this.fallSpeed : this.speed;
     run.balance = this.balance.value;
     const h = this.handsState;
