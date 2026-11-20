@@ -24,24 +24,37 @@ import {
   HORIZON_HAZE_AMOUNT,
   HORIZON_MIST,
   HORIZON_MIST_AMOUNT,
+  SEA_AO,
   SEA_BANK_SIZE,
   SEA_BILLOW_SIZE,
+  SEA_CAULI,
+  SEA_CREASE,
   SEA_DEPTH,
   SEA_DETAIL,
+  SEA_FLATTEN,
+  SEA_FLOOR,
+  SEA_GAP,
   SEA_HAZE,
+  SEA_LOW_SUN,
   SEA_MIST,
+  SEA_NORMAL_REACH,
+  SEA_NORMAL_SOFT,
   SEA_REACH,
+  SEA_SCALE,
   SEA_SHADE_LIGHT,
   SEA_SHADE_LIGHT_END,
   SEA_SHADOW,
+  SEA_SKY_CONTRAST,
   SEA_SKY_LIGHT,
   SEA_SKY_LIGHT_END,
   SEA_SOFTNESS,
   SEA_STEPS,
+  SEA_STYLE,
   SEA_SUN_LIGHT,
   SEA_SUN_LIGHT_END,
   SEA_THICKNESS,
   SEA_TINT,
+  SEA_TINT_END,
   SEA_WIND_X,
   SEA_WIND_Z,
   SHAFT_STRENGTH,
@@ -64,6 +77,7 @@ import { SunShafts } from "./SunShafts";
 import { Wisps } from "./Wisps";
 import { sunlightAt } from "./air";
 import { seaNoiseTexture } from "./seaNoise";
+import { PUFF_TILE, seaPuffTexture } from "./seaPuff";
 import { DOME_FRAG, DOME_VERT } from "./shaders/dome";
 
 /** The dome's radius, in metres: well inside the camera's far plane. */
@@ -146,7 +160,19 @@ export class Sky {
     SEA_DETAIL,
     SEA_SHADOW,
     SEA_MIST,
+    SEA_STYLE,
+    SEA_NORMAL_SOFT,
+    SEA_AO,
+    SEA_GAP,
+    SEA_CAULI,
+    SEA_SCALE,
+    SEA_FLATTEN,
+    SEA_FLOOR,
+    SEA_CREASE,
+    SEA_SKY_CONTRAST,
+    SEA_NORMAL_REACH,
     SEA_TINT: [...SEA_TINT],
+    SEA_TINT_END: [...SEA_TINT_END],
     HORIZON_MIST,
     HORIZON_MIST_AMOUNT,
     HORIZON_HAZE,
@@ -177,6 +203,9 @@ export class Sky {
   dusk = 0;
   private bakeJob: SkyBake;
   private noise: DataTexture = seaNoiseTexture();
+  /** The baked cumulus map the sea reads in its puff style (SEA_STYLE 3), and what it was baked for. */
+  private puff: DataTexture | null = null;
+  private puffFor = "";
   private dome: Mesh;
   private material: ShaderMaterial;
   private wisps: Wisps;
@@ -216,6 +245,7 @@ export class Sky {
   private shaftMode: 0 | 1 | 2 = 2;
 
   constructor() {
+    if (__DEBUG__) this.debugOverrides();
     this.bakeJob = new SkyBake(this.sunDir, {
       start: quality.profile.skyStart,
       end: quality.profile.skyEnd,
@@ -235,6 +265,7 @@ export class Sky {
         seaFine: { value: 1 },
         startSunScale: { value: this.startSunScale },
         seaNoise: { value: this.noise },
+        seaPuff: { value: this.noise },
         sunDir: { value: this.sunDir },
         sunRadiance: { value: this.sunRadiance },
         cloudTurn: { value: this.cloudTurn },
@@ -285,6 +316,7 @@ export class Sky {
       this.wispSize = size;
       this.wisps.lay(s.WISP_SIZE_MIN, s.WISP_SIZE_MAX);
     }
+    if (Math.round(s.SEA_STYLE) === 3) this.bakePuff();
     // A material's defines are compiled into its shader: change them only when they differ.
     const defines = this.seaDefines();
     if (JSON.stringify(defines) !== JSON.stringify(this.material.defines)) {
@@ -432,7 +464,11 @@ export class Sky {
     const fov = MathUtils.degToRad(camera.fov);
     this.material.uniforms.seaSteps.value = Math.max(
       1,
-      Math.min(Math.round(s.SEA_STEPS), this.seaStepCap),
+      Math.min(
+        Math.round(s.SEA_STEPS),
+        // The soft volume spends its steps leaping through clear air: it is allowed three times the surface's.
+        this.seaStepCap,
+      ),
     );
     this.material.uniforms.pixelAngle.value =
       (2 * Math.tan(fov / 2)) / Math.max(1, heightPx);
@@ -492,6 +528,49 @@ export class Sky {
     }
   }
 
+  /**
+   * Dev only: `?s=SEA_THICKNESS:300,SEA_TINT:0.9/0.95/1.1` sets settings from the address bar (a list is split by `/`), to
+   * try a look without a rebuild.
+   */
+  private debugOverrides() {
+    const raw = new URLSearchParams(location.search).get("s");
+    if (!raw) return;
+    const s = this.settings as Record<string, unknown>;
+    for (const pair of raw.split(",")) {
+      const [key, value] = pair.split(":");
+      if (!(key in s) || value === undefined) continue;
+      s[key] = Array.isArray(s[key])
+        ? value.split("/").map(Number)
+        : Number(value);
+    }
+  }
+
+  /** Bake the cumulus map the puff style reads, again only when what it is made from has changed. */
+  private bakePuff() {
+    const s = this.settings;
+    const sun = sunToward(s.SUN_AZIMUTH, s.SUN_ELEVATION, this.scratchSun);
+    const flat = Math.hypot(sun.x, sun.z) || 1;
+    const low = Math.min(SEA_LOW_SUN, s.SUN_ELEVATION);
+    const key = `${s.SUN_AZIMUTH},${s.SUN_ELEVATION},${s.SEA_THICKNESS},${s.SEA_GAP},${s.SEA_CAULI},${s.SEA_SCALE},${s.SEA_FLATTEN}`;
+    if (key === this.puffFor) return;
+    this.puffFor = key;
+    const next = seaPuffTexture({
+      sunX: sun.x / flat,
+      sunZ: sun.z / flat,
+      size: quality.profile.seaMap,
+      elevationHigh: s.SUN_ELEVATION,
+      elevationLow: low,
+      thickness: s.SEA_THICKNESS,
+      gap: s.SEA_GAP,
+      cauliflower: s.SEA_CAULI,
+      scale: s.SEA_SCALE,
+      flatten: s.SEA_FLATTEN,
+    });
+    this.material.uniforms.seaPuff.value = next;
+    this.puff?.dispose();
+    this.puff = next;
+  }
+
   /** The sea of clouds' shape, as the numbers compiled into the dome's shader. */
   private seaDefines(): Record<string, string | number> {
     const s = this.settings;
@@ -509,6 +588,22 @@ export class Sky {
       SEA_DETAIL: glsl(s.SEA_DETAIL),
       SEA_SHADOW: glsl(s.SEA_SHADOW),
       SEA_MIST: glsl(s.SEA_MIST),
+      SEA_STYLE: Math.round(s.SEA_STYLE),
+      SEA_NORMAL_SOFT: glsl(s.SEA_NORMAL_SOFT),
+      SEA_AO: glsl(s.SEA_AO),
+      SEA_GAP: glsl(s.SEA_GAP),
+      SEA_FLOOR: glsl(s.SEA_FLOOR),
+      SEA_CREASE: glsl(s.SEA_CREASE),
+      SEA_SKY_CONTRAST: glsl(s.SEA_SKY_CONTRAST),
+      SEA_NORMAL_REACH: glsl(s.SEA_NORMAL_REACH),
+      PUFF_SIZE: glsl(quality.profile.seaMap),
+      SEA_SUN_HIGH: glsl(Math.sin((s.SUN_ELEVATION * Math.PI) / 180)),
+      SEA_SUN_LOW: glsl(
+        Math.sin((Math.min(SEA_LOW_SUN, s.SUN_ELEVATION) * Math.PI) / 180),
+      ),
+      SEA_TINT_END: `vec3(${s.SEA_TINT_END.map(glsl).join(", ")})`,
+      PUFF_TILE: glsl(PUFF_TILE),
+      SEA_CAULI: glsl(s.SEA_CAULI),
       SEA_TINT: `vec3(${s.SEA_TINT.map(glsl).join(", ")})`,
       HORIZON_MIST: glsl(Math.max(0.001, s.HORIZON_MIST)),
       HORIZON_MIST_AMOUNT: glsl(s.HORIZON_MIST_AMOUNT),
@@ -526,6 +621,7 @@ export class Sky {
     this.wisps.dispose();
     this.shafts.dispose();
     this.noise.dispose();
+    this.puff?.dispose();
     this.material.dispose();
     this.dome.geometry.dispose();
   }

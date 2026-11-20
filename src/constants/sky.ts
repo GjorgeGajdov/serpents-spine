@@ -43,7 +43,7 @@ export const SKY_ALTITUDE_KM = 2.2;
 
 /** The sea of clouds: how far below the player its tops are, and how deep the billows go, in metres. */
 export const SEA_DEPTH = 240;
-export const SEA_THICKNESS = 150;
+export const SEA_THICKNESS = 240;
 /** The size of its largest banks and of its billows, in metres. */
 export const SEA_BANK_SIZE = 7000;
 export const SEA_BILLOW_SIZE = 1800;
@@ -61,11 +61,49 @@ export const SEA_HAZE = 5200;
  * are (0 none, 1 full); a veil of haze over it even close by (0 to 1); and a cool tint over its light, colour by
  * colour, so it reads soft and a little blue rather than crisp.
  */
-export const SEA_SOFTNESS = 10;
-export const SEA_DETAIL = 0.8;
+export const SEA_SOFTNESS = 4;
+export const SEA_DETAIL = 1;
 export const SEA_SHADOW = 0.6;
-export const SEA_MIST = 0.2;
-export const SEA_TINT = [0.76, 0.9, 1.32] as const;
+export const SEA_MIST = 0.08;
+export const SEA_TINT = [0.97, 0.97, 1.05] as const;
+/** The same tint at dusk: a little warm, so the sea takes some of the afterglow instead of staying cool beside it. */
+export const SEA_TINT_END = [1.1, 0.94, 0.9] as const;
+/** The low sun's height, in degrees, the baked sea's longer shadows are made for (the start's sun is higher). */
+export const SEA_LOW_SUN = 0.5;
+/**
+ * How the sea is drawn: 3, from a cloud map made and lit once when the game starts (src/sky/seaPuff.ts) with small
+ * cauliflower puffs added on top as it is drawn; or 0, the older sea of smooth billows, lit as it is drawn (kept for
+ * comparison in the dev tools).
+ */
+export const SEA_STYLE = 3;
+/**
+ * The baked sea (SEA_STYLE 3): how much of it is gap between clumps (0 to 1), how much cauliflower detail rides on the
+ * puffs (0 to 1), how small the big puffs are (1 big, 3 small) and how far the big rolling shapes are pressed flat
+ * (0 to 1; high keeps it from looking like hills); how smooth its light is (higher is softer), how bright the creases
+ * are (0 black, 1 as bright as the tops), and how far the deck between puffs is tinted toward the shade (0 to 1).
+ */
+export const SEA_GAP = 0.3;
+export const SEA_CAULI = 1;
+export const SEA_SCALE = 3;
+export const SEA_FLATTEN = 0.9;
+export const SEA_NORMAL_SOFT = 1.1;
+export const SEA_AO = 0.15;
+export const SEA_FLOOR = 0.6;
+/**
+ * How much the small puffs shade themselves (0 to 1): 0 leaves the sea as it is; more darkens their creases and brightens
+ * their tops, so the side turned from the sun, lit by the sky alone, is bumpy instead of smooth. Off by default.
+ */
+export const SEA_CREASE = 0;
+/**
+ * How much the sea's lighting is smoothed with distance, in pixels' worth of sea (the sea was first made at 3): lower keeps the
+ * small puffs shaded farther out, higher blurs them away sooner.
+ */
+export const SEA_NORMAL_REACH = 3;
+/**
+ * How strongly the sky's light follows each small bump (0 to 1): 0 is as the sea was first made, where the bumps on the
+ * side turned from the sun all take almost the same light and read as flat white; more lets them show.
+ */
+export const SEA_SKY_CONTRAST = 0;
 /**
  * The mist along the horizon, where the far clouds stand on the sea: how tall the band is (as the height of a view
  * direction, about radians: 0.03 is under 2 degrees) and how thick it is at the horizon (0 to 1). The towers' feet

@@ -31,6 +31,8 @@ export interface Profile {
   skyStart: number;
   skyEnd: number;
   skyAir: number;
+  /** The edge in pixels of the map the baked sea of clouds is made from (made once when the game starts). */
+  seaMap: number;
   /** How many strips each cloud face is baked in while loading, and while playing: more strips, a thinner piece a frame. */
   bakeStrips: number;
   bakeStripsPlaying: number;
@@ -58,6 +60,7 @@ export const PROFILES: Record<ProfileName, Profile> = {
     skyStart: 1024,
     skyEnd: 1024,
     skyAir: 256,
+    seaMap: 512,
     bakeStrips: 8,
     bakeStripsPlaying: 128,
     airRebakeDegrees: 0.03,
@@ -73,6 +76,7 @@ export const PROFILES: Record<ProfileName, Profile> = {
     skyStart: 768,
     skyEnd: 512,
     skyAir: 256,
+    seaMap: 512,
     bakeStrips: 12,
     bakeStripsPlaying: 96,
     airRebakeDegrees: 0.06,
@@ -88,6 +92,7 @@ export const PROFILES: Record<ProfileName, Profile> = {
     skyStart: 512,
     skyEnd: 256,
     skyAir: 128,
+    seaMap: 256,
     bakeStrips: 16,
     bakeStripsPlaying: 64,
     airRebakeDegrees: 0.1,
@@ -103,6 +108,7 @@ export const PROFILES: Record<ProfileName, Profile> = {
     skyStart: 512,
     skyEnd: 256,
     skyAir: 128,
+    seaMap: 256,
     bakeStrips: 32,
     bakeStripsPlaying: 64,
     airRebakeDegrees: 0.1,

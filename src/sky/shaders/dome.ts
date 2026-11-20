@@ -34,6 +34,8 @@ uniform float seaFine;
 /** The sunlight now over the sunlight the start's clouds were lit by, colour by colour: it dims and reddens them. */
 uniform vec3 startSunScale;
 uniform sampler2D seaNoise;
+/** The baked, lit cumulus map the puff style reads (see seaPuff.ts). */
+uniform sampler2D seaPuff;
 uniform vec3 sunDir;
 /** The bare sunlight (for the disc and its glare). */
 uniform vec3 sunRadiance;
@@ -87,6 +89,20 @@ float layer(vec2 p, float scale, float footprint, int channel) {
 
 /** The height of the billows at p, 0 (the bottom of the slab) to 1 (its top), blurred to no sharper than SEA_SOFTNESS. */
 float seaHeight(vec2 p, float footprint) {
+#if SEA_STYLE == 3
+  footprint = max(footprint, SEA_SOFTNESS);
+  // Blurred a little more with distance than the pixel needs, so far edges do not stair-step.
+  float base = textureLod(seaPuff, (p + wind) / PUFF_TILE, max(0.0, log2(footprint * 1.6 / PUFF_TILE * PUFF_SIZE))).r;
+  // The cauliflower: small domes riding on the baked puffs, only where there is cloud, finer detail on top.
+  vec2 q = p + wind;
+  // The map repeats every PUFF_TILE metres: a slow swell of the cover, on a period that does not divide it, keeps the
+  // same puffs from standing in a row.
+  base *= 0.72 + 0.56 * layer(q, 9300.0, footprint, 0);
+  float cauli = (layer(q, 900.0, footprint, 2) - 0.5) * 0.14 + (layer(q, 320.0, footprint, 2) - 0.5) * 0.07 + (seaFine > 0.5 ? layer(q, 300.0, footprint, 3) - 0.5 : 0.0) * 0.03;
+  // The deck between puffs sits a little above the slab's bottom, so a ray always finds it; the puffs stop short
+  // of the slab's top, so the cauliflower on them is not cut flat.
+  return clamp(0.05 + base * 0.7 + cauli * SEA_DETAIL * (0.35 + 0.65 * smoothstep(0.02, 0.3, base)), 0.03, 1.0);
+#endif
   p += wind;
   footprint = max(footprint, SEA_SOFTNESS);
   float bank = layer(p, SEA_BANK, footprint, 0);
@@ -98,6 +114,33 @@ float seaHeight(vec2 p, float footprint) {
   // The small and fine billowing scaled by SEA_DETAIL, about its middle, so the sea's mean height stays the same.
   float h = cover * 0.42 + billow * 0.5 + ((small - 0.5) * 0.2 + (fine - 0.5) * 0.03) * SEA_DETAIL - 0.055;
   return clamp(h, 0.0, 1.0);
+}
+
+/**
+ * The sea's shadow: how much light the billows between p and the sun let through, 0 (none) to 1. Taps at growing
+ * distances along the sun's ray, each against the sea's height there.
+ */
+float seaShadow(vec3 p, float footprint, float bottom) {
+  float occluded = 0.0;
+  float s = 50.0;
+  for (int i = 0; i < 5; i++) {
+    if (i >= seaShadowTaps) break;
+    vec3 q = p + sunDir * s;
+    float above = (bottom + seaHeight(q.xz, footprint + s * 0.02) * SEA_THICKNESS) - q.y;
+    occluded += max(0.0, above) / SEA_THICKNESS;
+    s *= 2.0;
+  }
+  return exp(-occluded * 5.0 * SEA_SHADOW);
+}
+
+/** The billow's up-direction at p, from a softened copy of the field. */
+vec3 seaNormal(vec2 p, float footprint) {
+  float soft = (footprint * SEA_NORMAL_REACH + SEA_SOFTNESS * 2.0) * SEA_NORMAL_SOFT;
+  float e = max(SEA_SOFTNESS, footprint * SEA_NORMAL_REACH) * SEA_NORMAL_SOFT;
+  float hc = seaHeight(p, soft);
+  float hx = seaHeight(p + vec2(e, 0.0), soft);
+  float hz = seaHeight(p + vec2(0.0, e), soft);
+  return normalize(vec3(-(hx - hc) * SEA_THICKNESS / e, 1.0, -(hz - hc) * SEA_THICKNESS / e));
 }
 
 void main() {
@@ -160,39 +203,56 @@ void main() {
         h = seaHeight(p.xz, footprint);
         // The billow's slope, from a softened copy of the field and over a width that grows with distance, so
         // the light on it stays smooth instead of fizzing at every pixel.
-        float soft = footprint * 3.0 + SEA_SOFTNESS * 2.0;
-        float e = max(SEA_SOFTNESS, footprint * 3.0);
-        float hc = seaHeight(p.xz, soft);
-        float hx = seaHeight(p.xz + vec2(e, 0.0), soft);
-        float hz = seaHeight(p.xz + vec2(0.0, e), soft);
-        vec3 n = normalize(vec3(-(hx - hc) * SEA_THICKNESS / e, 1.0, -(hz - hc) * SEA_THICKNESS / e));
-
+        vec3 n = seaNormal(p.xz, footprint);
         // Shadow: does the sea rise between here and the sun?
-        float occluded = 0.0;
-        float s = 50.0;
-        for (int i = 0; i < 5; i++) {
-          if (i >= seaShadowTaps) break;
-          vec3 q = p + sunDir * s;
-          float above = (bottom + seaHeight(q.xz, footprint + s * 0.02) * SEA_THICKNESS) - q.y;
-          occluded += max(0.0, above) / SEA_THICKNESS;
-          s *= 2.0;
+#if SEA_STYLE == 3
+        // Lit once, in the baked map: the sun on the slope and its shadow, and how open to the sky.
+        vec4 baked = textureLod(seaPuff, (p.xz + wind) / PUFF_TILE, max(0.0, log2(max(footprint, SEA_SOFTNESS) * 1.6 / PUFF_TILE * PUFF_SIZE)));
+        // The sun's shadow: the start's, shortening to the long low-sun one as the sun sinks.
+        float lowSun = clamp((SEA_SUN_HIGH - sunDir.y) / (SEA_SUN_HIGH - SEA_SUN_LOW + 1e-5), 0.0, 1.0);
+        float shadow = mix(baked.a, baked.g, lowSun);
+        float mu = dot(dir, sunDir);
+        float rim = pow(1.0 - clamp(dot(n, -dir), 0.0, 1.0), 3.0) * 0.5;
+        // The sky's light by how far each bump faces up: gentle (as the sea was made) or steeper, so the bumps show in the
+        // flat white of the side the sun does not reach.
+        float upward = mix(n.y * 0.5 + 0.5, smoothstep(0.72, 1.0, n.y), SEA_SKY_CONTRAST);
+        vec3 ambient = mix(shadeLight, skyLight, upward) * mix(SEA_AO, 1.0, baked.b);
+        if (SEA_CREASE > 0.0) {
+          // Optional: small puffs darken in their own creases and brighten on their tops against a wider blur of the
+          // same sea, so the side turned from the sun (lit by the sky alone) is bumpy, not a smooth pale plain.
+          float wide = seaHeight(p.xz, footprint * 8.0 + 60.0);
+          float crease = clamp(0.8 + (h - wide) * SEA_THICKNESS / 30.0, 0.5, 1.2);
+          ambient *= mix(1.0, crease, SEA_CREASE);
         }
-        float shadow = exp(-occluded * 5.0 * SEA_SHADOW);
+        float wrap = clamp((dot(n, sunDir) + 0.12) / 1.12, 0.0, 1.0);
+        sea = sunLight * (wrap * 1.6 + rim * phaseHG(mu, 0.55) * 3.0) * shadow + ambient;
+#else
+        float shadow = seaShadow(p, footprint, bottom);
 
         float wrap = clamp((dot(n, sunDir) + 0.12) / 1.12, 0.0, 1.0);
         float mu = dot(dir, sunDir);
         // Light through the thin edges of billows when looking toward the sun.
         float rim = pow(1.0 - clamp(dot(n, -dir), 0.0, 1.0), 3.0) * 0.5;
-        vec3 ambient = mix(shadeLight, skyLight, n.y * 0.5 + 0.5) * mix(0.45, 1.0, h);
+        vec3 ambient = mix(shadeLight, skyLight, n.y * 0.5 + 0.5) * mix(SEA_AO, 1.0, h);
         sea = sunLight * (wrap * 1.6 + rim * phaseHG(mu, 0.55) * 3.0) * shadow + ambient;
+#endif
         // Deep in the valleys the cloud is dim and blue.
-        sea = mix(sea, shadeLight, (1.0 - h) * 0.2);
+#if SEA_STYLE == 3
+        // The deck between the puffs: a deep blue-grey, not a pale plain.
+        sea = mix(sea, shadeLight * 1.6, (1.0 - smoothstep(0.0, 0.38, h)) * SEA_FLOOR);
+#else
+        sea = mix(sea, shadeLight, (1.0 - h) * SEA_FLOOR);
+#endif
       } else {
         // A gap in the sea: soft blue depths below.
         t = t1;
         sea = mix(shadeLight, skyLight, 0.5);
       }
+#if SEA_STYLE == 3
+      sea *= mix(SEA_TINT, SEA_TINT_END, cloudBlend);
+#else
       sea *= SEA_TINT;
+#endif
 
       // Haze: far billows fade into the baked air (sampled no lower than the horizon's band).
       vec3 hazeDir = normalize(vec3(dir.x, max(dir.y, -0.03), dir.z));

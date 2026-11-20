@@ -1,5 +1,6 @@
 import GUI from "three/examples/jsm/libs/lil-gui.module.min.js";
 import { FOLDERS } from "./controls";
+import { SEA_LOOKS, type SeaLook } from "./seaLooks";
 import type { DevTarget, Group, Settings } from "./types";
 
 /** Where the tuned values are kept between reloads, in this browser only. */
@@ -9,6 +10,8 @@ interface Stored {
   /** Only the settings that differ from the code's constants. */
   values: Partial<Record<Group, Settings>>;
   open: boolean;
+  /** The sea look last clicked (see seaLooks.ts). */
+  look?: string;
 }
 
 const GROUPS: Group[] = ["game", "run", "head", "hands", "serpent", "sky"];
@@ -64,6 +67,8 @@ export class DevTools {
     triangles: 0,
     quality: "",
   };
+  private seaLook = { name: SEA_LOOKS[0].name };
+  private lookButtons = new Map<string, { $button: HTMLButtonElement }>();
   private frames = 0;
   private since = 0;
 
@@ -81,6 +86,8 @@ export class DevTools {
       sky: copy(target.settings.sky),
     };
     const stored = this.load();
+    if (stored?.look && SEA_LOOKS.some((l) => l.name === stored.look))
+      this.seaLook.name = stored.look;
     for (const group of GROUPS) target.apply(group);
     if (stored) setTimeout(() => this.save());
 
@@ -97,6 +104,7 @@ export class DevTools {
     this.gui.add(this.actions, "copy").name("Copy changed values");
     this.gui.add(this.actions, "reset").name("Reset all");
     this.gui.add(this.actions, "close").name("Close (reload to bring back)");
+    this.buildLooks();
     this.buildTime();
     this.buildFolders();
 
@@ -125,6 +133,46 @@ export class DevTools {
       this.since = now;
     }
     info.reset();
+  }
+
+  /** The sea of clouds' looks: one button each (see seaLooks.ts). */
+  private buildLooks() {
+    const folder = this.gui.addFolder("Sea looks (click one)");
+    for (const look of SEA_LOOKS) {
+      const button = folder
+        .add({ pick: () => this.pickLook(look) }, "pick")
+        .name(look.name);
+      this.lookButtons.set(look.name, button);
+    }
+    this.markLook();
+  }
+
+  /** Highlight the button of the look that is showing. */
+  private markLook() {
+    for (const [name, button] of this.lookButtons) {
+      const on = name === this.seaLook.name;
+      button.$button.style.background = on ? "#2f8f6b" : "";
+      button.$button.style.color = on ? "#fff" : "";
+      button.$button.style.fontWeight = on ? "700" : "";
+    }
+  }
+
+  /** Put the sea back to the game's values, then apply a look over it. */
+  private pickLook(look: SeaLook) {
+    const sky = this.target.settings.sky;
+    const keys = FOLDERS.filter((f) => f.title === "Sea of clouds").flatMap(
+      (f) => f.controls.map((c) => c.key),
+    );
+    const own: Settings = {};
+    for (const key of keys) own[key] = this.defaults.sky[key];
+    this.assign(sky, own);
+    this.assign(sky, look.settings);
+    this.target.apply("sky");
+    for (const c of this.gui.controllersRecursive()) c.updateDisplay();
+    this.seaLook.name = look.name;
+    this.markLook();
+    console.info(`Sea look: ${look.name}. ${look.note}`);
+    this.save();
   }
 
   private buildTime() {
@@ -201,6 +249,8 @@ export class DevTools {
       this.assign(this.target.settings[group], this.defaults[group]);
     for (const group of GROUPS) this.target.apply(group);
     for (const c of this.gui.controllersRecursive()) c.updateDisplay();
+    this.seaLook.name = SEA_LOOKS[0].name;
+    this.markLook();
     this.save();
   }
 
@@ -303,6 +353,7 @@ export class DevTools {
     const stored: Stored = {
       values,
       open: !this.gui._closed,
+      look: this.seaLook.name,
     };
     try {
       localStorage.setItem(STORE, JSON.stringify(stored));
