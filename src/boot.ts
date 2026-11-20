@@ -1,10 +1,15 @@
 import { BOOT_FADE_MS, BOOT_MIN_SHOWN_MS, BOOT_WEIGHTS } from "./constants";
+import { cursors } from "./cursor";
 
 /**
  * The loading screen is plain HTML in index.html, so it is on screen before any script runs. The game moves its
  * bar forward as real steps finish and hides it when the first frame of the run is ready.
  */
 const started = performance.now();
+
+// The game's own cursor over the loading screen too (until the script runs, the browser's arrow shows).
+const screen = document.getElementById("boot");
+if (screen) screen.style.cursor = cursors.default;
 
 type Stage = keyof typeof BOOT_WEIGHTS;
 
