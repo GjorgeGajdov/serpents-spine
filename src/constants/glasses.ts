@@ -8,8 +8,6 @@
 export const GLASSES_FILE = "models/glasses.glb";
 /** The key that puts the sunglasses on and takes them off. */
 export const GLASSES_KEY = "g";
-/** Where the player's choice is kept in the browser, so they are on again next visit. */
-export const GLASSES_STORAGE = "serpents-spine.glasses";
 
 /** How long the arm takes to put the glasses on, and to take them off, in seconds. */
 /** At the head, how long after the arrival begins (the runner slowing) the glasses come off by themselves, in seconds: about when the runner is walking. */

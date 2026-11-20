@@ -34,7 +34,6 @@ import {
   GLASSES_KEY,
   GLASSES_OFF_DELAY,
   GLASSES_PUT_ON,
-  GLASSES_STORAGE,
   GLASSES_SWISH_VOLUME,
   GLASSES_TAKE_OFF,
   HEAD_FETCH_AT,
@@ -113,15 +112,6 @@ const lookDir = new Vector3();
 function readMuted(): boolean {
   try {
     return localStorage.getItem(MUTE_STORAGE) === "1";
-  } catch {
-    return false;
-  }
-}
-
-/** Whether the player had the sunglasses on at the end of an earlier visit. */
-function readGlasses(): boolean {
-  try {
-    return localStorage.getItem(GLASSES_STORAGE) === "1";
   } catch {
     return false;
   }
@@ -246,7 +236,7 @@ export class Game {
   private clock = 0;
   /** The sunglasses: on or off, the right arm's animation, and how dark the shade is (see Glasses). */
   private glasses = new Glasses((cue) => this.glassesCue(cue));
-  /** Whether the player wants the sunglasses on (their choice, kept in the browser): the head takes them off, not this. */
+  /** Whether the player wants the sunglasses on (their choice, kept until the page is reloaded): the head takes them off, not this. */
   private wantGlasses = false;
   private shownGlasses = false;
   /** Seconds since the arrival at the head began (0 before it), for when the glasses come off. */
@@ -313,7 +303,6 @@ export class Game {
       this.onPointerMove,
     );
     this.setMuted(readMuted());
-    this.wantGlasses = readGlasses();
     this.glasses.snap(this.wantGlasses);
     this.shownGlasses = this.wantGlasses;
     this.hud.setGlasses(this.wantGlasses);
@@ -810,11 +799,6 @@ export class Game {
     const to = !this.wantGlasses;
     this.glasses.start(to);
     this.wantGlasses = to;
-    try {
-      localStorage.setItem(GLASSES_STORAGE, to ? "1" : "0");
-    } catch {
-      // Storage can be blocked (a private window): the choice just lasts for this visit.
-    }
   }
 
   /** The right arm is free for the sunglasses: always but in a crash (a blow), and when the run is over. */
