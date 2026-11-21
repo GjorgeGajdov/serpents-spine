@@ -4,8 +4,9 @@
  * Two things decide it:
  * - The device's PROFILE (phone, tablet, desktop, or low for a software renderer), chosen once at the start. It sets what
  *   cannot change while the game runs: edge smoothing, the sky's baked sizes, texture sharpness, how many wisps.
- * - The LEVEL (3 the full picture, down to 0 the lightest), which starts at the profile's level and steps down on its
- *   own if the frame rate is too low. It sets only what can change at once: how many pixels are drawn, how many steps
+ * - The LEVEL (3 the full picture, down to 0 the lightest), which starts at the profile's level, steps down on its own if
+ *   the frame rate is too low, and (up to the profile's `ceiling`) climbs when the frames have room to spare: a phone starts
+ *   at its lightest and may climb one level. It sets only what can change at once: how many pixels are drawn, how many steps
  *   the sea of clouds is marched in, the sun's shafts, how far ahead the body is drawn.
  *
  * Nothing here changes how the game plays, only how much of it is drawn.
@@ -16,8 +17,13 @@ export type ProfileName = "desktop" | "tablet" | "phone" | "low";
 
 /** What is fixed for a device when the game starts. */
 export interface Profile {
-  /** The level the game starts at. */
+  /** The level the game starts at (and the highest a return visit starts at). */
   level: number;
+  /**
+   * The highest level the frame-rate watcher may climb to by itself once play is steady (see Governor). Never below `level`.
+   * A phone starts at its lightest and climbs only as far as this, if its frames have room to spare.
+   */
+  ceiling: number;
   /**
    * How slow a frame may be (the median, in milliseconds) before the level goes down one: behind the loading screen
    * (`calibrateMs`) and while playing (`governMs`). A desktop is forgiving (a fast machine at a big resolution can sit
@@ -56,6 +62,7 @@ export const PROFILES: Record<ProfileName, Profile> = {
   // The full picture: the game as designed.
   desktop: {
     level: 3,
+    ceiling: 3,
     calibrateMs: 30,
     governMs: 34,
     antialias: true,
@@ -73,6 +80,7 @@ export const PROFILES: Record<ProfileName, Profile> = {
   },
   tablet: {
     level: 2,
+    ceiling: 2,
     calibrateMs: 19.5,
     governMs: 22,
     antialias: true,
@@ -90,6 +98,7 @@ export const PROFILES: Record<ProfileName, Profile> = {
   },
   phone: {
     level: 0,
+    ceiling: 1,
     calibrateMs: 18.5,
     governMs: 21,
     antialias: false,
@@ -107,6 +116,7 @@ export const PROFILES: Record<ProfileName, Profile> = {
   },
   low: {
     level: 0,
+    ceiling: 0,
     calibrateMs: 40,
     governMs: 40,
     antialias: false,

@@ -96,7 +96,7 @@ export function decideQuality(): Quality {
     (saved === null ? profile.level : Math.min(profile.level, saved.level));
   // A recent result, or a forced level, means no calibration; otherwise the loading screen measures.
   const calibrated = forced !== null || (saved?.fresh ?? false);
-  const ceiling = forced ?? profile.level;
+  const ceiling = forced ?? profile.ceiling;
   return {
     name,
     profile,
