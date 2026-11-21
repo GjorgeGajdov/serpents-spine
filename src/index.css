@@ -7,6 +7,27 @@ body {
   background: #0b0a12;
 }
 
+/* A touch screen whose browser stays upright: the page is drawn a quarter turn, so turning the phone puts it right way up
+   (src/rotate.ts sets the class and the two sizes). Fixed layers inside it fill it, not the screen. */
+html.turned body,
+html.turned-back body {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: var(--screen-h);
+  height: var(--screen-w);
+  transform-origin: 0 0;
+}
+
+html.turned body {
+  transform: translateX(var(--screen-w)) rotate(90deg);
+}
+
+/* The other way round, for a phone turned clockwise. */
+html.turned-back body {
+  transform: translateY(var(--screen-h)) rotate(-90deg);
+}
+
 /* Fixed to the edges of the screen, not sized from the page's height: on a phone that height can be stale just after the
    device turns, or while the browser's bars come and go. */
 #root {

@@ -8,6 +8,7 @@ import {
   TOUCH_SWIPE_TIME,
   TOUCH_TAP_TIME,
 } from "../constants";
+import { onPage, turnedWay } from "../rotate";
 import type { Input } from "./Input";
 
 /** What the touch screen tells the game beyond the moves: a tap (to carry on). */
@@ -127,15 +128,12 @@ export class Touch {
     const now = performance.now();
     const width = this.surface.clientWidth;
     for (const t of Array.from(e.changedTouches)) {
+      const { x, y } = onPage(t);
       const side =
-        t.clientX < width * TOUCH_EDGE
-          ? -1
-          : t.clientX > width * (1 - TOUCH_EDGE)
-            ? 1
-            : 0;
+        x < width * TOUCH_EDGE ? -1 : x > width * (1 - TOUCH_EDGE) ? 1 : 0;
       this.fingers.set(t.identifier, {
-        x: t.clientX,
-        y: t.clientY,
+        x,
+        y,
         at: now,
         swiped: false,
         edge: this.tiltBalances ? 0 : side,
@@ -149,8 +147,9 @@ export class Touch {
     for (const t of Array.from(e.changedTouches)) {
       const f = this.fingers.get(t.identifier);
       if (!f || f.swiped || now - f.at > TOUCH_SWIPE_TIME) continue;
-      const dy = t.clientY - f.y;
-      const dx = t.clientX - f.x;
+      const here = onPage(t);
+      const dy = here.y - f.y;
+      const dx = here.x - f.x;
       if (Math.abs(dy) < TOUCH_SWIPE || Math.abs(dy) < Math.abs(dx)) continue;
       f.swiped = true;
       // Up jumps, down slides: pressed for a moment, as a tap of the key would be.
@@ -170,7 +169,8 @@ export class Touch {
       const f = this.fingers.get(t.identifier);
       this.fingers.delete(t.identifier);
       if (!f || f.swiped || now - f.at > TOUCH_TAP_TIME) continue;
-      if (Math.hypot(t.clientX - f.x, t.clientY - f.y) < TOUCH_SWIPE / 2)
+      const here = onPage(t);
+      if (Math.hypot(here.x - f.x, here.y - f.y) < TOUCH_SWIPE / 2)
         tapped = true;
     }
     // A quick tap, once every finger is up: carry on.
@@ -182,10 +182,16 @@ export class Touch {
     this.tilting = true;
     // Held sideways, tilting the left or right end down turns the device about its own long axis, which it reports
     // as beta; which way is "right" depends on which way round it is held.
+    // A page turned by rotate.ts is held as if the browser had turned anticlockwise, whatever it reports.
+    const way = turnedWay();
     const angle =
-      screen.orientation?.angle ??
-      (window as Window & { orientation?: number }).orientation ??
-      90;
+      way === 1
+        ? 90
+        : way === -1
+          ? 270
+          : (screen.orientation?.angle ??
+            (window as Window & { orientation?: number }).orientation ??
+            90);
     const side =
       angle === 90
         ? e.beta

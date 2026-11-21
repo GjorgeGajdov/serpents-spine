@@ -230,7 +230,7 @@ export class Game {
   private choosing = false;
   /** Whether the balance hint shows the tilt (see the frame). */
   private shownTilt = true;
-  /** The touch screen's gestures, and whether it is held upright (the game is played sideways). */
+  /** The touch screen's gestures, and whether the game is asking to be turned sideways (and so waits). */
   private touch: Touch | null = null;
   private upright = false;
   private unwatchRotation: (() => void) | null = null;
@@ -324,9 +324,10 @@ export class Game {
           else if (this.paused && !this.upright) this.setPaused(false);
         },
       });
-      // Held upright, the game asks to be turned, and waits.
-      this.unwatchRotation = watchRotation((upright) => {
-        this.upright = upright;
+      // Held upright, the game asks to be turned, and waits (unless the page has turned itself sideways, see rotate.ts).
+      this.unwatchRotation = watchRotation((asking) => {
+        this.upright = asking;
+        this.onResize();
       });
     }
     window.addEventListener("resize", this.onResize);
@@ -621,7 +622,7 @@ export class Game {
       )
         this.resizePending = true;
     }
-    // A touch screen held upright waits, paused, until it is turned sideways and tapped.
+    // A touch screen asking to be turned waits, paused, until it is turned sideways and tapped.
     if ((this.upright || this.choosing) && playing && !this.paused)
       this.setPaused(true);
     this.touch?.update(now);

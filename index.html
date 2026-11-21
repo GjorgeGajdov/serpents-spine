@@ -242,6 +242,58 @@
           opacity: 1;
         }
       }
+      /* The offer to turn the game itself (src/rotate.ts): it comes with the line above, a few seconds in. */
+      #rotate #rotate-go {
+        margin-top: -8px;
+        padding: 12px 22px;
+        font: inherit;
+        font-size: 14px;
+        font-weight: 600;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: #ecd9b0;
+        background: rgba(126, 230, 189, 0.08);
+        border: 1px solid rgba(126, 230, 189, 0.55);
+        border-radius: 12px;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+        opacity: 0;
+        animation: reveal 0.9s ease 5s forwards;
+      }
+      #rotate #rotate-go:active {
+        background: rgba(126, 230, 189, 0.22);
+        border-color: #7ee6bd;
+      }
+      /* After the page has turned itself: a way to turn it the other way, for a few seconds. */
+      #flip {
+        display: none;
+        position: fixed;
+        z-index: 25;
+        left: 50%;
+        bottom: 14px;
+        transform: translateX(-50%);
+        padding: 8px 16px;
+        font-family: "Chakra Petch", "Segoe UI", system-ui, sans-serif;
+        font-size: 12px;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: #ecd9b0;
+        background: rgba(11, 10, 18, 0.72);
+        border: 1px solid rgba(126, 230, 189, 0.55);
+        border-radius: 10px;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+        animation: flip-away 0.7s ease 9s forwards;
+      }
+      #flip.on {
+        display: block;
+      }
+      @keyframes flip-away {
+        to {
+          opacity: 0;
+          visibility: hidden;
+        }
+      }
       /* How to balance: shown on a touch screen once the game has loaded (src/chooseControls.ts). */
       #choose {
         position: fixed;
@@ -487,7 +539,9 @@
       </svg>
       <p id="rotate-text"></p>
       <p id="rotate-lock"></p>
+      <button id="rotate-go" type="button"></button>
     </div>
+    <button id="flip" type="button"></button>
     <!-- How to balance, asked of a touch screen once the game has loaded. Its words come from the game's text
          (src/chooseControls.ts). -->
     <div id="failed" role="alert">
