@@ -25,7 +25,10 @@ import { MUTE_BOX, MUTE_HIT, paintMute } from "./art/mute";
 import {
   CARD_BOX,
   CARD_SMALLEST_TEXT,
+  CONTINUE_HIT,
   LINK_HIT,
+  LINK_HIT_LOW,
+  START_HIT,
   paintFell,
   paintLink,
   paintPause,
@@ -116,6 +119,8 @@ export class Hud {
   private knocked = false;
   /** The run ended at the head (the card says thanks). */
   private ended = false;
+  /** The card after a fall also offers a start from the tail, and so its link is lower (see CONTINUE_AFTER). */
+  private second = false;
   private needle = new Needle();
 
   private shownSpeed = -1;
@@ -275,7 +280,15 @@ export class Hud {
           DESIGN_W / 2,
           DESIGN_H / 2,
           (c) =>
-            paintFell(c, texts, this.reached, touch, this.knocked, this.ended),
+            paintFell(
+              c,
+              texts,
+              this.reached,
+              touch,
+              this.knocked,
+              this.ended,
+              this.second,
+            ),
         ),
         0,
       ),
@@ -289,7 +302,7 @@ export class Hud {
           () => this.cardS,
           DESIGN_W / 2,
           DESIGN_H / 2,
-          (c) => paintLink(c, texts.link, true),
+          (c) => paintLink(c, texts.link, true, this.second),
         ),
         1,
       ),
@@ -444,12 +457,25 @@ export class Hud {
   }
 
   /** Show the card after a fall (with how far the player got, 0 to 1), or hide it. */
-  setFell(show: boolean, reached = 0, knocked = false, ended = false) {
+  setFell(
+    show: boolean,
+    reached = 0,
+    knocked = false,
+    ended = false,
+    second = false,
+  ) {
     if (show) {
       this.reached = Math.round(reached * 100);
       this.knocked = knocked;
       this.ended = ended;
+      this.second = second && !ended;
       this.fellCard.repaint();
+      this.linkLit.repaint();
+    } else if (this.second) {
+      // The link goes back where the other card has it.
+      this.second = false;
+      this.fellCard.repaint();
+      this.linkLit.repaint();
     }
     this.fellCard.mesh.visible = show;
   }
@@ -489,9 +515,39 @@ export class Hud {
     if (!this.visible) return false;
     if (!this.pauseCard.mesh.visible && !this.fellCard.mesh.visible)
       return false;
+    const low = this.second && this.fellCard.mesh.visible;
     return this.inside(
       "centre",
-      growAbout(LINK_HIT, this.cardS, DESIGN_W / 2, DESIGN_H / 2),
+      growAbout(
+        low ? LINK_HIT_LOW : LINK_HIT,
+        this.cardS,
+        DESIGN_W / 2,
+        DESIGN_H / 2,
+      ),
+      x,
+      y,
+    );
+  }
+
+  /** Whether a point of the screen (CSS pixels from its top-left corner) is on "Continue from here" of the card after a fall. */
+  overContinue(x: number, y: number): boolean {
+    if (!this.visible || !this.second || !this.fellCard.mesh.visible)
+      return false;
+    return this.inside(
+      "centre",
+      growAbout(CONTINUE_HIT, this.cardS, DESIGN_W / 2, DESIGN_H / 2),
+      x,
+      y,
+    );
+  }
+
+  /** Whether a point of the screen (CSS pixels from its top-left corner) is on "From the start" of the card after a fall. */
+  overStart(x: number, y: number): boolean {
+    if (!this.visible || !this.second || !this.fellCard.mesh.visible)
+      return false;
+    return this.inside(
+      "centre",
+      growAbout(START_HIT, this.cardS, DESIGN_W / 2, DESIGN_H / 2),
       x,
       y,
     );

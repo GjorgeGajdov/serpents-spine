@@ -33,7 +33,10 @@ Setup, scripts and the map of the code are in [README.md](README.md).
 - **Two small cards, nothing more** (decided 2026-11-18, replacing a bare pause): Esc pauses (so does leaving the
   window), Esc or Enter carries on, and the world freezes and dims under the card. After a fall or a crash the screen
   goes black and a card waits for the player ("Try again": Enter or Space, or a tap; the run does not restart by
-  itself). Both cards have the same layout and an "Open source" link (`REPO_URL`, `constants/pause.ts`). The cursor
+  itself). After 5 falls or crashes in a visit (`CONTINUE_AFTER`, cleared by reaching the head) the card offers a second
+  choice, decided 2026-11-21 for players who struggle: two buttons replace the one move, on every device: "Continue from here" (Enter, Space, or the button) runs
+  on from a run-up before where the run ended, never in a gap (`Runner.countFall`); "From the start" (R, or its button)
+  goes back to the tail. A tap beside the buttons does nothing. It is offered on every fall after the fifth. Both cards have the same layout and an "Open source" link (`REPO_URL`, `constants/pause.ts`). The cursor
   is hidden while playing and shown only on a card, as the game's own pointer with a hover state (`src/cursor.ts`).
 - **Sunglasses (built 2026-11-18, on touch screens too):** **G**, or the round gold-ringed button above the sound button (a tap on touch, where there is no key), puts them on
   or takes them off with the **right hand** (`game/Glasses.ts` is the state, `Hands.ts` draws the arm along a path of keys in

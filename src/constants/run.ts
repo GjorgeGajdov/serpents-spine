@@ -51,6 +51,19 @@ export const ASSIST_MAX = 0.5;
 export const ASSIST_PROGRESS = 0.02;
 
 /**
+ * Carrying on from where the run ended. After CONTINUE_AFTER falls or crashes (counted over the visit, cleared by
+ * reaching the head or reloading) the card after a fall offers "Continue from here" as well as a start from the tail,
+ * and keeps offering it. The run then starts again CONTINUE_RUN_UP metres before where it ended, but no sooner than
+ * CONTINUE_CLEAR metres past the last obstacle the player had cleared (so it never starts in a gap, and the way back to
+ * the one that stopped them is not empty of a run-up). Metres from the tail.
+ */
+export const CONTINUE_AFTER = 5;
+export const CONTINUE_RUN_UP = 40;
+export const CONTINUE_CLEAR = 8;
+/** An obstacle must have been left this far behind (metres) to count as cleared. */
+export const CONTINUE_BEHIND = 15;
+
+/**
  * Balance (see game/Balance.ts). It is -1 to 1 across the dial; at either end the player falls off. All of these
  * are scaled by speed: at an easy run as given, gentler when slow, much harder flat out (by speed / SPEED_RUN to
  * the power BALANCE_SPEED_POWER).

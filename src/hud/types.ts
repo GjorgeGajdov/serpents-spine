@@ -31,6 +31,9 @@ export interface HudTexts {
   knocked: string;
   reached: string;
   retry: string;
+  /** After enough falls, the card offers to carry on from where the run ended (the move's name), and a start from the tail. */
+  carryOn: string;
+  fromStart: string;
   /** The card at the end of the game, after the quake: its title, a line under it, and the move's name. */
   thanks: string;
   endInfo: string;

@@ -19,14 +19,26 @@ const TITLE_Y = CY - 12;
 const INFO_Y = CY + 18;
 const KEYS_Y = CY + 50;
 const LINK_Y = CY + 100;
+/** The card after enough falls has two buttons, one under the other, in place of the keys' row: the link is that much lower. */
+const START_Y = KEYS_Y + 38;
+const LOW = 52;
 
 /** The size of the card's smallest lettering (the link and the move's name), in design pixels. */
 export const CARD_SMALLEST_TEXT = 12;
 
 /** The area the card's layer covers. */
-export const CARD_BOX: Box = [CX - 420, CY - 130, CX + 420, CY + 150];
+export const CARD_BOX: Box = [CX - 420, CY - 130, CX + 420, CY + 190];
 /** The area a click on the link counts in: a little larger than the words. */
 export const LINK_HIT: Box = [CX - 115, LINK_Y - 24, CX + 115, LINK_Y + 12];
+/** The same with the second choice showing (the link is lower), and the area a click on that choice counts in. */
+export const LINK_HIT_LOW: Box = [
+  LINK_HIT[0],
+  LINK_HIT[1] + LOW,
+  LINK_HIT[2],
+  LINK_HIT[3] + LOW,
+];
+export const CONTINUE_HIT: Box = [CX - 170, KEYS_Y - 19, CX + 170, KEYS_Y + 19];
+export const START_HIT: Box = [CX - 170, START_Y - 19, CX + 170, START_Y + 19];
 
 /** The widths of the key caps the card can show. */
 const CAP_WIDTH: Record<string, number> = { ESC: 34, ENTER: 50 };
@@ -61,7 +73,8 @@ const MARK = new Path2D(GITHUB_MARK);
  * The link: a small button like the key caps (dark, a fine gold ring), the GitHub mark in jade and "Source code" beside
  * it. `lit` is the same button glowing jade, for while the pointer is over it (a layer of its own, shown then).
  */
-export function paintLink(ctx: Ctx, label: string, lit = false) {
+export function paintLink(ctx: Ctx, label: string, lit = false, low = false) {
+  const linkY = LINK_Y + (low ? LOW : 0);
   const word = label.toUpperCase();
   const style = { size: CARD_SMALLEST_TEXT, weight: 500, spacing: 2.2 };
   ctx.save();
@@ -72,7 +85,7 @@ export function paintLink(ctx: Ctx, label: string, lit = false) {
   const w = 16 + icon + 10 + textW + 18;
   const h = 32;
   const x0 = CX - w / 2;
-  const y0 = LINK_Y - h / 2 - 4;
+  const y0 = linkY - h / 2 - 4;
   const k = scaleOf(ctx);
   ctx.beginPath();
   ctx.roundRect(x0, y0, w, h, 5);
@@ -91,19 +104,69 @@ export function paintLink(ctx: Ctx, label: string, lit = false) {
   }
   // The mark: drawn from its own 16-unit grid, scaled to the icon's size.
   ctx.save();
-  ctx.translate(x0 + 16, LINK_Y - 4 - icon / 2);
+  ctx.translate(x0 + 16, linkY - 4 - icon / 2);
   ctx.scale(icon / 16, icon / 16);
   ctx.fillStyle = lit ? "rgb(230,255,244)" : `rgb(${JADE})`;
   ctx.fill(MARK);
   ctx.restore();
-  text(ctx, word, x0 + 16 + icon + 10, LINK_Y + 0.3, {
+  text(ctx, word, x0 + 16 + icon + 10, linkY + 0.3, {
     ...style,
     color: "rgba(255,255,255,0.92)",
   });
 }
 
-/** Paints a card; on a touch screen (`touch`) it shows a tap where the keys would be. */
-function paintCard(ctx: Ctx, tx: HudTexts, card: Card, touch: boolean) {
+/**
+ * The two buttons of the card after enough falls, one under the other: "Continue from here" (the main one, in jade; Enter) and
+ * "From the start" (R). On a screen with a keyboard each carries its key's cap; on a touch screen they are only buttons.
+ */
+function paintChoices(ctx: Ctx, tx: HudTexts, touch: boolean) {
+  const style = { size: CARD_SMALLEST_TEXT, weight: 500, spacing: 2 };
+  const choices = [
+    { label: tx.carryOn, key: "ENTER", y: KEYS_Y, main: true },
+    { label: tx.fromStart, key: "R", y: START_Y, main: false },
+  ];
+  // Each one's cap and words are centred in it; both buttons are as wide as the longer.
+  ctx.save();
+  setFont(ctx, style);
+  const sizes = choices.map((c) => {
+    const word = ctx.measureText(c.label.toUpperCase()).width - style.spacing;
+    const cap = touch ? 0 : (CAP_WIDTH[c.key] ?? 34) + 10;
+    return { word, cap };
+  });
+  ctx.restore();
+  const w = 40 + Math.max(...sizes.map((z) => z.cap + z.word));
+  const h = 28;
+  const x0 = CX - w / 2;
+  choices.forEach((c, i) => {
+    const { word, cap } = sizes[i];
+    ctx.beginPath();
+    ctx.roundRect(x0, c.y - h / 2, w, h, 5);
+    ctx.fillStyle = c.main ? `rgba(${JADE},0.14)` : "rgba(10,10,18,0.5)";
+    ctx.fill();
+    hair(ctx, c.main ? `rgba(${JADE},0.85)` : `rgba(${GOLD},0.6)`, 1.2);
+    const x = CX - (cap + word) / 2;
+    if (!touch) {
+      const capW = CAP_WIDTH[c.key] ?? 34;
+      paintCap(ctx, c.key, x + capW / 2, c.y, capW);
+    }
+    text(ctx, c.label.toUpperCase(), x + cap, c.y + 4.3, {
+      ...style,
+      color: c.main ? "rgba(255,255,255,0.95)" : "rgba(255,255,255,0.8)",
+    });
+  });
+}
+
+/**
+ * Paints a card; on a touch screen (`touch`) it shows a tap where the keys would be. With `second` (the card after enough
+ * falls) the keys' row is replaced by two buttons (see paintChoices) and the link is moved down.
+ */
+function paintCard(
+  ctx: Ctx,
+  tx: HudTexts,
+  card: Card,
+  touch: boolean,
+  second = false,
+) {
   // The shade: a wide, soft oval, darkest in the middle.
   ctx.save();
   ctx.translate(CX, CY + 22);
@@ -140,7 +203,20 @@ function paintCard(ctx: Ctx, tx: HudTexts, card: Card, touch: boolean) {
     });
   }
 
-  // The keys and the move's name, centred as one row.
+  if (second) paintChoices(ctx, tx, touch);
+  else paintMove(ctx, card, touch);
+
+  // A fine line sets the link apart from the card's own move.
+  const lineY = LINK_Y - 36 + (second ? LOW : 0);
+  ctx.beginPath();
+  ctx.moveTo(CX - 70, lineY);
+  ctx.lineTo(CX + 70, lineY);
+  hair(ctx, `rgba(${GOLD},0.22)`, 1);
+  paintLink(ctx, tx.link, false, second);
+}
+
+/** The keys that carry on and the move's name, centred as one row (on a touch screen, a tap in place of the keys). */
+function paintMove(ctx: Ctx, card: Card, touch: boolean) {
   const name = { size: CARD_SMALLEST_TEXT, weight: 500, spacing: 1.6 };
   const action = card.action.toUpperCase();
   ctx.save();
@@ -168,13 +244,6 @@ function paintCard(ctx: Ctx, tx: HudTexts, card: Card, touch: boolean) {
     ...name,
     color: "rgba(255,255,255,0.92)",
   });
-
-  // A fine line sets the link apart from the card's own move.
-  ctx.beginPath();
-  ctx.moveTo(CX - 70, LINK_Y - 36);
-  ctx.lineTo(CX + 70, LINK_Y - 36);
-  hair(ctx, `rgba(${GOLD},0.22)`, 1);
-  paintLink(ctx, tx.link);
 }
 
 /**
@@ -207,6 +276,7 @@ export function paintFell(
   touch = false,
   knocked = false,
   ended = false,
+  second = false,
 ) {
   paintCard(
     ctx,
@@ -222,8 +292,9 @@ export function paintFell(
           title: knocked ? tx.knocked : tx.fell,
           info: tx.reached.replace("{n}", String(reached)),
           keys: ["ENTER"],
-          action: tx.retry,
+          action: second ? tx.carryOn : tx.retry,
         },
     touch,
+    second && !ended,
   );
 }

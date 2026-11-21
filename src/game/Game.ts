@@ -29,6 +29,7 @@ import {
   FOOTSTEP_PITCH_SPREAD,
   FOOTSTEP_VOLUME,
   FOOTSTEP_VOLUME_SPREAD,
+  FROM_START_KEY,
   GLASSES_BLINK,
   GLASSES_CLICK_VOLUME,
   GLASSES_DIM,
@@ -139,6 +140,8 @@ function hudTexts(): HudTexts {
     knocked: t("fell.knocked"),
     reached: t("fell.reached"),
     retry: t("fell.retry"),
+    carryOn: t("fell.carryOn"),
+    fromStart: t("fell.fromStart"),
     thanks: t("end.title"),
     endInfo: t("end.info"),
     again: t("end.again"),
@@ -218,7 +221,9 @@ export class Game {
     if (!down) return;
     if (key === MUTE_KEY) this.setMuted(!this.muted);
     else if (key === GLASSES_KEY) this.toggleGlasses();
-    else if (this.runner.over && RETRY_KEYS.includes(key)) this.retry();
+    else if (this.runner.over && RETRY_KEYS.includes(key))
+      this.retry(this.runner.canContinue);
+    else if (this.runner.over && key === FROM_START_KEY) this.retry(false);
     else if (this.paused && RESUME_KEYS.includes(key)) this.setPaused(false);
     else if (key === PAUSE_KEY && !this.runner.over) this.setPaused(true);
   }, this.renderer.domElement);
@@ -320,8 +325,10 @@ export class Game {
             this.linkTapped = false;
             return;
           }
-          if (this.runner.over) this.retry();
-          else if (this.paused && !this.upright) this.setPaused(false);
+          // With two buttons showing, only a button carries on (a tap beside them does nothing).
+          if (this.runner.over) {
+            if (!this.runner.canContinue) this.retry(false);
+          } else if (this.paused && !this.upright) this.setPaused(false);
         },
       });
       // Held upright, the game asks to be turned, and waits (unless the page has turned itself sideways, see rotate.ts).
@@ -695,6 +702,7 @@ export class Game {
         this.runner.reached,
         this.runner.knockedOut,
         this.runner.ended,
+        this.runner.canContinue,
       );
       this.dirty = true;
       this.applyCursor();
@@ -959,6 +967,13 @@ export class Game {
       }, 600);
       return;
     }
+    if (this.runner.over) {
+      const here = this.hud.overContinue(e.offsetX, e.offsetY);
+      if (here || this.hud.overStart(e.offsetX, e.offsetY)) {
+        this.retry(here);
+        return;
+      }
+    }
     if (this.hud.overMute(e.offsetX, e.offsetY)) this.setMuted(!this.muted);
   };
 
@@ -986,7 +1001,11 @@ export class Game {
       this.hud.setLinkHover(link);
       this.dirty = true;
     }
-    const over = link || this.hud.overMute(this.pointerX, this.pointerY);
+    const over =
+      link ||
+      this.hud.overMute(this.pointerX, this.pointerY) ||
+      this.hud.overContinue(this.pointerX, this.pointerY) ||
+      this.hud.overStart(this.pointerX, this.pointerY);
     this.renderer.domElement.style.cursor = over
       ? cursors.hover
       : this.cardShown()
@@ -994,10 +1013,13 @@ export class Game {
         : this.cursor;
   }
 
-  /** Try again, after a fall: once the card has been up for a moment (a key still held from the fall does not skip it). */
-  private retry() {
+  /**
+   * Try again, after a fall: once the card has been up for a moment (a key still held from the fall does not skip it).
+   * With `here` (offered after enough falls) the run carries on from where it ended, else it starts from the tail.
+   */
+  private retry(here: boolean) {
     if (!this.runner.over || this.clock - this.overSince < DEATH_HOLD) return;
-    this.runner.restart();
+    this.runner.restart(here);
     this.glasses.snap(this.wantGlasses);
     this.overShown = false;
     this.hud.setFell(false);

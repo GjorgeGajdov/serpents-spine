@@ -18,6 +18,8 @@ export const en = {
   "fell.knocked": "Knocked out",
   "fell.reached": "You reached {n}%",
   "fell.retry": "Try again",
+  "fell.carryOn": "Continue from here",
+  "fell.fromStart": "From the start",
   "end.title": "Thanks for playing",
   "end.info": "You reached the serpent's head",
   "end.again": "Run again",

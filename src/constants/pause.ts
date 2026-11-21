@@ -26,6 +26,8 @@ export const PAUSE_VIGNETTE_INNER = 0.72;
  * the fall does not skip it. The run then comes back from black over RESTART_FADE seconds.
  */
 export const RETRY_KEYS: readonly string[] = ["enter", " "];
+/** The key for a start from the tail, once the card also offers to carry on from where the run ended. */
+export const FROM_START_KEY = "r";
 export const DEATH_HOLD = 0.6;
 export const RESTART_FADE = 0.5;
 

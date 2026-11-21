@@ -24,6 +24,10 @@ import {
   BALANCE_TREMBLE,
   BALANCE_TREMBLE_SIZE,
   CAMERA_PITCH,
+  CONTINUE_AFTER,
+  CONTINUE_BEHIND,
+  CONTINUE_CLEAR,
+  CONTINUE_RUN_UP,
   CRASH_BACK,
   CRASH_DROP,
   CRASH_RECOIL,
@@ -263,6 +267,32 @@ export class Runner {
   private help = 0;
   /** The furthest any run has got this visit, 0 to 1. */
   private furthest = 0;
+  /** Runs that ended in a fall or a crash since the head was last reached (or the page loaded), and where "continue" starts. */
+  private falls = 0;
+  private resumeAt = 0;
+
+  /** The card after a fall may offer to carry on from where the run ended (see CONTINUE_AFTER). */
+  get canContinue(): boolean {
+    return this.falls >= CONTINUE_AFTER && !this.ended;
+  }
+
+  /**
+   * A run has ended in a fall or a crash at `reached`: count it, and work out where "continue" starts again: a run-up
+   * before it, but past the last obstacle left behind, so it never starts in a gap (see CONTINUE_RUN_UP).
+   */
+  private countFall() {
+    this.falls++;
+    const end = this.reached * this.settings.RUN_LENGTH;
+    let clear = 0;
+    for (const at of this.rings)
+      if (at + CONTINUE_BEHIND < end) clear = Math.max(clear, at);
+    for (const at of this.gaps) {
+      const past = at + this.gapLength;
+      if (past + CONTINUE_BEHIND < end) clear = Math.max(clear, past);
+    }
+    const from = clear > 0 ? clear + CONTINUE_CLEAR : 0;
+    this.resumeAt = Math.max(from, end - CONTINUE_RUN_UP, 0);
+  }
 
   /** How far in from a gap's broken lips the feet still hold, in metres (more on a touch screen, where a swipe is later). */
   private lipHold = 0.15;
@@ -287,6 +317,7 @@ export class Runner {
     if (this.ended) {
       this.help = 0;
       this.furthest = 0;
+      this.falls = 0;
     } else {
       if (this.reached <= this.furthest + ASSIST_PROGRESS)
         this.help = Math.min(ASSIST_MAX, this.help + ASSIST_STEP);
@@ -668,10 +699,10 @@ export class Runner {
     if (t < 1) return;
     // The screen is black: the run waits for the player (see `restart`).
     this.over = true;
+    this.countFall();
     this.darkness = 1;
   }
 
-  /** After a fall or a crash, once the player says so: the run starts over from the serpent's tail, coming back from black. */
   /**
    * Dev only: put the runner back just before the arrival at the head, at an easy run and upright, from wherever they are
    * (in a run, in a fall, on the card), so the ending can be watched again and again.
@@ -706,7 +737,11 @@ export class Runner {
     this.restarting = true;
   }
 
-  restart() {
+  /**
+   * After a fall or a crash, once the player says so: the run starts over from the serpent's tail, or (`here`, once
+   * `canContinue`) a little before where it ended, coming back from black.
+   */
+  restart(here = false) {
     if (!this.over) return;
     this.settleHelp();
     const s = this.settings;
@@ -729,7 +764,7 @@ export class Runner {
     this.across = 0;
     this.acrossRate = 0;
     this.speed = s.FALL_RESTART_SPEED;
-    this.travelled = 0;
+    this.travelled = here && this.canContinue ? this.resumeAt : 0;
     this.darkness = 1;
     this.restarting = true;
   }
@@ -982,6 +1017,7 @@ export class Runner {
     // The screen is black: the run waits for the player (see `restart`).
     this.over = true;
     this.ended = this.endingFall;
+    if (!this.ended) this.countFall();
     this.darkness = 1;
 
     this.spin = 0;
