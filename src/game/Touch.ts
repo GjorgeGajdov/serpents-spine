@@ -4,6 +4,8 @@ import {
   TOUCH_EDGE,
   TOUCH_HOLD,
   TOUCH_PRESS,
+  TOUCH_REST,
+  TOUCH_SPEED_HOLD,
   TOUCH_SWIPE,
   TOUCH_SWIPE_TIME,
   TOUCH_TAP_TIME,
@@ -29,6 +31,8 @@ interface Finger {
   swiped: boolean;
   /** Whether it is held at an edge, balancing that way (-1, 1), or 0. */
   edge: number;
+  /** It went down where a thumb rests holding the phone (tilt balancing): it does nothing. */
+  rest: boolean;
 }
 
 /** Whether the game is being played on a touch screen (a phone or a tablet), not with a mouse. */
@@ -112,9 +116,10 @@ export class Touch {
     let held = false;
     let edge = 0;
     for (const f of this.fingers.values()) {
-      if (f.swiped || now - f.at < TOUCH_HOLD) continue;
-      if (f.edge !== 0) edge += f.edge;
-      else held = true;
+      if (f.swiped || f.rest) continue;
+      if (f.edge !== 0) {
+        if (now - f.at >= TOUCH_HOLD) edge += f.edge;
+      } else if (now - f.at >= TOUCH_SPEED_HOLD) held = true;
     }
     this.input.press("w", held);
     this.input.lean = this.tiltBalances
@@ -129,14 +134,16 @@ export class Touch {
     const width = this.surface.clientWidth;
     for (const t of Array.from(e.changedTouches)) {
       const { x, y } = onPage(t);
-      const side =
-        x < width * TOUCH_EDGE ? -1 : x > width * (1 - TOUCH_EDGE) ? 1 : 0;
+      // The tilt balances: the sides are where thumbs rest (nothing), the middle runs faster. Otherwise the sides balance.
+      const zone = this.tiltBalances ? TOUCH_REST : TOUCH_EDGE;
+      const side = x < width * zone ? -1 : x > width * (1 - zone) ? 1 : 0;
       this.fingers.set(t.identifier, {
         x,
         y,
         at: now,
         swiped: false,
         edge: this.tiltBalances ? 0 : side,
+        rest: this.tiltBalances && side !== 0,
       });
     }
   };

@@ -9,12 +9,22 @@ export const TOUCH_SWIPE = 40;
 export const TOUCH_SWIPE_TIME = 400;
 /** A tap: a touch shorter than this (milliseconds) that hardly moved. */
 export const TOUCH_TAP_TIME = 260;
-/** How long a finger must stay down before it counts as held (running faster), in milliseconds. */
+/** How long a finger must stay down before it balances at an edge, in milliseconds. */
 export const TOUCH_HOLD = 160;
+/**
+ * How long a finger must stay down before it runs faster, in milliseconds: longer than TOUCH_HOLD, so a thumb resting or
+ * brushing the glass while the phone is held does not speed the run up.
+ */
+export const TOUCH_SPEED_HOLD = 300;
 /** How long a swipe holds its move down (milliseconds): a jump or a slide starts when its move goes down. */
 export const TOUCH_PRESS = 120;
-/** Without tilt: how much of the screen's width, at each side, balances toward that side while held. */
-export const TOUCH_EDGE = 0.24;
+/** Without tilt: how much of the screen's width, at each side, balances toward that side while held (a third: the middle third runs faster). */
+export const TOUCH_EDGE = 0.33;
+/**
+ * With tilt balancing: how much of the screen's width, at each side, is where thumbs rest holding the phone: a finger there
+ * does nothing (only one in the middle runs faster).
+ */
+export const TOUCH_REST = 0.24;
 /**
  * Tilt: how many degrees of tilt push the balance all the way, and how many in the middle do nothing (so a hand that
  * is not quite level does not lean).
