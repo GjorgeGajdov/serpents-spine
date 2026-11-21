@@ -103,7 +103,7 @@ Follow the layout already there (it follows the author's other games):
   Anything new that costs something per pixel, per vertex or in memory needs a level or profile that can turn it down; model
   pictures go through `shrinkTextures`; never change how the game plays to gain speed. After a change to how the sky, the
   serpent or the quality code draws, compare the picture with the one before (the clouds once vanished with no error).
-  Phones start at level 0 (decided 2026-11-21: they care that it runs, not how it looks) and the frame-rate watcher may climb them to level 1, no higher (`ceiling` in the profile), once play has been steady for a while and the frames hold. Phones and tablets
+  Phones start at level 0 (decided 2026-11-21: they care that it runs, not how it looks) and may climb to level 1, no higher (`ceiling` in the profile): the loading screen's calibration tries it once level 0 holds (`Calibrator`, about 1.5 s more, only while the measuring has taken under `CALIBRATION_UP_BEFORE`), and the in-game frame-rate watcher tries again after steady play (90 s later if the loading screen's try failed). A recent saved result is trusted and skips the measuring. Phones and tablets
   load a lighter head (`serpent-head-lite.glb`: pictures of 2048 and a smaller near mesh, made by `serpent_head.py` with
   `HEAD_TEXTURE=2048 HEAD_NEAR_TRIANGLES=80000`), desktops the full one. A touch screen whose last visit was killed while it
   ran (a browser kills a page that uses too much memory, silently) plays safe for a week: the lowest profile (`quality/Crash.ts`).

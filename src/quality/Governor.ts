@@ -55,11 +55,11 @@ export class Governor {
   ) {}
 
   /** Where the level stands after something else changed it (the calibration): count from here. */
-  reset(level: number) {
+  reset(level: number, probeAfter = GOVERNOR_PROBE_AFTER) {
     this.level = level;
     this.steady = 0;
     this.probing = false;
-    this.probeAfter = GOVERNOR_PROBE_AFTER;
+    this.probeAfter = probeAfter;
     this.count = 0;
   }
 

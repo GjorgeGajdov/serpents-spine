@@ -248,6 +248,13 @@ export const GOVERNOR_PROBE_ASK = 6;
 export const CALIBRATION_QUICK = 2.5;
 export const CALIBRATION_QUICK_FRAMES = 10;
 export const CALIBRATION_GIVE_UP = 8000;
+/**
+ * Trying levels above the one that held (see Calibrator): only started while the measuring has taken less than
+ * CALIBRATION_UP_BEFORE milliseconds. A try that fails makes the game wait GOVERNOR_PROBE_AFTER_FAILED seconds of play before
+ * it tries again by itself (a phone that could not hold the level above, while cool and still, is unlikely to later).
+ */
+export const CALIBRATION_UP_BEFORE = 5000;
+export const GOVERNOR_PROBE_AFTER_FAILED = 90;
 /** After this long (milliseconds) the loading screen says the device is slow to measure, so the bar standing still is not taken for a freeze. */
 export const CALIBRATION_NOTE_MS = 3000;
 export const GOVERNOR_LONG_RUN = 6;

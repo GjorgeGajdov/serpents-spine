@@ -39,6 +39,7 @@ import {
   GLASSES_PUT_ON,
   GLASSES_SWISH_VOLUME,
   GLASSES_TAKE_OFF,
+  GOVERNOR_PROBE_AFTER_FAILED,
   HEAD_FETCH_AT,
   HEAD_HOLD_BEFORE,
   JUMP_EFFORT_SPREAD,
@@ -424,6 +425,7 @@ export class Game {
         this.level,
         (level) => this.setLevel(level),
         quality.profile.calibrateMs,
+        quality.ceiling,
       );
       bootLine(t("boot.tuning"), true);
     }
@@ -437,7 +439,10 @@ export class Game {
       // Settled: keep the level, tell the governor where it stands, and hold the "ready" line for a moment.
       this.setLevel(this.calibrator.level);
       rememberLevel(this.level);
-      this.governor.reset(this.level);
+      this.governor.reset(
+        this.level,
+        this.calibrator.upFailed ? GOVERNOR_PROBE_AFTER_FAILED : undefined,
+      );
       this.calibrator = null;
       this.readyHold = READY_HOLD_FRAMES;
       bootLine(t("boot.ready"), false);

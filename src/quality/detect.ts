@@ -91,9 +91,15 @@ export function decideQuality(): Quality {
   const key = storageKey(name);
   const saved = savedLevel(key);
   // The level an earlier visit reached caps this one (never above the profile's); a forced level (dev) is taken as it is.
+  // A recent result is trusted (it was measured on this device, climbing as far as the profile allows); an old one only caps
+  // the start, and the loading screen measures again.
   const startLevel =
     forced ??
-    (saved === null ? profile.level : Math.min(profile.level, saved.level));
+    (saved === null
+      ? profile.level
+      : saved.fresh
+        ? Math.min(profile.ceiling, saved.level)
+        : Math.min(profile.level, saved.level));
   // A recent result, or a forced level, means no calibration; otherwise the loading screen measures.
   const calibrated = forced !== null || (saved?.fresh ?? false);
   const ceiling = forced ?? profile.ceiling;
