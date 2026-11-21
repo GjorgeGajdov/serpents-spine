@@ -13,7 +13,7 @@ import {
   TOUCH_EDGE,
   TOUCH_REST,
 } from "../../constants";
-import type { Box, Ctx, HudTexts } from "../types";
+import type { Ctx, HudTexts } from "../types";
 import { hair, setFont, text } from "./draw";
 
 /** Half the height of the darker plate the words sit on, centred on the middle of the design. */
