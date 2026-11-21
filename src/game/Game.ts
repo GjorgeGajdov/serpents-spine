@@ -40,6 +40,10 @@ import {
   GLASSES_SWISH_VOLUME,
   GLASSES_TAKE_OFF,
   GOVERNOR_PROBE_AFTER_FAILED,
+  GUIDE_IN,
+  GUIDE_OUT,
+  GUIDE_SECONDS,
+  GUIDE_STRENGTH,
   HEAD_FETCH_AT,
   HEAD_HOLD_BEFORE,
   JUMP_EFFORT_SPREAD,
@@ -148,6 +152,9 @@ function hudTexts(): HudTexts {
     knocked: t("fell.knocked"),
     reached: t("fell.reached"),
     retry: t("fell.retry"),
+    guideRest: t("guide.rest"),
+    guideLean: t("guide.lean"),
+    guideRun: t("guide.run"),
     carryOn: t("fell.carryOn"),
     fromStart: t("fell.fromStart"),
     thanks: t("end.title"),
@@ -618,6 +625,31 @@ export class Game {
   private watchSize: ResizeObserver | null = null;
   private sizeCheck = 0;
 
+  /** Seconds of play the guide at the start has been shown for, and whether it is over (once a visit). */
+  private guideTime = 0;
+  private guideDone = false;
+
+  /**
+   * The first seconds of play on a touch screen show where a finger goes (see hud/art/guide.ts): it fades in, stays, and
+   * fades out, counting only the seconds the run is going, and is shown once.
+   */
+  private showGuide(running: boolean, dt: number) {
+    if (!this.touch || this.guideDone) return;
+    if (!running) {
+      this.hud.setGuide(0, true);
+      return;
+    }
+    this.guideTime += dt;
+    if (this.guideTime >= GUIDE_SECONDS) {
+      this.guideDone = true;
+      this.hud.setGuide(0, true);
+      return;
+    }
+    const rise = Math.min(1, this.guideTime / GUIDE_IN);
+    const fall = Math.min(1, (GUIDE_SECONDS - this.guideTime) / GUIDE_OUT);
+    this.hud.setGuide(GUIDE_STRENGTH * rise * fall, this.touch.tiltBalances);
+  }
+
   /** Frames in a row that failed with an error (see frame). */
   private failures = 0;
 
@@ -670,6 +702,7 @@ export class Game {
     this.touch?.update(now);
     const running = playing && !this.paused && !this.runner.over;
     if (running) this.begun = true;
+    this.showGuide(running, frameDt);
     // The balance hint shows the tilt, or (where the device reports none, once the run is under way) holding an edge.
     if (this.touch) {
       const tilt =

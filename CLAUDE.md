@@ -57,7 +57,7 @@ Setup, scripts and the map of the code are in [README.md](README.md).
   `endQuake`) and `constants/ending.ts`; the stone does not move. Dev: the dev tools have a button "Simulate the end" (back to
   just before the arrival, from anywhere, as often as you like) and an "Ending" folder.
 - **Touch screens are played sideways** (decided 2026-11-16): tilt balances, swipes jump and slide, a finger held in the middle
-  runs faster (0.3 s; with tilt the outer 24% each side is where thumbs rest and does nothing; without tilt the outer third each side balances), a tap carries on after the page was left or before the run starts; there is no pause gesture or button
+  runs faster (0.3 s; with tilt the outer 24% each side is where thumbs rest and does nothing; without tilt the outer third each side balances), and a faint band across the middle (`hud/art/guide.ts`) says so for the first 5 seconds of play, once a visit (not on the cards: decided 2026-11-21), a tap carries on after the page was left or before the run starts; there is no pause gesture or button
   (`src/game/Touch.ts`, numbers in `constants/touch.ts`). Held upright, a plain-HTML picture asks to turn the phone (`src/rotate.ts`). The HUD
   shows drawn gestures instead of key caps there.
 - **The HUD is drawn by three.js** (`src/hud/`). `art/` paints the artwork with the 2D canvas API into textures, in

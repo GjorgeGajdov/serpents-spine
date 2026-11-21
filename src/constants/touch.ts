@@ -44,5 +44,14 @@ export const TOUCH_BALANCE_PUSH = 1.1;
  * to jump is nearly twice as long. Fixed, not growing with falls: a jump is a timing the player learns.
  */
 export const TOUCH_GAP_FORGIVE = 0.6;
+/**
+ * The guide shown at the start of a run on a touch screen (see hud/art/guide.ts): how long it stays (seconds of play), how
+ * long it takes to come in and to go out, and how strong it is at most (0 to 1: it is faint, the run is under way behind it).
+ */
+export const GUIDE_SECONDS = 5;
+export const GUIDE_IN = 0.5;
+export const GUIDE_OUT = 1.2;
+export const GUIDE_STRENGTH = 0.8;
+
 /** The most device pixels a CSS pixel is drawn with on a touch screen: phones keep their frame rate. */
 export const TOUCH_PIXEL_RATIO = 1.25;

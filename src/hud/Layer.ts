@@ -5,7 +5,7 @@ import {
   Mesh,
   type ShaderMaterial,
 } from "three";
-import { LAYER_FRAG, canvasTexture, hudMaterial } from "./gl";
+import { FADE_FRAG, LAYER_FRAG, canvasTexture, hudMaterial } from "./gl";
 import { anchorX, toScreen } from "./layout";
 import type { Anchor, Box, Painter, View } from "./types";
 
@@ -39,13 +39,20 @@ export class Layer {
     private paint: Painter,
     order: number,
     private wide = false,
+    /** It can be faded (see `fade`). */
+    fading = false,
   ) {
     const ctx = this.canvas.getContext("2d");
     if (!ctx) throw new Error("2D canvas is not available");
     this.ctx = ctx;
     this.box = typeof boxOf === "function" ? [0, 0, 1, 1] : boxOf;
     this.texture = canvasTexture(this.canvas);
-    this.material = hudMaterial(LAYER_FRAG, { map: { value: this.texture } });
+    this.material = fading
+      ? hudMaterial(FADE_FRAG, {
+          map: { value: this.texture },
+          fade: { value: 1 },
+        })
+      : hudMaterial(LAYER_FRAG, { map: { value: this.texture } });
     this.mesh = new Mesh(new BufferGeometry(), this.material);
     this.mesh.renderOrder = order;
     this.mesh.frustumCulled = false;
@@ -93,6 +100,11 @@ export class Layer {
     this.mesh.geometry = geometry;
 
     this.repaint();
+  }
+
+  /** How much of the layer shows, 0 to 1 (only for a layer made `fading`). */
+  fade(amount: number) {
+    this.material.uniforms.fade.value = amount;
   }
 
   repaint() {

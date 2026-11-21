@@ -34,6 +34,10 @@ export interface HudTexts {
   /** After enough falls, the card offers to carry on from where the run ended (the move's name), and a start from the tail. */
   carryOn: string;
   fromStart: string;
+  /** The guide at the start of a run on a touch screen: what a finger held in the outer sides, and in the middle, does. */
+  guideRest: string;
+  guideLean: string;
+  guideRun: string;
   /** The card at the end of the game, after the quake: its title, a line under it, and the move's name. */
   thanks: string;
   endInfo: string;

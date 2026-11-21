@@ -33,6 +33,15 @@ void main() {
   gl_FragColor = texture2D(map, vUv);
 }`;
 
+/** A painted layer that can be faded in and out: the texture times `fade` (0 to 1; it is premultiplied, so all four scale). */
+export const FADE_FRAG = /* glsl */ `
+uniform sampler2D map;
+uniform float fade;
+varying vec2 vUv;
+void main() {
+  gl_FragColor = texture2D(map, vUv) * fade;
+}`;
+
 /** Added light: colour with no alpha, so the premultiplied blend only adds. */
 export const GLINT_FRAG = /* glsl */ `
 uniform sampler2D map;

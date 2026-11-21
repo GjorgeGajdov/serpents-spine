@@ -11,6 +11,7 @@ import { Needle } from "./Needle";
 import { Shade } from "./Shade";
 import { BUTTONS_BOX, paintButtonsShade } from "./art/buttonsShade";
 import { GLASSES_BOX, GLASSES_HIT, paintGlasses } from "./art/glasses";
+import { GUIDE_BAND, paintGuide } from "./art/guide";
 import {
   HINTS_BOX,
   HINTS_ROWS,
@@ -113,6 +114,9 @@ export class Hud {
   private fellCard: Layer;
   /** The link as it looks with the pointer over it (a glow), shown on top of a card then. */
   private linkLit: Layer;
+  /** The guide at the start of a run on a touch screen (touch screens only), and whether it shows the tilt's zones. */
+  private guide: Layer | null = null;
+  private guideTilt = true;
   /** How far the player got, in whole percent, for the card after a fall. */
   private reached = 0;
   /** The run ended against a ring (the card's title says so). */
@@ -308,6 +312,26 @@ export class Hud {
       ),
     );
     this.linkLit.mesh.visible = false;
+    if (touch) {
+      this.guide = add(
+        new Layer(
+          "centre",
+          GUIDE_BAND,
+          (c, x0) =>
+            paintGuide(
+              c,
+              texts,
+              x0,
+              CARD_SMALLEST_TEXT * this.cardS,
+              this.guideTilt,
+            ),
+          1,
+          true,
+          true,
+        ),
+      );
+      this.guide.mesh.visible = false;
+    }
 
     this.root.add(this.needle.pivot);
 
@@ -478,6 +502,22 @@ export class Hud {
       this.linkLit.repaint();
     }
     this.fellCard.mesh.visible = show;
+  }
+
+  /**
+   * The guide at the start of a run: how much of it shows (0 hides it), and whether the tilt balances (so the outer sides
+   * are for resting thumbs) or the sides balance. A touch screen only.
+   */
+  setGuide(amount: number, tilt: boolean) {
+    const layer = this.guide;
+    if (!layer) return;
+    layer.mesh.visible = amount > 0;
+    if (amount <= 0) return;
+    if (tilt !== this.guideTilt) {
+      this.guideTilt = tilt;
+      layer.repaint();
+    }
+    layer.fade(amount);
   }
 
   /** Light the link while the pointer is over it (only while a card shows). */
