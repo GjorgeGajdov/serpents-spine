@@ -405,6 +405,12 @@
         font-size: clamp(12px, 3.2vh, 15px);
         color: rgba(236, 217, 176, 0.75);
       }
+      /* The error's own words, small and quiet, for a player who sends the problem on. */
+      #failed #failed-detail {
+        font-size: 11px;
+        color: rgba(236, 217, 176, 0.45);
+        word-break: break-word;
+      }
       #failed button {
         min-height: 48px;
         padding: 10px 28px;
@@ -547,6 +553,7 @@
     <div id="failed" role="alert">
       <h2 id="failed-title"></h2>
       <p id="failed-note"></p>
+      <p id="failed-detail"></p>
       <button id="failed-retry" type="button"></button>
     </div>
     <div id="choose">

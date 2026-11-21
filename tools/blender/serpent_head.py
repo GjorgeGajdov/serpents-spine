@@ -453,7 +453,7 @@ LOOK = {
 
 # Voxel size of the carved surface baked from, and the game mesh's triangles (near, and far off).
 HIGH_VOXEL = float(os.environ.get("HEAD_VOXEL", "0.07"))
-NEAR_TRIANGLES = 150000
+NEAR_TRIANGLES = int(os.environ.get("HEAD_NEAR_TRIANGLES", "150000"))
 FAR_TRIANGLES = 18000
 # Textures: colour and normals (the roughness is half this, see stone_bake.py), and the eyes'.
 TEXTURE = int(os.environ.get("HEAD_TEXTURE", "4096"))

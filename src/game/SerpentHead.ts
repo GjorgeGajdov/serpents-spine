@@ -16,6 +16,7 @@ import {
   ENDING_EYES_RED,
   SERPENT_HEAD_FAR,
   SERPENT_HEAD_FILE,
+  SERPENT_HEAD_LITE_FILE,
 } from "../constants";
 import { quality } from "../quality";
 import { loadModel } from "./loadModel";
@@ -117,7 +118,10 @@ export class SerpentHead {
   }
 
   private async load() {
-    const gltf = await loadModel(SERPENT_HEAD_FILE, false);
+    const gltf = await loadModel(
+      quality.profile.liteHead ? SERPENT_HEAD_LITE_FILE : SERPENT_HEAD_FILE,
+      false,
+    );
     await shrinkTextures(gltf.scene, quality.profile.textureScale.head);
     // One material can be shared by several meshes (the near and far head): give each its haze once.
     const done = new Map<MeshStandardMaterial, MeshStandardMaterial>();

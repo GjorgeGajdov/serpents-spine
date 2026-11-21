@@ -26,6 +26,7 @@ import {
   ENDING_RUMBLE_VOLUME,
   EXPOSURE,
   EXPOSURE_END,
+  FAILED_FRAMES,
   FOOTSTEP_PITCH_SPREAD,
   FOOTSTEP_VOLUME,
   FOOTSTEP_VOLUME_SPREAD,
@@ -88,7 +89,13 @@ import { showFailed } from "../failed";
 import { Hud } from "../hud/Hud";
 import type { HudTexts } from "../hud/types";
 import { t } from "../i18n";
-import { Calibrator, Governor, quality, rememberLevel } from "../quality";
+import {
+  Calibrator,
+  Governor,
+  markRunning,
+  quality,
+  rememberLevel,
+} from "../quality";
 import { watchRotation } from "../rotate";
 import { Sky } from "../sky/Sky";
 import { Glasses, type GlassesCue } from "./Glasses";
@@ -445,6 +452,7 @@ export class Game {
     requestAnimationFrame(() =>
       bootDone(() => {
         run.screen = "playing";
+        markRunning();
         // A touch screen asks how to balance first (the run waits, paused, until it is answered).
         if (this.touch) {
           this.choosing = true;
@@ -605,7 +613,29 @@ export class Game {
   private watchSize: ResizeObserver | null = null;
   private sizeCheck = 0;
 
+  /** Frames in a row that failed with an error (see frame). */
+  private failures = 0;
+
+  /**
+   * One animation frame. The next one is asked for first, and a frame that throws is only that frame lost: one odd error
+   * on one device must not end the game with a frozen picture and no word. If frames keep failing the game says so (with
+   * the error, so it can be reported) and stops.
+   */
   private frame = (now: number) => {
+    this.raf = requestAnimationFrame(this.frame);
+    try {
+      this.step(now);
+      this.failures = 0;
+    } catch (error) {
+      if (this.failures++ === 0) console.error("A frame failed", error);
+      if (this.failures >= FAILED_FRAMES) {
+        cancelAnimationFrame(this.raf);
+        showFailed(error);
+      }
+    }
+  };
+
+  private step = (now: number) => {
     // The window changed size: lay out again, once, however many events came.
     if (this.resizePending) {
       this.resizePending = false;
@@ -652,7 +682,6 @@ export class Game {
       this.wind(false);
       this.breath(false, 0);
       this.music(false);
-      this.raf = requestAnimationFrame(this.frame);
       return;
     }
     if (this.paused || this.runner.over) this.dirty = false;
@@ -756,7 +785,6 @@ export class Game {
     );
     this.hud.render(this.renderer);
     if (__DEBUG__) this.devTools?.frame(now);
-    this.raf = requestAnimationFrame(this.frame);
   };
 
   /** Pause the run or carry it on. Only a run in play can be paused. */

@@ -48,6 +48,8 @@ export interface Profile {
    * largest (two of 4096 pixels: 190 MB on the card).
    */
   textureScale: { head: number; body: number; obstacles: number };
+  /** Use the lighter head (a smaller file with smaller pictures: see SERPENT_HEAD_LITE_FILE) rather than the full one. */
+  liteHead: boolean;
 }
 
 export const PROFILES: Record<ProfileName, Profile> = {
@@ -67,6 +69,7 @@ export const PROFILES: Record<ProfileName, Profile> = {
     wisps: 36,
     anisotropy: 8,
     textureScale: { head: 1, body: 1, obstacles: 1 },
+    liteHead: false,
   },
   tablet: {
     level: 2,
@@ -82,10 +85,11 @@ export const PROFILES: Record<ProfileName, Profile> = {
     airRebakeDegrees: 0.06,
     wisps: 24,
     anisotropy: 4,
-    textureScale: { head: 0.5, body: 1, obstacles: 1 },
+    textureScale: { head: 1, body: 1, obstacles: 1 },
+    liteHead: true,
   },
   phone: {
-    level: 1,
+    level: 0,
     calibrateMs: 18.5,
     governMs: 21,
     antialias: false,
@@ -98,7 +102,8 @@ export const PROFILES: Record<ProfileName, Profile> = {
     airRebakeDegrees: 0.1,
     wisps: 16,
     anisotropy: 2,
-    textureScale: { head: 0.5, body: 0.5, obstacles: 0.5 },
+    textureScale: { head: 1, body: 0.5, obstacles: 0.5 },
+    liteHead: true,
   },
   low: {
     level: 0,
@@ -114,7 +119,8 @@ export const PROFILES: Record<ProfileName, Profile> = {
     airRebakeDegrees: 0.1,
     wisps: 12,
     anisotropy: 1,
-    textureScale: { head: 0.25, body: 0.5, obstacles: 0.5 },
+    textureScale: { head: 0.5, body: 0.5, obstacles: 0.5 },
+    liteHead: true,
   },
 };
 
@@ -235,3 +241,19 @@ export const CALIBRATION_GIVE_UP = 8000;
 /** After this long (milliseconds) the loading screen says the device is slow to measure, so the bar standing still is not taken for a freeze. */
 export const CALIBRATION_NOTE_MS = 3000;
 export const GOVERNOR_LONG_RUN = 6;
+
+/**
+ * Frames in a row that may throw an error before the game gives up and says so (see Game.frame): one or two are only lost.
+ */
+export const FAILED_FRAMES = 30;
+
+/**
+ * A phone's browser kills a page that uses too much memory, without telling it (see quality/Crash.ts). While the game runs
+ * on a touch screen it marks itself "running" and keeps the mark fresh every CRASH_BEAT_MS; leaving or hiding the page
+ * clears it. A mark that is older than CRASH_STALE_MS (so no other tab is keeping it) but newer than CRASH_MAX_AGE_MS means
+ * the last visit was killed: the device then plays it safe (the lowest profile) for SAFE_DAYS days.
+ */
+export const CRASH_BEAT_MS = 5000;
+export const CRASH_STALE_MS = 20_000;
+export const CRASH_MAX_AGE_MS = 3_600_000;
+export const SAFE_DAYS = 7;

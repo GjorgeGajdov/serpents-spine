@@ -103,6 +103,11 @@ Follow the layout already there (it follows the author's other games):
   Anything new that costs something per pixel, per vertex or in memory needs a level or profile that can turn it down; model
   pictures go through `shrinkTextures`; never change how the game plays to gain speed. After a change to how the sky, the
   serpent or the quality code draws, compare the picture with the one before (the clouds once vanished with no error).
+  Phones start at level 0 and never go above it (decided 2026-11-21: they care that it runs, not how it looks). Phones and tablets
+  load a lighter head (`serpent-head-lite.glb`: pictures of 2048 and a smaller near mesh, made by `serpent_head.py` with
+  `HEAD_TEXTURE=2048 HEAD_NEAR_TRIANGLES=80000`), desktops the full one. A touch screen whose last visit was killed while it
+  ran (a browser kills a page that uses too much memory, silently) plays safe for a week: the lowest profile (`quality/Crash.ts`).
+  A frame that throws is only that frame lost; 30 in a row show the failed card with the error's words (`Game.frame`).
 - **Constructor parameter properties** (`constructor(readonly x)`) must not be read in a field initializer of the same class:
   fields are defined first (`useDefineForClassFields`), so `x` is still undefined. Assign in the constructor body.
 - **Headless browser runs** (software GL) use all of the maintainer's CPU: ask first, run one at a time at idle priority, and stop

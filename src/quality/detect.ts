@@ -8,6 +8,7 @@ import {
 } from "../constants";
 import type { ProfileName } from "../constants";
 import { isTouchScreen } from "../game/Touch";
+import { safeMode } from "./Crash";
 import type { Quality } from "./types";
 
 /** What a throwaway graphics context (let go at once) says about the device. */
@@ -76,6 +77,8 @@ function savedLevel(key: string): { level: number; fresh: boolean } | null {
 export function decideQuality(): Quality {
   const device = probe();
   let name = profileName(device.name);
+  // The last visit was killed by the browser (too much memory): play it safe, with the lightest of everything.
+  if (safeMode()) name = "low";
   // Dev only: ?profile=phone and ?q=0..3 to try another device's settings on this one.
   let forced: number | null = null;
   if (__DEBUG__) {

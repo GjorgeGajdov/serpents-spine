@@ -1,6 +1,7 @@
 import { decideQuality } from "./detect";
 
 export { Calibrator } from "./Calibrator";
+export { markRunning } from "./Crash";
 export { Governor } from "./Governor";
 export type { Quality } from "./types";
 

@@ -14,6 +14,8 @@ export const SERPENT_FILE = "models/serpent-segment.glb";
  * head looks back down the road at the runner. It stands at the end of the run.
  */
 export const SERPENT_HEAD_FILE = "models/serpent-head.glb";
+/** The head for phones and tablets: pictures at half the size on a side and a lighter near mesh (made with the same script). */
+export const SERPENT_HEAD_LITE_FILE = "models/serpent-head-lite.glb";
 /**
  * How far past the end of the run the neck rises, in metres: the run stops this far short, under the head's gaze.
  * Must match GAZE_GAP in tools/blender/serpent_head.py (the eyes are carved looking there).

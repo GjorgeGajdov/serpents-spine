@@ -17,6 +17,12 @@ export function showFailed(error?: unknown): void {
     const el = document.getElementById(id);
     if (el) el.textContent = t(key as Parameters<typeof t>[0]);
   }
+  // What went wrong, small, so a player can send it on: the browser's own words, cut short.
+  const detail = document.getElementById("failed-detail");
+  if (detail && error !== undefined)
+    detail.textContent = String(
+      (error as { message?: string })?.message ?? error,
+    ).slice(0, 160);
   document
     .getElementById("failed-retry")
     ?.addEventListener("click", () => location.reload());
