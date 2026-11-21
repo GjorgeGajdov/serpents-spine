@@ -11,7 +11,7 @@ import { Needle } from "./Needle";
 import { Shade } from "./Shade";
 import { BUTTONS_BOX, paintButtonsShade } from "./art/buttonsShade";
 import { GLASSES_BOX, GLASSES_HIT, paintGlasses } from "./art/glasses";
-import { GUIDE_BAND, paintGuide } from "./art/guide";
+import { paintGuide } from "./art/guide";
 import {
   HINTS_BOX,
   HINTS_ROWS,
@@ -316,12 +316,18 @@ export class Hud {
       this.guide = add(
         new Layer(
           "centre",
-          GUIDE_BAND,
+          // The whole screen's height, whatever its shape (in the centre anchor's design pixels).
+          (v) => {
+            const top = -(v.hd - DESIGN_H) / 2;
+            return [0, top, DESIGN_W, top + v.hd];
+          },
           (c, x0) =>
             paintGuide(
               c,
               texts,
               x0,
+              -(this.view.hd - DESIGN_H) / 2,
+              (this.view.hd + DESIGN_H) / 2,
               CARD_SMALLEST_TEXT * this.cardS,
               this.guideTilt,
             ),
