@@ -469,9 +469,16 @@ export class Game {
         if (this.touch) {
           this.choosing = true;
           askControls((mode) => {
-            this.touch?.choose(mode);
+            const answered = this.touch?.choose(mode) ?? Promise.resolve();
             this.choosing = false;
             this.dirty = true;
+            // The tap that chose is the player's go: the run starts by itself once the phone has answered about its tilt (an
+            // iPhone asks the player, over the game, and the run must not go on behind that), unless the phone is still upright
+            // (the picture asking to turn it waits for its own tap).
+            answered.then(() => {
+              if (this.paused && !this.upright && !this.runner.over)
+                this.setPaused(false);
+            });
           });
         }
       }),

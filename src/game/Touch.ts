@@ -69,6 +69,8 @@ export class Touch {
   /** Whether the tilt has been refused, and whether a request for it is out; and how the whole screen was asked for. */
   private tiltRefused = false;
   private tiltAsking = false;
+  /** The question to the player about the tilt, while it is out (see choose). */
+  private tiltAnswer: Promise<void> | null = null;
   /** Refusals so far, and whether the screen has been entered: once it has, it is never asked for again this visit. */
   private fullscreenTries = 0;
   private fullscreenEntered = false;
@@ -92,12 +94,14 @@ export class Touch {
 
   /**
    * The player's choice. Call it from their tap on the choice: on an iPhone that is what lets the tilt be asked for. The
-   * tilt, if chosen, balances once the device reports it; until then (and if it never does) the edges do.
+   * tilt, if chosen, balances once the device reports it; until then (and if it never does) the edges do. The promise is kept
+   * once the phone has answered about its tilt (an iPhone asks the player, over the game), so the run can wait for that.
    */
-  choose(mode: BalanceMode) {
+  choose(mode: BalanceMode): Promise<void> {
     this.chosen = mode;
     this.fingers.clear();
     this.ask();
+    return this.tiltAnswer ?? Promise.resolve();
   }
 
   /** Whether the device's tilt is balancing (rather than the edges of the screen). */
@@ -227,7 +231,7 @@ export class Touch {
       !this.tiltAsking
     ) {
       this.tiltAsking = true;
-      ask
+      this.tiltAnswer = ask
         .call(DeviceOrientationEvent)
         .then((answer) => {
           if (answer === "denied") this.tiltRefused = true;
