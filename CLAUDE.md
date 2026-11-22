@@ -25,7 +25,12 @@ Setup, scripts and the map of the code are in [README.md](README.md).
 - **No title screen, no menus.** The page opens on the loading screen (plain HTML in `index.html`, driven
   by `src/boot.ts`) and goes straight into the run when the game is ready.
 - **The loading screen** (plain HTML in `index.html`) uses the HUD's look: a row of upright chevron cells like its bars, lit one
-  by one in place. Only a transform or an opacity changes, no blur, and it shows the game's name and one line. The bar is real
+  by one in place. Only a transform or an opacity changes, no blur, and it shows the game's name and one line. It opens with a
+  short animation of the emblem (ring, dotted ring, serpent's wave, cinnabar head, then the name), played on every visit (decided
+  2026-11-22: not only the first), and **nothing is fetched or run while it plays**: `index.html`'s own script loads the game's
+  code and asks for the startup models only after `BOOT_START_MS`, so it cannot stutter. The bar then fills at a paced rate
+  (`BOOT_CELL_MS`), never ahead of the real progress. The logo files are in `public/logo/` (not loaded by the game; the emblem
+  there is drawn from the loading screen's own, keep them in step). The bar is real
   progress: report a step with `bootStage` (weights in `constants/boot.ts`), and load a startup model with `game/loadModel.ts`. A download that fails is tried again (`src/net.ts`, `LOAD_TRIES`); if a needed model still cannot arrive, a card says so and offers to reload (`src/failed.ts`).
   The serpent's head is deliberately not part of it (it is the biggest file): it is fetched once the run is a tenth of the way along (`HEAD_FETCH_AT`, a place not a timer, so a jump ahead fetches it at once)
   (`SerpentHead.begin()`), and the runner holds short of it on a slow connection (`HEAD_HOLD_BEFORE`). Load any new big file that

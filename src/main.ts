@@ -1,7 +1,5 @@
-import "@fontsource/chakra-petch/latin-400.css";
-import "@fontsource/chakra-petch/latin-500.css";
-import "@fontsource/chakra-petch/latin-600.css";
-import "./index.css";
+// The fonts and the page's styles are loaded by index.html's own script, which then loads this one once the loading
+// screen's opening is over (BOOT_START_MS).
 import { bootStage } from "./boot";
 import { Game } from "./game/Game";
 

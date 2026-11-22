@@ -1,4 +1,10 @@
-import { BOOT_FADE_MS, BOOT_MIN_SHOWN_MS, BOOT_WEIGHTS } from "./constants";
+import {
+  BOOT_CELL_MS,
+  BOOT_FADE_MS,
+  BOOT_MIN_SHOWN_MS,
+  BOOT_START_MS,
+  BOOT_WEIGHTS,
+} from "./constants";
 import { cursors } from "./cursor";
 
 /**
@@ -34,10 +40,35 @@ function light(count: number): void {
   });
 }
 
-/** Move the bar to `fraction` (0 to 1): that share of its cells lit (a cell's light is an opacity, so a busy main thread cannot stutter it). */
+let pacer: ReturnType<typeof setInterval> | undefined;
+/** Runs once the bar is full (see bootDone). */
+let whenFull: (() => void) | undefined;
+
+/**
+ * Lights the cells toward the real progress, one at a time, and not before the bar has appeared (after the loading screen's
+ * opening): the loading is often over behind the opening, and a bar that showed up half done would say nothing.
+ */
+function pace(): void {
+  if (pacer) return;
+  pacer = setInterval(() => {
+    // (The page's own clock, as the opening's CSS starts when the page does.)
+    if (performance.now() < BOOT_START_MS) return;
+    const want = Math.floor(shown * cells.length + 1e-6);
+    if (lit < want) light(lit + 1);
+    if (lit >= cells.length) {
+      clearInterval(pacer);
+      pacer = undefined;
+      const run = whenFull;
+      whenFull = undefined;
+      run?.();
+    }
+  }, BOOT_CELL_MS);
+}
+
+/** Move the bar to `fraction` (0 to 1): the share of its cells that will be lit (a cell's light is an opacity, so a busy main thread cannot stutter it). */
 export function bootProgress(fraction: number): void {
   shown = Math.max(shown, Math.min(1, Math.max(0, fraction)));
-  light(Math.floor(shown * cells.length + 1e-6));
+  pace();
   document
     .getElementById("boot-cells")
     ?.setAttribute("aria-valuenow", String(Math.round(shown * 100)));
@@ -80,14 +111,17 @@ export function bootDownloaded(url: string): void {
 /** Fill the bar and fade the loading screen out; `then` runs as the fade starts. */
 export function bootDone(then: () => void): void {
   bootProgress(1);
-  const wait = Math.max(0, BOOT_MIN_SHOWN_MS - (performance.now() - started));
-  setTimeout(() => {
-    then();
-    const boot = document.getElementById("boot");
-    if (!boot) return;
-    boot.classList.add("done");
-    setTimeout(() => boot.remove(), BOOT_FADE_MS);
-  }, wait);
+  // The screen goes once the bar has filled (it is paced, see pace) and it has been up for the shortest time.
+  whenFull = () => {
+    const wait = Math.max(0, BOOT_MIN_SHOWN_MS - (performance.now() - started));
+    setTimeout(() => {
+      then();
+      const boot = document.getElementById("boot");
+      if (!boot) return;
+      boot.classList.add("done");
+      setTimeout(() => boot.remove(), BOOT_FADE_MS);
+    }, wait);
+  };
 }
 
 /** Change the loading screen's one line (it fades out and in), and show whether the game is being tuned to the device. */

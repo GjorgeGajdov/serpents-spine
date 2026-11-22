@@ -4,7 +4,12 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <title>Serpent's Spine</title>
+    <!-- The icon in every form a browser asks for: the vector one first, a .ico and a 32 px picture for those that do not take
+         it, and the picture a phone puts on its home screen (the round mark on a square of its own dark). -->
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <!-- Tints a phone browser's address bar to the loading screen's dark. -->
     <meta name="theme-color" content="#0b0a12" />
   </head>
@@ -24,7 +29,8 @@
         justify-content: center;
         gap: 22px;
         overflow: hidden;
-        background: radial-gradient(ellipse at center, #1c1826 0%, #0b0a12 72%);
+        /* Plain and dark: almost no colour, a soft lighter middle fading to the edges, so the mark and the lettering are what you see. */
+        background: radial-gradient(ellipse at center, #17161f 0%, #0b0a10 75%);
         color: #ecd9b0;
         font-family: "Chakra Petch", "Segoe UI", system-ui, sans-serif;
         user-select: none;
@@ -35,58 +41,130 @@
         opacity: 0;
         pointer-events: none;
       }
-      /* Two slow banks of mist, like the sea of clouds the serpent hangs over. Only a transform moves. */
-      #boot .mist {
-        position: absolute;
-        left: -20%;
-        right: -20%;
-        bottom: -8%;
-        height: 42%;
-        pointer-events: none;
-        background:
-          radial-gradient(ellipse at 28% 62%, rgba(126, 230, 189, 0.07), transparent 62%),
-          radial-gradient(ellipse at 72% 44%, rgba(236, 217, 176, 0.06), transparent 58%);
-        animation: boot-drift 38s ease-in-out infinite alternate;
-        will-change: transform;
-      }
-      #boot .mist.high {
-        bottom: auto;
-        top: -10%;
-        height: 34%;
-        opacity: 0.6;
-        animation-duration: 54s;
-        animation-direction: alternate-reverse;
-      }
-      @keyframes boot-drift {
-        from {
-          transform: translateX(-4%);
-        }
-        to {
-          transform: translateX(4%);
-        }
-      }
-      /* A key-fret border along the top and bottom, as on the HUD. */
-      #boot .fret {
-        position: absolute;
-        left: 0;
-        right: 0;
-        height: 12px;
-        pointer-events: none;
-        opacity: 0.16;
-        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='12' viewBox='0 0 16 12'%3E%3Cpath d='M0 10H4V2H12V10H16' fill='none' stroke='%23ecd9b0' stroke-width='1.5' shape-rendering='crispEdges'/%3E%3C/svg%3E");
-        background-repeat: repeat-x;
-        background-position: center;
-      }
-      #boot .fret.top {
-        top: max(22px, env(safe-area-inset-top));
-      }
-      #boot .fret.bottom {
-        bottom: max(22px, env(safe-area-inset-bottom));
-      }
       #boot .emblem {
-        width: 64px;
-        height: 64px;
+        width: 88px;
+        height: 88px;
+        overflow: visible;
         filter: drop-shadow(0 0 10px rgba(126, 230, 189, 0.35));
+      }
+      /* The opening, played once as the page appears (about 2.3 seconds, with nothing else being fetched or started, so it
+         cannot stutter: see the script at the end), then the bar takes over: the mark rises, the ring
+         and the serpent draw themselves, the cinnabar head lights and a ripple leaves it, the name comes in, then the bar.
+         Each part's resting look is its plain style, so with motion reduced they simply show. Only a transform, an opacity
+         or a line being drawn changes. */
+      #boot .mark {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 22px;
+        animation: boot-rise 1.1s cubic-bezier(0.16, 0.84, 0.3, 1) backwards;
+      }
+      #boot .emblem .ring {
+        animation: boot-draw 0.9s ease-out backwards;
+      }
+      #boot .emblem .wave {
+        animation: boot-draw 0.8s ease-out 0.25s backwards;
+      }
+      #boot .emblem .ticks {
+        transform-origin: 24px 24px;
+        animation:
+          boot-fade 1s ease-out 0.2s backwards,
+          boot-spin 90s linear infinite;
+      }
+      #boot .emblem .head {
+        transform-origin: 37.4px 15.6px;
+        animation: boot-pop 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.2) 0.95s backwards;
+      }
+      #boot .emblem .ripple {
+        transform-origin: 37.4px 15.6px;
+        opacity: 0;
+        animation: boot-ripple 0.9s ease-out 1s backwards;
+      }
+      #boot h1 {
+        animation: boot-in 0.7s ease-out 1.2s backwards;
+      }
+      #boot .rule path.draw {
+        animation: boot-draw 0.6s ease-out 1.5s backwards;
+      }
+      #boot .rule .head {
+        animation: boot-fade 0.4s ease-out 1.5s backwards;
+      }
+      #boot p {
+        animation: boot-in 0.6s ease-out 1.7s backwards;
+      }
+      #boot .snake {
+        animation: boot-fade 0.4s ease-out 1.9s backwards;
+      }
+      @keyframes boot-rise {
+        from {
+          opacity: 0;
+          transform: translateY(14px) scale(0.92);
+        }
+      }
+      /* A line being drawn: nothing shows until it starts (a round end cap would show as a dot). */
+      /* The lines are dashed only while they draw (the dash is the whole path, "1" with pathLength 1): once drawn the dashes
+         are dropped, so a ring is one unbroken line and has no hairline gap where its start meets its end. */
+      @keyframes boot-draw {
+        0% {
+          opacity: 0;
+          stroke-dasharray: 1;
+          stroke-dashoffset: 1;
+        }
+        1% {
+          opacity: 1;
+          stroke-dasharray: 1;
+          stroke-dashoffset: 1;
+        }
+        99.5% {
+          opacity: 1;
+          stroke-dasharray: 1;
+          stroke-dashoffset: 0;
+        }
+        100% {
+          opacity: 1;
+          stroke-dasharray: none;
+          stroke-dashoffset: 0;
+        }
+      }
+      @keyframes boot-fade {
+        from {
+          opacity: 0;
+        }
+      }
+      @keyframes boot-in {
+        from {
+          opacity: 0;
+          transform: translateY(8px);
+        }
+      }
+      @keyframes boot-pop {
+        0% {
+          opacity: 0;
+          transform: scale(0);
+        }
+        60% {
+          opacity: 1;
+          transform: scale(1.5);
+        }
+        100% {
+          opacity: 1;
+          transform: scale(1);
+        }
+      }
+      @keyframes boot-ripple {
+        0% {
+          opacity: 0.7;
+          transform: scale(0.06);
+        }
+        100% {
+          opacity: 0;
+          transform: scale(1);
+        }
+      }
+      @keyframes boot-spin {
+        to {
+          transform: rotate(360deg);
+        }
       }
       #boot h1 {
         margin: 0;
@@ -119,7 +197,7 @@
         opacity: 0;
       }
       /* While the game is being tuned to the device the ring round the serpent breathes. */
-      #boot.tuning .emblem circle {
+      #boot.tuning .emblem .ring {
         animation: boot-breathe 1.4s ease-in-out infinite;
         transform-origin: 24px 24px;
       }
@@ -135,8 +213,13 @@
         }
       }
       @media (prefers-reduced-motion: reduce) {
-        #boot.tuning .emblem circle,
-        #boot .mist {
+        #boot.tuning .emblem .ring,
+        #boot .mark,
+        #boot .emblem *,
+        #boot h1,
+        #boot p,
+        #boot .rule *,
+        #boot .snake {
           animation: none;
         }
       }
@@ -474,28 +557,27 @@
       }
     </style>
     <div id="boot">
-      <div class="mist"></div>
-      <div class="mist high"></div>
-      <div class="fret top"></div>
-      <div class="fret bottom"></div>
-      <!-- The serpent: a winding jade body with a red head, inside a ring. -->
+      <div class="mark">
+      <!-- The serpent: a winding jade body with a red head, inside a ring (with fine ticks turning slowly round it). -->
       <svg class="emblem" viewBox="0 0 48 48" aria-hidden="true">
-        <circle cx="24" cy="24" r="21.5" fill="none" stroke="#ecd9b0" stroke-opacity="0.4" />
-        <path
-          d="M9.5 30 C14 15 21 15 24 24 C27 33 33.5 33 36.5 21.5"
-          fill="none"
-          stroke="#7ee6bd"
-          stroke-width="3.2"
-          stroke-linecap="round"
-        />
-        <path d="M39 11.6 l4.6 4.6 -4.6 4.6 -4.6 -4.6z" fill="#e84832" />
+        <g class="ticks">
+          <circle cx="24" cy="24" r="23.6" fill="none" stroke="#ecd9b0" stroke-opacity="0.4" stroke-width="1.2" stroke-dasharray="0.5 2.4" />
+        </g>
+        <circle class="ripple" cx="37.4" cy="15.6" r="16" fill="none" stroke="#e84832" stroke-width="1" vector-effect="non-scaling-stroke" />
+        <g transform="rotate(-90 24 24)">
+          <circle class="ring" cx="24" cy="24" r="21.5" fill="none" stroke="#ecd9b0" stroke-opacity="0.55" stroke-width="0.9" pathLength="1" />
+        </g>
+        <path class="wave" d="M9.5 30 C14 15 21 15 24 24 C27 33 33 33 35.8 23" fill="none" stroke="#7ee6bd" stroke-width="3.2" stroke-linecap="round" pathLength="1" />
+        <path class="head" d="M37.4 11.6 l4 4 -4 4 -4 -4z" fill="#e84832" />
       </svg>
       <h1>Serpent's Spine</h1>
       <svg class="rule" viewBox="0 0 220 10" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-        <path d="M0 5H92M128 5H220" stroke="#ecd9b0" stroke-opacity="0.35" stroke-width="1" />
-        <path d="M110 0.6 l4.4 4.4 -4.4 4.4 -4.4 -4.4z" fill="#e84832" />
+        <path class="draw" d="M92 5H0" stroke="#ecd9b0" stroke-opacity="0.35" stroke-width="1" pathLength="1" />
+        <path class="draw" d="M128 5H220" stroke="#ecd9b0" stroke-opacity="0.35" stroke-width="1" pathLength="1" />
+        <path class="head" d="M110 0.6 l4.4 4.4 -4.4 4.4 -4.4 -4.4z" fill="#e84832" />
       </svg>
       <p id="boot-line" aria-live="polite">Reach the serpent's head</p>
+      </div>
       <!-- The serpent as a progress bar: 24 upright chevron scales in a row, with air between them. -->
       <div class="snake" id="boot-cells" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
         <i style="left:10.0px;top:5.0px"></i>
@@ -586,6 +668,31 @@
       <p id="choose-allow"></p>
     </div>
     <div id="root"></div>
-    <script type="module" src="/src/main.ts"></script>
+    <!-- Nothing is fetched or run while the opening plays (BOOT_START_MS, constants/boot.ts): the fonts and the styles are all that
+         arrive at first, so the opening runs smooth. Then the startup models are asked for and the game's code is loaded, and the
+         loading screen's bar follows the real progress. -->
+    <script type="module">
+      import "@fontsource/chakra-petch/latin-400.css";
+      import "@fontsource/chakra-petch/latin-500.css";
+      import "@fontsource/chakra-petch/latin-600.css";
+      import "/src/index.css";
+      import { BOOT_START_MS } from "/src/constants/boot.ts";
+
+      setTimeout(
+        () => {
+          for (const href of window.__startupModels || []) {
+            const link = document.createElement("link");
+            link.rel = "preload";
+            link.as = "fetch";
+            link.crossOrigin = "";
+            link.fetchPriority = "low";
+            link.href = href;
+            document.head.append(link);
+          }
+          import("/src/main.ts");
+        },
+        Math.max(0, BOOT_START_MS - performance.now()),
+      );
+    </script>
   </body>
 </html>

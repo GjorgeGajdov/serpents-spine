@@ -9,10 +9,10 @@ const STARTUP_MODELS = [
 ];
 
 /**
- * Tell the browser what the page is certain to need, in the built index.html, so those downloads start while the script
- * is still arriving instead of after it has run:
+ * Tell the browser what the page is certain to need, in the built index.html, so those downloads start at once:
  * - the loading screen's two fonts (their file names carry a hash, so they are looked up in the build),
- * - the startup models, at low priority, so they never slow down the script that the page needs first.
+ * (The startup models are not hinted here: they are asked for from index.html's script once the loading screen's opening is
+ * over, so nothing is downloading while it plays. This only hands it their list, as window.__startupModels.)
  * (The dev server skips this: its file names are not the built ones.)
  */
 function preloadHints(): Plugin {
@@ -37,18 +37,11 @@ function preloadHints(): Plugin {
               },
             });
         }
-        for (const model of STARTUP_MODELS)
-          tags.push({
-            tag: "link",
-            injectTo: "head",
-            attrs: {
-              rel: "preload",
-              as: "fetch",
-              crossorigin: "",
-              fetchpriority: "low",
-              href: `./${model}`,
-            },
-          });
+        tags.push({
+          tag: "script",
+          injectTo: "head",
+          children: `window.__startupModels=${JSON.stringify(STARTUP_MODELS.map((m) => `./${m}`))}`,
+        });
         return tags;
       },
     },

@@ -1,7 +1,14 @@
 /** The loading screen (index.html, src/boot.ts). */
 
-/** The shortest time it stays up, in milliseconds, so a fast load reads as a screen and not as a flicker. */
-export const BOOT_MIN_SHOWN_MS = 700;
+/** The shortest time it stays up, in milliseconds: long enough for the opening to play (about 2.7 s, see index.html), so a fast load still reads as a screen. */
+export const BOOT_MIN_SHOWN_MS = 2800;
+/**
+ * The loading screen's opening (index.html) plays with nothing else going on: the models are asked for and the game's code
+ * is loaded only this many milliseconds in, so downloads, parsing and setup cannot make it stutter. The bar's cells then light
+ * one every `BOOT_CELL_MS` at most, so a quick load still shows the bar filling.
+ */
+export const BOOT_START_MS = 2300;
+export const BOOT_CELL_MS = 35;
 /** How long its fade-out lasts, in milliseconds. Keep it a little over the CSS transition in index.html. */
 export const BOOT_FADE_MS = 900;
 
