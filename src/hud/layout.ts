@@ -10,6 +10,9 @@ import {
   TOUCH_CARD_FIT,
   TOUCH_CARD_MAX,
   TOUCH_CARD_TEXT_PX,
+  TOUCH_CORNER_MARGIN_PX,
+  TOUCH_DIAL_LABEL_PX,
+  TOUCH_DIAL_SHARE,
   TOUCH_HINTS_FIT,
   TOUCH_HINTS_MAX,
   TOUCH_HINTS_TEXT_PX,
@@ -18,8 +21,6 @@ import {
   TOUCH_READOUT_SHARE,
   TOUCH_TARGET_PX,
   TOUCH_TOP_GAP_PX,
-  TOUCH_TOP_INSET_PX,
-  TOUCH_TOP_MARGIN_PX,
 } from "../constants";
 import type { Anchor, Box, View } from "./types";
 
@@ -74,16 +75,40 @@ export function cornerScale(v: View, touch: boolean, hitSize: number): number {
   );
 }
 
-/** A box of the design, grown by `s` about the point (`cx`, `cy`). */
-export function growAbout(box: Box, s: number, cx: number, cy: number): Box {
-  const x = (v: number) => cx + (v - cx) * s;
-  const y = (v: number) => cy + (v - cy) * s;
+/** A box of the design, grown by `s` about the point (`cx`, `cy`), then moved by (`dx`, `dy`). */
+export function growAbout(
+  box: Box,
+  s: number,
+  cx: number,
+  cy: number,
+  dx = 0,
+  dy = 0,
+): Box {
+  const x = (v: number) => cx + (v - cx) * s + dx;
+  const y = (v: number) => cy + (v - cy) * s + dy;
   return [x(box[0]), y(box[1]), x(box[2]), y(box[3])];
 }
 
-/** A box of the bottom-right corner's artwork, grown by `s` about the screen's bottom-right corner. */
-export function growCorner(box: Box, s: number): Box {
-  return growAbout(box, s, DESIGN_W, DESIGN_H);
+/** A box of the bottom-right corner's artwork, grown by `s` about the screen's bottom-right corner, then moved by (`dx`, `dy`). */
+export function growCorner(box: Box, s: number, dx = 0, dy = 0): Box {
+  return growAbout(box, s, DESIGN_W, DESIGN_H, dx, dy);
+}
+
+/**
+ * How far a bottom corner's drawing (grown `s` times about its corner) must move toward the middle of the screen, in
+ * design pixels sideways and up, for its visible edge to sit TOUCH_CORNER_MARGIN_PX from the screen's side and bottom.
+ * `edgeX` and `edgeY` are how far that edge is from the corner in the design, unscaled. Negative moves it toward the corner.
+ */
+export function cornerShift(
+  v: View,
+  touch: boolean,
+  s: number,
+  edgeX: number,
+  edgeY: number,
+): { x: number; y: number } {
+  if (!touch) return { x: 0, y: 0 };
+  const want = TOUCH_CORNER_MARGIN_PX / (v.k / v.dpr);
+  return { x: want - edgeX * s, y: want - edgeY * s };
 }
 
 /**
@@ -109,6 +134,8 @@ export function cardScale(
 export interface TopScales {
   readout: number;
   dial: number;
+  /** The dial's label's size, in the dial's own design pixels. */
+  label: number;
   /** In the design's pixels. */
   margin: number;
   inset: number;
@@ -116,7 +143,8 @@ export interface TopScales {
 
 /**
  * How the top is drawn (see TOUCH_READOUT_DIGIT_PX and the rest): as designed with a mouse. `group` is the width of one
- * read-out in the design, `digit` the height of its digits, `dialWidth` the dial's width.
+ * read-out in the design, `digit` the height of its digits, `dialWidth` the dial's width, `side` and `top` how far inside
+ * a read-out's area its drawing starts (so its drawing, not its area, sits TOUCH_CORNER_MARGIN_PX from the corner).
  */
 export function topScales(
   v: View,
@@ -124,8 +152,10 @@ export function topScales(
   group: number,
   digit: number,
   dialWidth: number,
+  side: number,
+  top: number,
 ): TopScales {
-  if (!touch) return { readout: 1, dial: 1, margin: 0, inset: 0 };
+  if (!touch) return { readout: 1, dial: 1, label: 12.5, margin: 0, inset: 0 };
   const css = v.k / v.dpr;
   const readout = Math.max(
     1,
@@ -136,13 +166,21 @@ export function topScales(
     ),
   );
   const room =
-    v.w - 2 * (TOUCH_TOP_MARGIN_PX + group * readout * css + TOUCH_TOP_GAP_PX);
-  const dial = Math.max(1, Math.min(readout, room / (dialWidth * css)));
+    v.w -
+    2 * (TOUCH_CORNER_MARGIN_PX + group * readout * css + TOUCH_TOP_GAP_PX);
+  const dial = Math.max(
+    1,
+    Math.min(
+      (TOUCH_DIAL_SHARE * v.w) / (dialWidth * css),
+      room / (dialWidth * css),
+    ),
+  );
   return {
     readout,
     dial,
-    margin: TOUCH_TOP_MARGIN_PX / css,
-    inset: TOUCH_TOP_INSET_PX / css,
+    label: Math.max(12.5, TOUCH_DIAL_LABEL_PX / (dial * css)),
+    margin: TOUCH_CORNER_MARGIN_PX / css - side * readout,
+    inset: TOUCH_CORNER_MARGIN_PX / css - top * readout,
   };
 }
 

@@ -33,18 +33,23 @@ export const TOUCH_CARD_MAX = 3.5;
 
 /**
  * On a touch screen the top is drawn larger too. The speed and distance read-outs each sit at their own corner of the
- * screen (TOUCH_TOP_MARGIN_PX from its side, TOUCH_TOP_INSET_PX from the top), large enough for their digits to be
- * TOUCH_READOUT_DIGIT_PX CSS pixels tall (at most TOUCH_READOUT_MAX times their design size, and the two together
- * taking at most TOUCH_READOUT_SHARE of the screen's width); the balance dial between them is drawn as large as the
- * room left allows (TOUCH_TOP_GAP_PX clear of each), though not larger than they are. DIAL_WIDTH is the dial's width
- * in the design.
+ * screen, large enough for their digits to be TOUCH_READOUT_DIGIT_PX CSS pixels tall (at most TOUCH_READOUT_MAX times
+ * their design size, and the two together taking at most TOUCH_READOUT_SHARE of the screen's width). They are small and
+ * plain there (no bar). The balance dial between them is drawn TOUCH_DIAL_SHARE of the screen's width, as far as the
+ * room left allows (TOUCH_TOP_GAP_PX clear of each), with its label TOUCH_DIAL_LABEL_PX CSS pixels tall. DIAL_WIDTH is
+ * the dial's width in the design.
  */
-export const TOUCH_READOUT_DIGIT_PX = 30;
-export const TOUCH_READOUT_MAX = 2.2;
-export const TOUCH_READOUT_SHARE = 0.55;
-export const TOUCH_TOP_MARGIN_PX = 28;
-export const TOUCH_TOP_INSET_PX = 12;
+export const TOUCH_READOUT_DIGIT_PX = 26;
+export const TOUCH_READOUT_MAX = 2;
+export const TOUCH_READOUT_SHARE = 0.3;
+export const TOUCH_DIAL_SHARE = 0.48;
+export const TOUCH_DIAL_LABEL_PX = 13;
 export const TOUCH_TOP_GAP_PX = 10;
+/**
+ * On a touch screen, how far from the screen's edges the visible drawing of each of the four corners' pieces sits (the
+ * read-outs at the top, the hints and the buttons at the bottom), in CSS pixels, so they all keep the same distance.
+ */
+export const TOUCH_CORNER_MARGIN_PX = 28;
 export const DIAL_WIDTH = 540;
 
 /**
@@ -52,9 +57,9 @@ export const DIAL_WIDTH = 540;
  * pixels tall, though the five rows never fill more than TOUCH_HINTS_FIT of the screen's height, and at most
  * TOUCH_HINTS_MAX times their design size.
  */
-export const TOUCH_HINTS_TEXT_PX = 12;
-export const TOUCH_HINTS_FIT = 0.6;
-export const TOUCH_HINTS_MAX = 2.4;
+export const TOUCH_HINTS_TEXT_PX = 14;
+export const TOUCH_HINTS_FIT = 0.7;
+export const TOUCH_HINTS_MAX = 2.8;
 
 /** The balance dial is a ring around this centre, far below the top of the design's screen. */
 export const DIAL_CX = 836;

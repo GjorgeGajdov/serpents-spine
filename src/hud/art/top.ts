@@ -5,7 +5,7 @@
  */
 import { DESIGN_W } from "../../constants";
 import type { Ctx, HudTexts } from "../types";
-import { paintDial } from "./dial";
+import { DIAL_LABEL, paintDial } from "./dial";
 
 /** How far down the top's shade reaches, in design pixels, and how dark it is at the very top. */
 const SHADE_DEPTH = 150;
@@ -15,7 +15,12 @@ const SHADE_DARK = 0.5;
  * The top: the shade across the whole width (`x0` is the screen's left edge in design pixels, so it reaches both
  * edges on a screen wider than the design), and the dial.
  */
-export function paintTop(ctx: Ctx, tx: HudTexts, x0: number) {
+export function paintTop(
+  ctx: Ctx,
+  tx: HudTexts,
+  x0: number,
+  labelSize = DIAL_LABEL,
+) {
   const g = ctx.createLinearGradient(0, 0, 0, SHADE_DEPTH);
   g.addColorStop(0, `rgba(6,6,12,${SHADE_DARK})`);
   g.addColorStop(0.45, `rgba(6,6,12,${SHADE_DARK * 0.45})`);
@@ -23,5 +28,5 @@ export function paintTop(ctx: Ctx, tx: HudTexts, x0: number) {
   ctx.fillStyle = g;
   ctx.fillRect(x0, 0, DESIGN_W - 2 * x0, SHADE_DEPTH);
 
-  paintDial(ctx, tx.balance);
+  paintDial(ctx, tx.balance, labelSize);
 }

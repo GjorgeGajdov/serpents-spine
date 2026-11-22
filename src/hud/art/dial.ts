@@ -38,7 +38,10 @@ function zone(d: number): string {
   return `rgb(${c(1)},${c(2)},${c(3)})`;
 }
 
-export function paintDial(ctx: Ctx, label: string) {
+/** The dial's label size in design pixels as designed; a touch screen draws it larger (see `paintTop`). */
+export const DIAL_LABEL = 12.5;
+
+export function paintDial(ctx: Ctx, label: string, size = DIAL_LABEL) {
   const k = scaleOf(ctx);
 
   // The ruler above the cells: a tick a degree, longer every five, longest at the centre.
@@ -112,20 +115,22 @@ export function paintDial(ctx: Ctx, label: string) {
   }
 
   // The label, between two small diamonds.
+  // (The baseline stays at 24, so a larger label grows upward, away from the needle; its middle is 0.35 of its size above that.)
+  const mid = 24 - 0.35 * size;
   const w = text(ctx, label.toUpperCase(), DIAL_CX, 24, {
-    size: 12.5,
+    size,
     weight: 600,
     align: "center",
-    spacing: 4,
+    spacing: (4 * size) / DIAL_LABEL,
     color: `rgb(${GOLD})`,
   });
   ctx.beginPath();
   for (const side of [-1, 1]) {
     const x = DIAL_CX + side * (w / 2 + 11);
-    ctx.moveTo(x, 16.6);
-    ctx.lineTo(x + 3, 19.6);
-    ctx.lineTo(x, 22.6);
-    ctx.lineTo(x - 3, 19.6);
+    ctx.moveTo(x, mid - 3);
+    ctx.lineTo(x + 3, mid);
+    ctx.lineTo(x, mid + 3);
+    ctx.lineTo(x - 3, mid);
     ctx.closePath();
   }
   ctx.fillStyle = `rgba(${JADE},0.9)`;
@@ -136,7 +141,7 @@ export function paintDial(ctx: Ctx, label: string) {
   // (A row of tiny key-fret spirals stood here once, too small to read and too faint on a bright sky.)
   const headX = w / 2 + 11 + 22;
   // (The label's diamonds are centred on 19.6; the head's centre is a little lower, as the eye reads its glow as above it.)
-  const level = 21.1;
+  const level = mid + 1.5;
   const reach = Math.hypot(DIAL_CY - level, headX);
   const from = (Math.atan2(headX, DIAL_CY - level) * 180) / Math.PI;
   const to = 19;

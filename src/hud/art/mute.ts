@@ -12,6 +12,9 @@ const CX = DESIGN_W - 62;
 const CY = DESIGN_H - 62;
 const R = 21;
 
+/** How far the ring's outer edge is from the screen's right and bottom edges (the sunglasses button's ring is level with it). */
+export const BUTTON_EDGE = DESIGN_W - CX - R;
+
 /** The area the button's layer covers, and the area a click on it counts in (a little larger than the ring). */
 export const MUTE_BOX: Box = [
   DESIGN_W - 200,

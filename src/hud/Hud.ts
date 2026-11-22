@@ -14,6 +14,8 @@ import { GLASSES_BOX, GLASSES_HIT, paintGlasses } from "./art/glasses";
 import { paintGuide } from "./art/guide";
 import {
   HINTS_BOX,
+  HINTS_EDGE_X,
+  HINTS_EDGE_Y,
   HINTS_ROWS,
   HINTS_TEXT,
   KEYS,
@@ -22,7 +24,7 @@ import {
   paintBottomLeft,
   paintKeyDown,
 } from "./art/hints";
-import { MUTE_BOX, MUTE_HIT, paintMute } from "./art/mute";
+import { BUTTON_EDGE, MUTE_BOX, MUTE_HIT, paintMute } from "./art/mute";
 import {
   CARD_BOX,
   CARD_SMALLEST_TEXT,
@@ -36,7 +38,11 @@ import {
 } from "./art/pause";
 import {
   DISTANCE_BOX,
+  DISTANCE_BOX_COMPACT,
+  READOUT_INSET_SIDE,
+  READOUT_INSET_TOP,
   SPEED_BOX,
+  SPEED_BOX_COMPACT,
   TOP_DIGIT,
   paintDistance,
   paintSpeed,
@@ -47,6 +53,7 @@ import {
   type TopScales,
   cardScale,
   cornerScale,
+  cornerShift,
   growAbout,
   growCorner,
   hintsScale,
@@ -91,10 +98,19 @@ export class Hud {
   /** Whether it is a touch screen, and how much larger the bottom-right buttons are drawn then (see `cornerScale`). */
   private touch: boolean;
   private cornerS = 1;
+  /** How far the bottom corners' drawings are moved from their corners, in design pixels (see `cornerShift`). */
+  private cornerD = { x: 0, y: 0 };
+  private hintsD = { x: 0, y: 0 };
   /** How much larger the pause card is drawn on a touch screen (see `cardScale`). */
   private cardS = 1;
   /** How much larger the top and the hints are drawn on a touch screen (see `topScales`, `hintsScale`). */
-  private top: TopScales = { readout: 1, dial: 1, margin: 0, inset: 0 };
+  private top: TopScales = {
+    readout: 1,
+    dial: 1,
+    label: 12.5,
+    margin: 0,
+    inset: 0,
+  };
   private hintsS = 1;
   /** The hints' layer, and whether its balance row shows the tilt (else holding an edge: the device reports no tilt). */
   private hints: Layer;
@@ -157,7 +173,7 @@ export class Hud {
           () => this.top.dial,
           DESIGN_W / 2,
           0,
-          (c, x0) => paintTop(c, texts, x0),
+          (c, x0) => paintTop(c, texts, x0, this.top.label),
         ),
         0,
         true,
@@ -166,12 +182,21 @@ export class Hud {
     this.hints = add(
       new Layer(
         "bl",
-        () => growAbout(HINTS_BOX, this.hintsS, 0, DESIGN_H),
+        () =>
+          growAbout(
+            HINTS_BOX,
+            this.hintsS,
+            0,
+            DESIGN_H,
+            this.hintsD.x,
+            this.hintsD.y,
+          ),
         this.scaled(
           () => this.hintsS,
           0,
           DESIGN_H,
           (c) => paintBottomLeft(c, texts, touch, this.tiltHint),
+          () => this.hintsD,
         ),
         0,
       ),
@@ -183,8 +208,8 @@ export class Hud {
         touch ? "tr" : "top",
         () => this.readoutBox("right"),
         this.readout("right", (c) => {
-          readoutLabel(c, "right", texts.distance);
-          paintDistance(c, Math.max(0, this.shownPercent));
+          readoutLabel(c, "right", texts.distance, touch);
+          paintDistance(c, Math.max(0, this.shownPercent), touch);
         }),
         1,
       ),
@@ -194,9 +219,9 @@ export class Hud {
         touch ? "tl" : "top",
         () => this.readoutBox("left"),
         this.readout("left", (c) => {
-          readoutLabel(c, "left", texts.speed);
+          readoutLabel(c, "left", texts.speed, touch);
           const v = Math.max(0, this.shownSpeed);
-          paintSpeed(c, v, v / this.speedMax);
+          paintSpeed(c, v, v / this.speedMax, touch);
         }),
         1,
       ),
@@ -216,7 +241,8 @@ export class Hud {
     add(
       new Layer(
         "br",
-        () => growCorner(BUTTONS_BOX, this.cornerS),
+        () =>
+          growCorner(BUTTONS_BOX, this.cornerS, this.cornerD.x, this.cornerD.y),
         this.grown((c) => paintButtonsShade(c, touch)),
         0,
       ),
@@ -224,7 +250,8 @@ export class Hud {
     this.soundOn = add(
       new Layer(
         "br",
-        () => growCorner(MUTE_BOX, this.cornerS),
+        () =>
+          growCorner(MUTE_BOX, this.cornerS, this.cornerD.x, this.cornerD.y),
         this.grown((c) => paintMute(c, false, touch)),
         0,
       ),
@@ -232,7 +259,8 @@ export class Hud {
     this.soundOff = add(
       new Layer(
         "br",
-        () => growCorner(MUTE_BOX, this.cornerS),
+        () =>
+          growCorner(MUTE_BOX, this.cornerS, this.cornerD.x, this.cornerD.y),
         this.grown((c) => paintMute(c, true, touch)),
         0,
       ),
@@ -241,7 +269,8 @@ export class Hud {
     this.glassesOn = add(
       new Layer(
         "br",
-        () => growCorner(GLASSES_BOX, this.cornerS),
+        () =>
+          growCorner(GLASSES_BOX, this.cornerS, this.cornerD.x, this.cornerD.y),
         this.grown((c) => paintGlasses(c, true, touch)),
         0,
       ),
@@ -249,7 +278,8 @@ export class Hud {
     this.glassesOff = add(
       new Layer(
         "br",
-        () => growCorner(GLASSES_BOX, this.cornerS),
+        () =>
+          growCorner(GLASSES_BOX, this.cornerS, this.cornerD.x, this.cornerD.y),
         this.grown((c) => paintGlasses(c, false, touch)),
         0,
       ),
@@ -366,15 +396,17 @@ export class Hud {
     cx: number,
     cy: number,
     paint: Painter,
+    shift?: () => { x: number; y: number },
   ): Painter {
     return (ctx, x0) => {
       const s = scale();
-      if (s === 1) {
+      const d = shift?.() ?? { x: 0, y: 0 };
+      if (s === 1 && d.x === 0 && d.y === 0) {
         paint(ctx, x0);
         return;
       }
       ctx.save();
-      ctx.translate(cx, cy);
+      ctx.translate(cx + d.x, cy + d.y);
       ctx.scale(s, s);
       ctx.translate(-cx, -cy);
       paint(ctx, x0);
@@ -382,9 +414,23 @@ export class Hud {
     };
   }
 
-  /** A painter for the bottom-right corner, drawn `cornerS` times larger about the corner. */
+  /** A painter for the bottom-right corner, drawn `cornerS` times larger about the corner and moved by `cornerD`. */
   private grown(paint: Painter): Painter {
-    return this.scaled(() => this.cornerS, DESIGN_W, DESIGN_H, paint);
+    return this.scaled(
+      () => this.cornerS,
+      DESIGN_W,
+      DESIGN_H,
+      paint,
+      () => this.cornerD,
+    );
+  }
+
+  /** Where a read-out is drawn in the design: its full area, or on a touch screen the narrower one without a bar. */
+  private designedBox(side: "left" | "right"): Box {
+    if (this.touch) {
+      return side === "left" ? SPEED_BOX_COMPACT : DISTANCE_BOX_COMPACT;
+    }
+    return side === "left" ? SPEED_BOX : DISTANCE_BOX;
   }
 
   /**
@@ -392,7 +438,7 @@ export class Hud {
    * anchored to that corner then, so these are that corner's own pixels).
    */
   private readoutBox(side: "left" | "right"): Box {
-    const box = side === "left" ? SPEED_BOX : DISTANCE_BOX;
+    const box = this.designedBox(side);
     if (!this.touch) return box;
     const { readout: s, margin, inset } = this.top;
     const w = (box[2] - box[0]) * s;
@@ -409,7 +455,7 @@ export class Hud {
         paint(ctx, x0);
         return;
       }
-      const from = side === "left" ? SPEED_BOX : DISTANCE_BOX;
+      const from = this.designedBox(side);
       const to = this.readoutBox(side);
       ctx.save();
       ctx.translate(side === "left" ? to[0] : to[2], to[1]);
@@ -435,11 +481,30 @@ export class Hud {
     this.top = topScales(
       this.view,
       this.touch,
-      SPEED_BOX[2] - SPEED_BOX[0],
+      this.designedBox("left")[2] - this.designedBox("left")[0],
       TOP_DIGIT,
       DIAL_WIDTH,
+      READOUT_INSET_SIDE,
+      READOUT_INSET_TOP,
     );
     this.hintsS = hintsScale(this.view, this.touch, HINTS_ROWS, HINTS_TEXT);
+    // Every corner's drawing keeps the same distance from the screen's edges: the buttons and the hints are moved to it.
+    const b = cornerShift(
+      this.view,
+      this.touch,
+      this.cornerS,
+      BUTTON_EDGE,
+      BUTTON_EDGE,
+    );
+    this.cornerD = { x: -b.x, y: -b.y };
+    const h = cornerShift(
+      this.view,
+      this.touch,
+      this.hintsS,
+      HINTS_EDGE_X,
+      HINTS_EDGE_Y,
+    );
+    this.hintsD = { x: h.x, y: -h.y };
     for (const layer of this.layers) layer.layout(this.view);
     this.needle.layout(this.view, this.top.dial);
   }
@@ -602,13 +667,23 @@ export class Hud {
   /** Whether a point of the screen (CSS pixels from its top-left corner) is on the sound button. */
   overMute(x: number, y: number): boolean {
     if (!this.visible) return false;
-    return this.inside("br", growCorner(MUTE_HIT, this.cornerS), x, y);
+    return this.inside(
+      "br",
+      growCorner(MUTE_HIT, this.cornerS, this.cornerD.x, this.cornerD.y),
+      x,
+      y,
+    );
   }
 
   /** Whether a point of the screen (CSS pixels from its top-left corner) is on the sunglasses button. */
   overGlasses(x: number, y: number): boolean {
     if (!this.visible) return false;
-    return this.inside("br", growCorner(GLASSES_HIT, this.cornerS), x, y);
+    return this.inside(
+      "br",
+      growCorner(GLASSES_HIT, this.cornerS, this.cornerD.x, this.cornerD.y),
+      x,
+      y,
+    );
   }
 
   /** Light a key cap while its key is held. Keys the HUD does not show are ignored. */

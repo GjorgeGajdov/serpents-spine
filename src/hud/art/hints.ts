@@ -36,6 +36,10 @@ export const HINTS_BOX = [0, DESIGN_H - 260, 560, DESIGN_H] as const;
 export const HINTS_ROWS = 260;
 export const HINTS_TEXT = 12;
 
+/** On a touch screen, how far the drawing's left edge (the bracket) and its bottom edge are from the screen's corner. */
+export const HINTS_EDGE_X = LEFT - 16;
+export const HINTS_EDGE_Y = DESIGN_H - (ROW[3] + 16);
+
 /** Where every row's name starts: past the widest row of caps. */
 const NAMES_AT = LEFT + 74;
 
