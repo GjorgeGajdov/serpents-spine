@@ -49,7 +49,9 @@ dev build a tuning panel (the backtick key, above Tab) changes the game while it
 
 The models (the serpent's body and head, the obstacles, the player's arms, the sunglasses) are generated with Blender scripts and committed as
 `public/models/*.glb`; Blender is an offline tool, not part of the game, and you do not need it to run or change the game (see
-[tools/blender/README.md](tools/blender/README.md)); they were built with Blender 5.2.2 (other versions are untested). The sound effects in `public/sfx/` are made from licensed recordings and
+[tools/blender/README.md](tools/blender/README.md)); they were built with Blender 5.2.2 (other versions are untested). Phones and tablets load copies of the models whose pictures are GPU-compressed
+(`*-ktx.glb`, a quarter of the memory on the graphics card), made from the others by [tools/ktx/convert.mjs](tools/ktx/convert.mjs): run it again
+after changing a model. The sound effects in `public/sfx/` are made from licensed recordings and
 generated sounds (see [scripts/README.md](scripts/README.md)).
 
 **The sound files are not covered by the project's MIT license; each keeps its own.**
@@ -68,6 +70,7 @@ src/
   debug/      Dev-only tools (not in the production build)
 public/       Models and sounds
 tools/blender/  The model-building scripts
+tools/ktx/      Makes the phone's GPU-compressed copies of the models
 ```
 
 ## Performance
