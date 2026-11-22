@@ -129,6 +129,9 @@ Follow the layout already there (it follows the author's other games):
   `tools/blender/`, exported to `public/models/`) for things that need real modelling and that the player looks at,
   such as the hands, the serpent, big props; three.js for effects, things that change shape, and simple repeated
   things. Check that Blender is installed before relying on it. Textures: CC0 or cleared for commercial use only.
+  **After a model is exported to `public/models/`, make its phone copy too:** `node tools/ktx/convert.mjs <name>` (for the
+  segment, obstacles, hands or lite head; the sunglasses have no pictures). Phones and tablets load the `*-ktx.glb` copy, so
+  a stale one would show the old model there while desktop shows the new one.
 - **The test room is gone:** the serpent's body was wanted early (2026-11-15), so pieces are now built and
   tried on the serpent's back (`World.ts`, `Serpent.ts`): HUD, first-person body, run, sprint, dive, hands.
 
