@@ -1,0 +1,12 @@
+{
+  "name": "serpents-spine-ktx",
+  "private": true,
+  "type": "module",
+  "description": "Dev tool: makes the phone's GPU-compressed (KTX2) copies of the game's models. Run from the repository root: node tools/ktx/convert.mjs",
+  "dependencies": {
+    "@gltf-transform/core": "4.5.1",
+    "@gltf-transform/extensions": "4.5.1",
+    "ktx2-encoder": "0.6.0",
+    "sharp": "0.35.5"
+  }
+}
