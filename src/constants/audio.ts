@@ -76,6 +76,8 @@ export const WALL_HIT_LAND_VOLUME = 0.3;
 export const MUSIC_ENDING_FILE = "sfx/music/ending.mp3";
 export const MUSIC_ENDING_VOLUME = 0.55;
 export const MUSIC_FADE_IN = 6;
+/** The music starts this many metres before the end of the run: a little before the runner begins to slow (ARRIVE_FROM). */
+export const MUSIC_ENDING_FROM = 42;
 export const MUSIC_FADE_OUT = 2.5;
 export const MUSIC_PREFETCH_FROM = 0.8;
 

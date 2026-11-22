@@ -1,5 +1,8 @@
 import {
+  AdditiveBlending,
+  Box3,
   type Camera,
+  CanvasTexture,
   Color,
   Group,
   Matrix4,
@@ -7,6 +10,8 @@ import {
   type MeshStandardMaterial,
   type Object3D,
   type Scene,
+  Sprite,
+  SpriteMaterial,
   type Texture,
   type Vector2,
   Vector3,
@@ -14,6 +19,8 @@ import {
 } from "three";
 import {
   ENDING_EYES_RED,
+  ENDING_HALO,
+  ENDING_HALO_STRENGTH,
   SERPENT_HEAD_FAR,
   SERPENT_HEAD_FILE,
   SERPENT_HEAD_LITE_FILE,
@@ -32,6 +39,7 @@ import type { SerpentFrame } from "./types";
 /** Scratch values, so nothing is allocated per frame. */
 const basis = new Matrix4();
 const back = new Vector3();
+const eyeAt = new Vector3();
 /** How far the head reaches from the place it stands at, in metres: it is drawn until all of it has dissolved. */
 const HEAD_REACH = 70;
 
@@ -82,6 +90,9 @@ export class SerpentHead {
   private near: Object3D | null = null;
   private far: Object3D | null = null;
   private gazeNode: Object3D | null = null;
+  /** A soft red halo over each eye (drawn only in the ending's flare), and where each eye is in the head's own space. */
+  private halos: Sprite[] = [];
+  private haloAt: Vector3[] = [];
 
   /** `uniforms` are the body's (Serpent): the same haze, fade and mask. */
   constructor(private uniforms: Record<string, { value: unknown }>) {
@@ -158,7 +169,57 @@ export class SerpentHead {
           pictures.add(value as Texture);
     this.pictures = [...pictures];
     this.object.add(gltf.scene);
+    this.addHalos(gltf.scene);
     this.loaded = true;
+  }
+
+  /**
+   * A soft red halo over each eye, as a sprite: the eyes' own light is a small point that is lost on a screen, a halo round it
+   * is seen at once. The sprites are made once, hidden until the flare, and drawn over the head without depth.
+   */
+  private addHalos(root: Object3D) {
+    const size = 128;
+    const canvas = document.createElement("canvas");
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, "rgba(255,170,150,1)");
+    g.addColorStop(0.12, "rgba(255,60,40,0.95)");
+    g.addColorStop(0.35, "rgba(230,20,10,0.45)");
+    g.addColorStop(0.65, "rgba(190,0,0,0.14)");
+    g.addColorStop(1, "rgba(150,0,0,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, size, size);
+    const material = new SpriteMaterial({
+      map: new CanvasTexture(canvas),
+      blending: AdditiveBlending,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+      fog: false,
+      toneMapped: false,
+    });
+    root.updateMatrixWorld(true);
+    // The eyes are placed in the head's own space, whatever the head's place is just now.
+    const inverse = new Matrix4().copy(this.object.matrixWorld).invert();
+    for (const name of ["eye_r", "eye_l"]) {
+      const node = root.getObjectByName(name);
+      if (!node) continue;
+      const centre = new Box3()
+        .setFromObject(node)
+        .getCenter(new Vector3())
+        .applyMatrix4(inverse);
+      const sprite = new Sprite(material);
+      sprite.position.copy(centre);
+      sprite.renderOrder = 10;
+      sprite.visible = false;
+      sprite.frustumCulled = false;
+      this.object.add(sprite);
+      this.halos.push(sprite);
+      this.haloAt.push(centre);
+    }
   }
 
   /** The body's haze and fade, for a model that is placed rather than bent. */
@@ -195,6 +256,7 @@ export class SerpentHead {
     eye: Vector3,
     glow: number,
     red = 0,
+    halo = 0,
   ) {
     place(at, frame);
     // The model's +x is the serpent's right, +y its up, and -z the way the body runs.
@@ -218,6 +280,17 @@ export class SerpentHead {
     for (const m of this.eyes) {
       m.emissiveIntensity = glow;
       m.emissive.copy(this.eyeBase).lerp(this.eyeRed, red);
+    }
+    // The halos grow with the distance, so they are the same size on the screen however far the runner stands.
+    const lit = Math.min(1, halo * ENDING_HALO_STRENGTH);
+    for (let i = 0; i < this.halos.length; i++) {
+      const sprite = this.halos[i];
+      sprite.visible = lit > 0.01 && this.object.visible;
+      if (!sprite.visible) continue;
+      eyeAt.copy(this.haloAt[i]).applyMatrix4(basis);
+      const width = eye.distanceTo(eyeAt) * ENDING_HALO;
+      sprite.scale.set(width, width, 1);
+      sprite.material.opacity = lit;
     }
     if (this.gazeNode)
       this.gaze.copy(this.gazeNode.position).applyMatrix4(basis);
@@ -248,5 +321,7 @@ export class SerpentHead {
 
   dispose() {
     for (const m of this.materials) m.dispose();
+    this.halos[0]?.material.map?.dispose();
+    this.halos[0]?.material.dispose();
   }
 }

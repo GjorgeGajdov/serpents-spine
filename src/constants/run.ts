@@ -17,9 +17,9 @@ export const SPEED_RESPONSE = 3;
  * ARRIVE_WALK_SPEED metres a second by ARRIVE_WALK_AT metres before the end, walks on, and over the last ARRIVE_STOP
  * metres comes to a stop exactly at the end.
  */
-export const ARRIVE_FROM = 45;
-export const ARRIVE_WALK_AT = 10;
-export const ARRIVE_WALK_SPEED = 1.4;
+export const ARRIVE_FROM = 26;
+export const ARRIVE_WALK_AT = 4;
+export const ARRIVE_WALK_SPEED = 2.2;
 export const ARRIVE_STOP = 2;
 
 /**

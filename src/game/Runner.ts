@@ -38,6 +38,10 @@ import {
   ENDING_FALL_LOOK,
   ENDING_FALL_SLOW,
   ENDING_GLOW,
+  ENDING_HOLD,
+  ENDING_HUSH,
+  ENDING_KICK,
+  ENDING_PUNCH,
   ENDING_QUAKE,
   ENDING_SHAKE,
   ENDING_SHAKE_SHIFT,
@@ -187,6 +191,9 @@ export class Runner {
     ENDING_BACK,
     ENDING_STEP_TIME,
     ENDING_ZOOM,
+    ENDING_HOLD,
+    ENDING_KICK,
+    ENDING_PUNCH,
   };
   /** Metres a second, and metres travelled along the serpent since its tail. */
   speed = SPEED_RUN;
@@ -244,6 +251,10 @@ export class Runner {
   private ironSide = 1;
   /** The knock of hitting the gap's far face: 1 at the hit, dying away. */
   private jolt = 0;
+  /** The ending's jolts: each quake beat and the ignition kick the view (1 or more, dying away, the side alternating), and the ignition snaps it in. */
+  private kick = 0;
+  private kickSign = 1;
+  private punch = 0;
   /**
    * Seconds into a crash into a ring, or -1; where along the run it happened; and how far the view has tipped back
    * (radians, taken off the pitch).
@@ -546,6 +557,11 @@ export class Runner {
     return this.arriving();
   }
 
+  /** How many metres of the run are left to the head. */
+  get metresLeft(): number {
+    return Math.max(0, this.settings.RUN_LENGTH - this.travelled);
+  }
+
   private arriving(): number {
     const s = this.settings;
     const toEnd = s.RUN_LENGTH - this.travelled;
@@ -727,6 +743,8 @@ export class Runner {
     this.endSide = 0;
     this.endStepped = 0;
     this.endBackSpeed = 0;
+    this.kick = 0;
+    this.punch = 0;
     this.shakeAmp = 0;
     this.endZoom = 0;
     this.across = 0;
@@ -759,6 +777,8 @@ export class Runner {
     this.endSide = 0;
     this.endStepped = 0;
     this.endBackSpeed = 0;
+    this.kick = 0;
+    this.punch = 0;
     this.shakeAmp = 0;
     this.endZoom = 0;
     this.across = 0;
@@ -872,6 +892,8 @@ export class Runner {
    */
   private ending(dt: number) {
     const s = this.settings;
+    this.kick *= Math.exp(-dt * 7);
+    this.punch *= Math.exp(-dt * 5);
     const want = this.endPhase >= 2 && !this.endingFall ? 1 : 0;
     this.endZoom += (want - this.endZoom) * (1 - Math.exp(-dt * 0.8));
     const q = this.endQuakeTime;
@@ -911,6 +933,26 @@ export class Runner {
     this.acrossRate = dt > 0 ? (this.across - before) / dt : 0;
     this.shakeAmp = this.endQuake;
     if (q >= total) this.startEndingFall();
+  }
+
+  /** A beat of the quake, `strength` 0 to 1: the view is jolted, a little to the other side each time. */
+  beatKick(strength: number) {
+    this.kick = Math.max(this.kick, strength);
+    this.kickSign = -this.kickSign;
+  }
+
+  /** The eyes ignite: a hard jolt and a snap of the view inward. */
+  flarePunch() {
+    this.punch = 1;
+    this.beatKick(1.5);
+  }
+
+  /** The moment just before the eyes ignite, when the music is cut so the roar breaks a silence. */
+  get endHush(): boolean {
+    return (
+      this.endClock > 0 &&
+      this.endClock >= this.settings.ENDING_STAND - ENDING_HUSH
+    );
   }
 
   /** Which part of the ending the run is in: 0 not yet, 1 standing, 2 the eyes flare, 3 the quake, 4 the fall. */
@@ -1013,7 +1055,8 @@ export class Runner {
       ? s.FALL_TIME * s.ENDING_FALL_SLOW
       : s.FALL_TIME;
     this.darkness = smooth(time * 0.55, time, this.falling);
-    if (this.falling < time) return;
+    // After the ending's fall the screen is held black a moment before the card comes.
+    if (this.falling < time + (this.endingFall ? s.ENDING_HOLD : 0)) return;
     // The screen is black: the run waits for the player (see `restart`).
     this.over = true;
     this.ended = this.endingFall;
@@ -1109,6 +1152,14 @@ export class Runner {
       );
     }
 
+    // Each beat of the quake and the ignition: the view is jolted (a nod, a lean to alternate sides, a drop).
+    if (this.kick > 0.001) {
+      const a = s.ENDING_KICK * this.kick;
+      camera.rotation.x -= a;
+      camera.rotation.z += 0.7 * a * this.kickSign;
+      camera.position.addScaledVector(under.up, -0.8 * a);
+    }
+
     if (this.falling >= 0) {
       // The fall carries on the run: on forward the way the serpent was heading, over the side (placed above, by
       // `across`), down toward the clouds, the view tumbling on from the lean and tipping toward the drop.
@@ -1134,7 +1185,8 @@ export class Runner {
     const fov =
       s.FOV_BASE +
       Math.min(this.speed, s.SPEED_FAST) * s.FOV_PER_SPEED -
-      s.ENDING_ZOOM * this.endZoom;
+      s.ENDING_ZOOM * this.endZoom -
+      s.ENDING_PUNCH * this.punch;
     if (Math.abs(fov - this.fov) > 0.02) {
       this.fov = fov;
       camera.fov = fov;

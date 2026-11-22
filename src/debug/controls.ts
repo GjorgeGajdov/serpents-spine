@@ -919,6 +919,27 @@ export const FOLDERS: Folder[] = [
         step: 0.005,
       },
       {
+        key: "ENDING_KICK",
+        label: "Jolt on each beat (rad)",
+        min: 0,
+        max: 0.2,
+        step: 0.005,
+      },
+      {
+        key: "ENDING_PUNCH",
+        label: "Snap-in at ignition (deg of view)",
+        min: 0,
+        max: 10,
+        step: 0.5,
+      },
+      {
+        key: "ENDING_HOLD",
+        label: "Black before the card (s)",
+        min: 0,
+        max: 4,
+        step: 0.1,
+      },
+      {
         key: "ENDING_SHAKE_SHIFT",
         label: "Shake: shift at peak (m)",
         min: 0,

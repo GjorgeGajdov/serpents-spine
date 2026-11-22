@@ -86,6 +86,8 @@ export class Serpent {
   flare = 0;
   /** How red the eyes are, 0 (amber) to 1 (set by the game, in the ending). */
   red = 0;
+  /** How dark the view is, 0 to 1 (set by the game): the eyes' halo fades with it, as the exposure does not reach it. */
+  dim = 0;
   readonly settings = {
     SERPENT_SWAY,
     SERPENT_SWAY_WAVE,
@@ -369,6 +371,7 @@ export class Serpent {
       eye,
       glow + ENDING_EYES_FLARE * this.flare,
       this.red,
+      this.flare * (1 - this.dim),
     );
     // The gaps from just behind the player on, for the shader to cut.
     const gaps = this.obstacles.gaps;

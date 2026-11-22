@@ -7,6 +7,8 @@ export interface PlayOptions {
   rate: number;
   /** Cut everything above this pitch (Hz), to take the hiss out of a recording. */
   lowpass?: number;
+  /** Pass it through a limiter, so a sound turned up past full volume is loud without breaking up. */
+  limit?: boolean;
 }
 
 /** What may wake the audio: the events that count as the player's own doing. */
@@ -190,15 +192,32 @@ export class Sound {
     source.playbackRate.value = options.rate;
     const gain = this.context.createGain();
     gain.gain.value = options.volume;
+    const out = options.limit ? this.limiter() : this.master;
     if (options.lowpass) {
       const filter = this.context.createBiquadFilter();
       filter.type = "lowpass";
       filter.frequency.value = options.lowpass;
-      source.connect(filter).connect(gain).connect(this.master);
+      source.connect(filter).connect(gain).connect(out);
     } else {
-      source.connect(gain).connect(this.master);
+      source.connect(gain).connect(out);
     }
     source.start();
+  }
+
+  /** A fast compressor in front of the master volume, made once, for the loudest sounds (see PlayOptions.limit). */
+  private limit: DynamicsCompressorNode | null = null;
+
+  private limiter(): AudioNode {
+    if (!this.limit) {
+      this.limit = this.context.createDynamicsCompressor();
+      this.limit.threshold.value = -8;
+      this.limit.knee.value = 6;
+      this.limit.ratio.value = 14;
+      this.limit.attack.value = 0.003;
+      this.limit.release.value = 0.15;
+      this.limit.connect(this.master);
+    }
+    return this.limit;
   }
 
   /**
@@ -216,6 +235,23 @@ export class Sound {
     gain.gain.setValueAtTime(0, now);
     gain.gain.linearRampToValueAtTime(volume, now + 0.006);
     gain.gain.exponentialRampToValueAtTime(0.001, now + length);
+    osc.connect(gain).connect(this.master);
+    osc.start(now);
+    osc.stop(now + length + 0.05);
+  }
+
+  /** A faint steady high tone, made here: it rises over `rise` seconds, holds, and is cut after `length` seconds. */
+  ring(volume: number, pitch: number, rise: number, length: number) {
+    if (this.context.state !== "running") return;
+    const now = this.context.currentTime;
+    const osc = this.context.createOscillator();
+    osc.type = "sine";
+    osc.frequency.value = pitch;
+    const gain = this.context.createGain();
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(volume, now + rise);
+    gain.gain.setValueAtTime(volume, now + Math.max(rise, length - 0.05));
+    gain.gain.linearRampToValueAtTime(0, now + length);
     osc.connect(gain).connect(this.master);
     osc.start(now);
     osc.stop(now + length + 0.05);

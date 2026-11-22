@@ -13,17 +13,23 @@ import {
   BREATH_HELD,
   BREATH_VOLUME,
   CALIBRATION_NOTE_MS,
+  CINEMA_FADE_IN,
+  CINEMA_FADE_OUT,
   DEATH_HOLD,
   ENDING_BEAT_FAST,
   ENDING_BEAT_SLOW,
   ENDING_BEAT_VOLUME,
   ENDING_BOOM_VOLUME,
+  ENDING_HUSH_FADE,
   ENDING_QUAKE,
+  ENDING_RING_PITCH,
+  ENDING_RING_VOLUME,
   ENDING_ROAR_LOW_PITCH,
   ENDING_ROAR_LOW_VOLUME,
   ENDING_ROAR_PITCH,
   ENDING_ROAR_VOLUME,
   ENDING_RUMBLE_VOLUME,
+  ENDING_SUB_VOLUME,
   EXPOSURE,
   EXPOSURE_END,
   FAILED_FRAMES,
@@ -50,6 +56,7 @@ import {
   JUMP_EFFORT_VOLUME,
   LEVELS,
   MUSIC_ENDING_FILE,
+  MUSIC_ENDING_FROM,
   MUSIC_ENDING_VOLUME,
   MUSIC_FADE_IN,
   MUSIC_FADE_OUT,
@@ -266,6 +273,10 @@ export class Game {
   /** The ending's part last heard (see endingSounds), and when its next beat falls, in seconds into the quake. */
   private heardEndPhase = 0;
   private beatAt = 0;
+  /** The ringing of the quake's peak has begun (once a quake). */
+  private ringHeard = false;
+  /** How far the HUD's play pieces are hidden in the ending, 0 to 1. */
+  private cinema = 0;
   /** Dev only: the dev tools' scrub is holding the sunglasses' animation. */
   private scrubbing = false;
   /** Whether the sound is muted (the player's choice, kept in the browser). */
@@ -765,6 +776,9 @@ export class Game {
     this.updateGlasses(running ? dt : 0);
     this.world.serpent.flare = this.runner.endFlare;
     this.world.serpent.red = this.runner.endRed;
+    // The eyes' halo is not dimmed by the exposure (a fall's black screen, the pause), so it is told how dark the view is.
+    this.world.serpent.dim =
+      1 - (1 - this.runner.darkness) * (this.paused ? PAUSE_DIM : 1);
     this.runner.applyTo(this.camera, this.world.serpent);
     this.endingSounds(running);
     // The run ended and the screen is black: the card waits for the player.
@@ -822,6 +836,11 @@ export class Game {
     this.hud.setVisible(
       !this.hideHud && (playing || this.warming || this.calibrator !== null),
     );
+    // The ending is a cinema: from the moment the controls are taken the play's pieces of the HUD fade away.
+    const hide = this.runner.arrival > 0 || this.runner.endPhase > 0;
+    const fade = hide ? frameDt / CINEMA_FADE_OUT : -frameDt / CINEMA_FADE_IN;
+    this.cinema = Math.max(0, Math.min(1, this.cinema + fade));
+    this.hud.setCinema(this.cinema);
     this.hud.update(
       run.distance,
       run.speed,
@@ -942,13 +961,18 @@ export class Game {
     if (phase !== this.heardEndPhase) {
       // The eyes ignite and the roar starts together; the quake follows at once.
       if (phase === 2) {
+        this.ringHeard = false;
+        this.runner.flarePunch();
+        this.buzz(160);
         this.sound.play("roar", {
           volume: ENDING_ROAR_VOLUME,
           rate: ENDING_ROAR_PITCH,
+          limit: true,
         });
         this.sound.play("roar-low", {
           volume: ENDING_ROAR_LOW_VOLUME,
           rate: ENDING_ROAR_LOW_PITCH,
+          limit: true,
         });
         this.sound.thump(ENDING_BOOM_VOLUME, 60, 26, 0.6, 2.4);
       }
@@ -960,6 +984,17 @@ export class Game {
     }
     if (phase !== 3) return;
     const q = this.runner.endQuakeTime;
+    // A faint high ringing rises as the quake peaks and is cut as the screen goes black.
+    if (!this.ringHeard && q > ENDING_QUAKE * 0.55) {
+      this.ringHeard = true;
+      const s = this.runner.settings;
+      this.sound.ring(
+        ENDING_RING_VOLUME,
+        ENDING_RING_PITCH,
+        1.2,
+        ENDING_QUAKE - q + s.FALL_TIME * s.ENDING_FALL_SLOW,
+      );
+    }
     if (q < this.beatAt) return;
     const build = Math.min(1, q / (ENDING_QUAKE * 0.8));
     this.beatAt =
@@ -971,6 +1006,20 @@ export class Game {
       0.3,
       0.7,
     );
+    // A deeper thud under it, the view jolted with it, and a buzz in the hand on a phone that can.
+    this.sound.thump(ENDING_SUB_VOLUME * (0.5 + 0.5 * build), 46, 24, 0.5, 1.1);
+    this.runner.beatKick(0.45 + 0.55 * build);
+    this.buzz(30 + 50 * build);
+  }
+
+  /** A short buzz of the phone (where the browser allows it; an iPhone does not). */
+  private buzz(ms: number) {
+    if (!this.touchScreen) return;
+    try {
+      navigator.vibrate?.(ms);
+    } catch {
+      // Some browsers refuse it: it is only a touch.
+    }
   }
 
   /** A sound for a moment of the sunglasses' animation (all made in the browser). */
@@ -1208,8 +1257,13 @@ export class Game {
    */
   private music(running: boolean) {
     // The music fades out as the quake begins, and does not come back.
+    // Just before the eyes ignite it is cut quickly, so the roar breaks a silence.
+    const hush = this.runner.endHush;
     const arriving =
-      this.runner.arrival > 0 && !this.runner.over && this.runner.endPhase < 3;
+      this.runner.metresLeft <= MUSIC_ENDING_FROM &&
+      !this.runner.over &&
+      this.runner.endPhase < 3 &&
+      !hush;
     if (running && run.distance > MUSIC_PREFETCH_FROM)
       this.sound.prepareMusic(MUSIC_ENDING_FILE);
     if (running && arriving) {
@@ -1223,7 +1277,7 @@ export class Game {
       this.sound.pauseMusic();
       this.musicState = "held";
     } else if (this.musicState !== "off" && !arriving) {
-      this.sound.stopMusic(MUSIC_FADE_OUT);
+      this.sound.stopMusic(hush ? ENDING_HUSH_FADE : MUSIC_FADE_OUT);
       this.musicState = "off";
     }
   }
