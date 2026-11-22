@@ -40,6 +40,9 @@ export const HINTS_TEXT = 12;
 export const HINTS_EDGE_X = LEFT - 16;
 export const HINTS_EDGE_Y = DESIGN_H - (ROW[3] + 16);
 
+/** The names' size on a touch screen, in design pixels (12 as designed with keys). */
+const TOUCH_NAME_SIZE = 10.2;
+
 /** Where every row's name starts: past the widest row of caps. */
 const NAMES_AT = LEFT + 74;
 
@@ -162,10 +165,12 @@ export function paintBottomLeft(
   const names = [tx.accelerate, tx.slide, tx.balanceKeys, tx.jump];
   if (!touch) names.push(tx.pause);
   names.forEach((name, row) => {
-    text(ctx, name.toUpperCase(), NAMES_AT, ROW[row] + 4.3, {
-      size: 12,
+    // (On a touch screen the names are a little smaller than the icons beside them; the whole is drawn larger there.)
+    const size = touch ? TOUCH_NAME_SIZE : 12;
+    text(ctx, name.toUpperCase(), NAMES_AT, ROW[row] + size * 0.358, {
+      size,
       weight: 500,
-      spacing: 1.6,
+      spacing: (1.6 * size) / 12,
       color: "rgba(255,255,255,0.92)",
     });
   });
