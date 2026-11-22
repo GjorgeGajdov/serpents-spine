@@ -9,6 +9,8 @@ export const BOOT_MIN_SHOWN_MS = 2800;
  */
 export const BOOT_START_MS = 2300;
 export const BOOT_CELL_MS = 35;
+/** How long the screen asking how to balance (index.html) takes to fade out over the starting game, in milliseconds. A little over its CSS animation. */
+export const CHOOSE_FADE_MS = 450;
 /** How long its fade-out lasts, in milliseconds. Keep it a little over the CSS transition in index.html. */
 export const BOOT_FADE_MS = 900;
 

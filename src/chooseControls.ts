@@ -1,3 +1,4 @@
+import { CHOOSE_FADE_MS } from "./constants";
 import type { BalanceMode } from "./game/Touch";
 import { t } from "./i18n";
 
@@ -26,7 +27,10 @@ export function askControls(onChoose: (mode: BalanceMode) => void): void {
     if (el) el.textContent = t(key as Parameters<typeof t>[0]);
   }
   const pick = (mode: BalanceMode) => () => {
+    // It fades out over the game (which starts under it, see onChoose), then it is taken away.
     overlay.classList.remove("on");
+    overlay.classList.add("leaving");
+    setTimeout(() => overlay.classList.remove("leaving"), CHOOSE_FADE_MS);
     onChoose(mode);
   };
   document

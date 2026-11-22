@@ -399,6 +399,17 @@
         display: flex;
         animation: reveal-all 0.5s ease both;
       }
+      /* On a pick the screen fades out over the game, which has already started under it. */
+      #choose.leaving {
+        display: flex;
+        pointer-events: none;
+        animation: choose-out 0.4s ease both;
+      }
+      @keyframes choose-out {
+        to {
+          opacity: 0;
+        }
+      }
       @keyframes reveal-all {
         from {
           opacity: 0;
