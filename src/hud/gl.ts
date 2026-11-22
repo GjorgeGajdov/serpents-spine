@@ -52,7 +52,11 @@ void main() {
   gl_FragColor = vec4(color * texture2D(map, vUv).r * power, 0.0);
 }`;
 
-/** A HUD material: premultiplied-alpha blending, no depth, drawn from either side (the HUD's root is flipped). */
+/**
+ * A HUD material: premultiplied-alpha blending, no depth, drawn from either side (the HUD's root is flipped). In one pass:
+ * three.js draws a see-through two-sided material twice (back faces, then front faces) unless `forceSinglePass` is set, and a
+ * flat quad has nothing behind it to draw first, so the second draw only cost a draw call.
+ */
 export function hudMaterial(
   fragmentShader: string,
   uniforms: ShaderMaterial["uniforms"],
@@ -65,6 +69,7 @@ export function hudMaterial(
     depthTest: false,
     depthWrite: false,
     side: DoubleSide,
+    forceSinglePass: true,
     blending: CustomBlending,
     blendEquation: AddEquation,
     blendSrc: OneFactor,
