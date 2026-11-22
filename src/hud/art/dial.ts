@@ -1,5 +1,5 @@
 /**
- * The balance dial on the brow: a key-fret border, a ruler, a cell a degree coloured by how safe it is, a red
+ * The balance dial on the brow: a soft gold arc over it, a ruler, a cell a degree coloured by how safe it is, a red
  * diamond at each limit, and the needle (painted on its own, so it can turn).
  */
 import {
@@ -11,32 +11,11 @@ import {
   JADE,
 } from "../../constants";
 import type { Ctx } from "../types";
-import {
-  axisGradient,
-  dialAngle,
-  dialPoint,
-  hair,
-  rad,
-  scaleOf,
-  text,
-} from "./draw";
+import { dialAngle, dialPoint, hair, scaleOf, text } from "./draw";
 import { diamond } from "./marks";
 
 /** Where the needle is painted, in the design's pixels (x0, y0, x1, y1): pointing straight up at the top of the dial. */
 export const NEEDLE_BOX = [820, 16, 852, 82] as const;
-
-/** One unit of the key-fret border (the square spiral), on a 8 x 6 cell with its foot on the baseline. */
-function fret(ctx: Ctx) {
-  ctx.moveTo(0, 0);
-  ctx.lineTo(0, -6);
-  ctx.lineTo(6, -6);
-  ctx.lineTo(6, -1.7);
-  ctx.lineTo(2.3, -1.7);
-  ctx.lineTo(2.3, -3.9);
-  ctx.lineTo(4, -3.9);
-  ctx.moveTo(0, 0);
-  ctx.lineTo(8, 0);
-}
 
 /** The dial's colour at `d` degrees from the centre: jade where balance is good, cinnabar at the limits. */
 const ZONES: readonly (readonly [number, number, number, number])[] = [
@@ -61,33 +40,6 @@ function zone(d: number): string {
 
 export function paintDial(ctx: Ctx, label: string) {
   const k = scaleOf(ctx);
-
-  // The key-fret border, either side of the label.
-  ctx.beginPath();
-  for (const side of [-1, 1]) {
-    for (let i = 0; i < 17; i++) {
-      const d = side * (5.4 + i * 0.64);
-      const [x, y] = dialPoint(d, 733);
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(rad(d));
-      // Mirror the spiral on the left, so both borders curl away from the label.
-      ctx.scale(side, 1);
-      ctx.translate(-4, 0);
-      fret(ctx);
-      ctx.restore();
-    }
-  }
-  hair(
-    ctx,
-    axisGradient(ctx, "x", [
-      [DIAL_CX - 216, `rgba(${GOLD},0)`],
-      [DIAL_CX - 150, `rgba(${GOLD},0.38)`],
-      [DIAL_CX + 150, `rgba(${GOLD},0.38)`],
-      [DIAL_CX + 216, `rgba(${GOLD},0)`],
-    ]),
-    0.9,
-  );
 
   // The ruler above the cells: a tick a degree, longer every five, longest at the centre.
   ctx.beginPath();
@@ -178,6 +130,35 @@ export function paintDial(ctx: Ctx, label: string) {
   }
   ctx.fillStyle = `rgba(${JADE},0.9)`;
   ctx.fill();
+
+  // A comet's tail on each side of the label: its bright head sits level with the label's small diamonds, a little way outside
+  // them, and the tail follows the curve of the dial outward and down, thinning and fading, with a wider faint glow under it.
+  // (A row of tiny key-fret spirals stood here once, too small to read and too faint on a bright sky.)
+  const headX = w / 2 + 11 + 22;
+  // (The label's diamonds are centred on 19.6; the head's centre is a little lower, as the eye reads its glow as above it.)
+  const level = 21.1;
+  const reach = Math.hypot(DIAL_CY - level, headX);
+  const from = (Math.atan2(headX, DIAL_CY - level) * 180) / Math.PI;
+  const to = 19;
+  const steps = 64;
+  for (const glow of [true, false]) {
+    for (let i = 0; i < steps; i++) {
+      const t = (i + 0.5) / steps;
+      const strength = (1 - t) ** 1.3;
+      const width = glow ? 2 + 5 * (1 - t) : 0.7 + 1.8 * (1 - t) ** 0.8;
+      const alpha = glow ? 0.12 * strength : 0.68 * strength;
+      ctx.beginPath();
+      for (const side of [-1, 1]) {
+        const d0 = from + ((to - from) * i) / steps;
+        const d1 = from + ((to - from) * (i + 1.15)) / steps;
+        const low = side < 0 ? -d1 : d0;
+        const high = side < 0 ? -d0 : d1;
+        ctx.moveTo(...dialPoint(low, reach));
+        ctx.arc(DIAL_CX, DIAL_CY, reach, dialAngle(low), dialAngle(high));
+      }
+      hair(ctx, `rgba(${GOLD},${alpha})`, width);
+    }
+  }
 }
 
 /** The needle, drawn pointing straight up at the top of the dial; Needle turns it about the dial's centre. */
