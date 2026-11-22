@@ -5,8 +5,8 @@ import { JADE } from "./constants";
  * turns the head). Two states, drawn as small SVG pictures in the HUD's own language (fine light lines and a soft jade
  * glow, like its key caps) and handed to CSS as a cursor, which the browser draws itself with the system pointer's zero
  * lag:
- * - default: a slender pointer in a fine jade line with a soft glow, over a faint dark fill and a darker edge so it holds
- *   on a bright ground;
+ * - default: a slender pointer in a fine jade line with a soft glow, over a faint pale fill and a soft dark edge so it holds
+ *   on a bright ground (the fill a pale, soft tint and the edge light, so it is not a dark blot on a card);
  * - hover (over something that can be clicked): the same pointer in white-jade, its glow stronger and its fill lit.
  * Both have their tip at the hotspot. A 1x and a 2x picture are given, so it is crisp on a sharp screen.
  */
@@ -27,13 +27,13 @@ const ARROW =
 function svg(name: CursorName, size: number): string {
   const hover = name === "hover";
   const line = hover ? "rgb(226,255,243)" : `rgb(${JADE})`;
-  const fill = hover ? `rgba(${JADE},0.34)` : "rgba(8,12,16,0.55)";
+  const fill = hover ? `rgba(${JADE},0.34)` : "rgba(214,236,228,0.26)";
   const glow = hover ? 1.9 : 1.3;
   const blur = `<feGaussianBlur in="SourceGraphic" stdDeviation="${glow}" result="b"/>`;
   const merge = '<feMerge><feMergeNode in="b"/><feMergeNode in="b"/></feMerge>';
   const defs = `<defs><filter id="g" x="-60%" y="-60%" width="220%" height="220%">${blur}${merge}</filter></defs>`;
   // From the back: a dark edge (so it shows on a bright sky), the glow, the faint fill, then the fine light line.
-  const edge = `<path d="${ARROW}" fill="none" stroke="rgba(4,6,10,0.7)" stroke-width="3.6" stroke-linejoin="round"/>`;
+  const edge = `<path d="${ARROW}" fill="none" stroke="rgba(4,6,10,0.42)" stroke-width="3.4" stroke-linejoin="round"/>`;
   const halo = `<path d="${ARROW}" fill="none" stroke="rgba(${JADE},${hover ? 0.95 : 0.8})" stroke-width="2.2" stroke-linejoin="round" filter="url(#g)"/>`;
   const body = `<path d="${ARROW}" fill="${fill}" stroke="${line}" stroke-width="1.3" stroke-linejoin="round"/>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 32 32">${defs}${edge}${halo}${body}</svg>`;
