@@ -7,7 +7,7 @@ import {
   NEEDLE_MARGIN,
 } from "../constants";
 import { NEEDLE_BOX, paintNeedle } from "./art/dial";
-import { LAYER_FRAG, canvasTexture, hudMaterial, quad } from "./gl";
+import { FADE_FRAG, canvasTexture, hudMaterial, quad } from "./gl";
 import { toScreen } from "./layout";
 import type { View } from "./types";
 
@@ -23,8 +23,9 @@ export class Needle {
   readonly pivot = new Group();
   private canvas = document.createElement("canvas");
   private texture: CanvasTexture = canvasTexture(this.canvas);
-  private material: ShaderMaterial = hudMaterial(LAYER_FRAG, {
+  private material: ShaderMaterial = hudMaterial(FADE_FRAG, {
     map: { value: this.texture },
+    fade: { value: 1 },
   });
   private mesh = new Mesh(quad(), this.material);
 
@@ -57,6 +58,11 @@ export class Needle {
     const size = (v.k / v.dpr) * s;
     this.mesh.position.set((x0 - DIAL_CX) * size, (y0 - DIAL_CY) * size, 0);
     this.mesh.scale.set((x1 - x0) * size, (y1 - y0) * size, 1);
+  }
+
+  /** How much of the needle shows, 0 to 1. */
+  fade(amount: number) {
+    this.material.uniforms.fade.value = amount;
   }
 
   /** Point at `balance` (-1 to 1). The HUD's root is flipped, so a positive turn is clockwise on screen. */

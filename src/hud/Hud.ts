@@ -142,6 +142,9 @@ export class Hud {
   /** The card after a fall also offers a start from the tail, and so its link is lower (see CONTINUE_AFTER). */
   private second = false;
   private needle = new Needle();
+  /** The play's own pieces (all but the cards), and how far they are hidden, 0 to 1 (see `setCinema`). */
+  private playLayers: Layer[] = [];
+  private cinema = 0;
 
   private shownSpeed = -1;
   private speedMax = 1;
@@ -177,6 +180,7 @@ export class Hud {
         ),
         0,
         true,
+        true,
       ),
     );
     this.hints = add(
@@ -199,6 +203,8 @@ export class Hud {
           () => this.hintsD,
         ),
         0,
+        false,
+        true,
       ),
     );
 
@@ -212,6 +218,8 @@ export class Hud {
           paintDistance(c, Math.max(0, this.shownPercent), touch);
         }),
         1,
+        false,
+        true,
       ),
     );
     this.speed = add(
@@ -224,13 +232,22 @@ export class Hud {
           paintSpeed(c, v, v / this.speedMax, touch);
         }),
         1,
+        false,
+        true,
       ),
     );
 
     // A lit overlay for each key cap, shown while its key is held (a touch screen shows gestures, not caps).
     for (const name of touch ? [] : (Object.keys(KEYS) as KeyName[])) {
       const layer = add(
-        new Layer("bl", keyBox(name), (c) => paintKeyDown(c, name), 2),
+        new Layer(
+          "bl",
+          keyBox(name),
+          (c) => paintKeyDown(c, name),
+          2,
+          false,
+          true,
+        ),
       );
       layer.mesh.visible = false;
       this.keys.set(name, layer);
@@ -245,6 +262,8 @@ export class Hud {
           growCorner(BUTTONS_BOX, this.cornerS, this.cornerD.x, this.cornerD.y),
         this.grown((c) => paintButtonsShade(c, touch)),
         0,
+        false,
+        true,
       ),
     );
     this.soundOn = add(
@@ -254,6 +273,8 @@ export class Hud {
           growCorner(MUTE_BOX, this.cornerS, this.cornerD.x, this.cornerD.y),
         this.grown((c) => paintMute(c, false, touch)),
         0,
+        false,
+        true,
       ),
     );
     this.soundOff = add(
@@ -263,6 +284,8 @@ export class Hud {
           growCorner(MUTE_BOX, this.cornerS, this.cornerD.x, this.cornerD.y),
         this.grown((c) => paintMute(c, true, touch)),
         0,
+        false,
+        true,
       ),
     );
     this.soundOff.mesh.visible = false;
@@ -273,6 +296,8 @@ export class Hud {
           growCorner(GLASSES_BOX, this.cornerS, this.cornerD.x, this.cornerD.y),
         this.grown((c) => paintGlasses(c, true, touch)),
         0,
+        false,
+        true,
       ),
     );
     this.glassesOff = add(
@@ -282,6 +307,8 @@ export class Hud {
           growCorner(GLASSES_BOX, this.cornerS, this.cornerD.x, this.cornerD.y),
         this.grown((c) => paintGlasses(c, false, touch)),
         0,
+        false,
+        true,
       ),
     );
     this.glassesOn.mesh.visible = false;
@@ -289,6 +316,9 @@ export class Hud {
       this.shade = new Shade();
       this.scene.add(this.shade.mesh);
     }
+
+    // The pieces of the play itself (all but the cards): they fade out in the ending (see `setCinema`).
+    this.playLayers = [...this.layers];
 
     // The pause card, in the middle of the screen.
     this.pauseCard = add(
@@ -513,6 +543,17 @@ export class Hud {
     this.visible = v;
   }
 
+  /**
+   * Hide the play's own pieces (the dial and needle, the read-outs, the hints, the buttons), `amount` 0 (shown) to 1 (gone): the ending
+   * is a cinema. The cards are not touched. A hidden button cannot be tapped.
+   */
+  setCinema(amount: number) {
+    if (amount === this.cinema) return;
+    this.cinema = amount;
+    for (const layer of this.playLayers) layer.fade(1 - amount);
+    this.needle.fade(1 - amount);
+  }
+
   /** Show the sound button as muted or not. */
   setMuted(muted: boolean) {
     this.soundOn.mesh.visible = !muted;
@@ -666,7 +707,7 @@ export class Hud {
 
   /** Whether a point of the screen (CSS pixels from its top-left corner) is on the sound button. */
   overMute(x: number, y: number): boolean {
-    if (!this.visible) return false;
+    if (!this.visible || this.cinema > 0.5) return false;
     return this.inside(
       "br",
       growCorner(MUTE_HIT, this.cornerS, this.cornerD.x, this.cornerD.y),
@@ -677,7 +718,7 @@ export class Hud {
 
   /** Whether a point of the screen (CSS pixels from its top-left corner) is on the sunglasses button. */
   overGlasses(x: number, y: number): boolean {
-    if (!this.visible) return false;
+    if (!this.visible || this.cinema > 0.5) return false;
     return this.inside(
       "br",
       growCorner(GLASSES_HIT, this.cornerS, this.cornerD.x, this.cornerD.y),
