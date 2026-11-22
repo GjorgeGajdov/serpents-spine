@@ -117,6 +117,7 @@ import { Input } from "./Input";
 import { Runner } from "./Runner";
 import { Touch, isTouchScreen } from "./Touch";
 import { World } from "./World";
+import { makeKtx2Loader } from "./ktx";
 import { run } from "./run";
 
 /** How many frames the HUD and the head are warmed for behind the loading screen. */
@@ -192,6 +193,8 @@ export class Game {
   /** Far enough to see the serpent's body stretch away ahead of the player. */
   private camera = new PerspectiveCamera(70, 1, 0.1, 2000);
   private sky = new Sky();
+  /** Reads the models' GPU-compressed pictures (see ktx.ts): made before any model is asked for. */
+  readonly ktx2 = makeKtx2Loader(this.renderer);
   private world = new World(this.sky);
   private runner = new Runner();
   /** Whether the game is played on a touch screen (a phone or a tablet): tilt and swipes, see Touch. */

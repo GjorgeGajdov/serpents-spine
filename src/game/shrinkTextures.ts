@@ -46,6 +46,9 @@ export async function shrinkTextures(root: Object3D, scale: number) {
 }
 
 async function shrink(texture: Texture, scale: number) {
+  // A GPU-compressed picture (KTX2) is already small on the card, and cannot be redrawn.
+  if ((texture as { isCompressedTexture?: boolean }).isCompressedTexture)
+    return;
   const image = texture.image as
     | (ImageBitmap & { close?: () => void })
     | HTMLImageElement

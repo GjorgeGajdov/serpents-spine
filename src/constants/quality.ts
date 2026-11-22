@@ -56,6 +56,12 @@ export interface Profile {
   textureScale: { head: number; body: number; obstacles: number };
   /** Use the lighter head (a smaller file with smaller pictures: see SERPENT_HEAD_LITE_FILE) rather than the full one. */
   liteHead: boolean;
+  /**
+   * Use the copies of the models whose pictures are GPU-compressed (KTX2, made by tools/ktx; see game/loadModel.ts): they stay
+   * compressed in the graphics card, about a quarter of the memory, and are not shrunk (`textureScale` does not apply to them).
+   * Desktops keep the JPEG models as designed.
+   */
+  compressedTextures: boolean;
 }
 
 export const PROFILES: Record<ProfileName, Profile> = {
@@ -77,6 +83,7 @@ export const PROFILES: Record<ProfileName, Profile> = {
     anisotropy: 8,
     textureScale: { head: 1, body: 1, obstacles: 1 },
     liteHead: false,
+    compressedTextures: false,
   },
   tablet: {
     level: 2,
@@ -95,6 +102,7 @@ export const PROFILES: Record<ProfileName, Profile> = {
     anisotropy: 4,
     textureScale: { head: 1, body: 1, obstacles: 1 },
     liteHead: true,
+    compressedTextures: true,
   },
   phone: {
     level: 0,
@@ -113,6 +121,7 @@ export const PROFILES: Record<ProfileName, Profile> = {
     anisotropy: 2,
     textureScale: { head: 1, body: 0.5, obstacles: 0.5 },
     liteHead: true,
+    compressedTextures: true,
   },
   low: {
     level: 0,
@@ -131,6 +140,7 @@ export const PROFILES: Record<ProfileName, Profile> = {
     anisotropy: 1,
     textureScale: { head: 0.5, body: 0.5, obstacles: 0.5 },
     liteHead: true,
+    compressedTextures: false,
   },
 };
 

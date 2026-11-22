@@ -1,10 +1,19 @@
 import { type HtmlTagDescriptor, type Plugin, defineConfig } from "vite";
 
-/** The models the run cannot start without (the serpent's head is fetched later, in the background). */
+/**
+ * The models the run cannot start without (the serpent's head is fetched later, in the background), and the copies of them
+ * a phone or tablet fetches instead, with GPU-compressed pictures (see tools/ktx; the sunglasses have no pictures).
+ */
 const STARTUP_MODELS = [
   "models/serpent-segment.glb",
   "models/obstacles.glb",
   "models/hands.glb",
+  "models/glasses.glb",
+];
+const STARTUP_MODELS_COMPRESSED = [
+  "models/serpent-segment-ktx.glb",
+  "models/obstacles-ktx.glb",
+  "models/hands-ktx.glb",
   "models/glasses.glb",
 ];
 
@@ -40,7 +49,7 @@ function preloadHints(): Plugin {
         tags.push({
           tag: "script",
           injectTo: "head",
-          children: `window.__startupModels=${JSON.stringify(STARTUP_MODELS.map((m) => `./${m}`))}`,
+          children: `window.__startupModels=${JSON.stringify(STARTUP_MODELS.map((m) => `./${m}`))};window.__startupModelsCompressed=${JSON.stringify(STARTUP_MODELS_COMPRESSED.map((m) => `./${m}`))}`,
         });
         return tags;
       },

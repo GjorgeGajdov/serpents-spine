@@ -26,7 +26,7 @@ import {
   SERPENT_HEAD_LITE_FILE,
 } from "../constants";
 import { quality } from "../quality";
-import { loadModel } from "./loadModel";
+import { loadModel, modelFor } from "./loadModel";
 import {
   HEAD_PLACE,
   SERPENT_FRAG_HEAD,
@@ -132,7 +132,9 @@ export class SerpentHead {
 
   private async load() {
     const gltf = await loadModel(
-      quality.profile.liteHead ? SERPENT_HEAD_LITE_FILE : SERPENT_HEAD_FILE,
+      quality.profile.liteHead
+        ? modelFor(SERPENT_HEAD_LITE_FILE)
+        : SERPENT_HEAD_FILE,
       false,
     );
     await shrinkTextures(gltf.scene, quality.profile.textureScale.head);

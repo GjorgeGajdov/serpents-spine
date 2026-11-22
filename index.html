@@ -691,7 +691,12 @@
 
       setTimeout(
         () => {
-          for (const href of window.__startupModels || []) {
+          // A touch screen fetches the copies with GPU-compressed pictures (see src/game/loadModel.ts, tools/ktx).
+          const touch = matchMedia("(pointer: coarse)").matches;
+          const models = touch
+            ? window.__startupModelsCompressed
+            : window.__startupModels;
+          for (const href of models || []) {
             const link = document.createElement("link");
             link.rel = "preload";
             link.as = "fetch";

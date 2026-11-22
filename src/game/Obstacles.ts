@@ -19,7 +19,7 @@ import {
   SERPENT_SEGMENT,
 } from "../constants";
 import { quality } from "../quality";
-import { loadModel } from "./loadModel";
+import { loadModel, modelFor } from "./loadModel";
 import {
   OBSTACLE_PLACE,
   SERPENT_FRAG_HEAD,
@@ -112,7 +112,7 @@ export class Obstacles {
   }
 
   private async load(place: (s: number, out: SerpentFrame) => void) {
-    const gltf = await loadModel(OBSTACLES_FILE);
+    const gltf = await loadModel(modelFor(OBSTACLES_FILE));
     await shrinkTextures(gltf.scene, quality.profile.textureScale.obstacles);
     const parts: Mesh[] = [];
     gltf.scene.traverse((o) => {

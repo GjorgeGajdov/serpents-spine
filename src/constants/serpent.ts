@@ -92,3 +92,5 @@ export const SERPENT_HAZE = 2600;
  */
 export const SUN_LIGHT = 1.3;
 export const SKY_LIGHT = 1.6;
+/** Where the reader for the models' GPU-compressed pictures (KTX2) is served from: public/basis, copied from three's examples. */
+export const KTX2_TRANSCODER_PATH = "basis/";

@@ -49,7 +49,7 @@ import { smooth } from "../math";
 import { quality } from "../quality";
 import { Obstacles } from "./Obstacles";
 import { SerpentHead } from "./SerpentHead";
-import { loadModel } from "./loadModel";
+import { loadModel, modelFor } from "./loadModel";
 import {
   SERPENT_BODY_FRAG,
   SERPENT_FRAG_HEAD,
@@ -189,7 +189,7 @@ export class Serpent {
   }
 
   private async load() {
-    const gltf = await loadModel(SERPENT_FILE);
+    const gltf = await loadModel(modelFor(SERPENT_FILE));
     await shrinkTextures(gltf.scene, quality.profile.textureScale.body);
     const parts: Mesh[] = [];
     gltf.scene.traverse((o) => {

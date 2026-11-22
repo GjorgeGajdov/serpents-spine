@@ -75,7 +75,7 @@ import {
 import { smooth } from "../math";
 import type { Glasses } from "./Glasses";
 import { samplePath } from "./glassesPath";
-import { loadModel } from "./loadModel";
+import { loadModel, modelFor } from "./loadModel";
 
 /** What the hands show, each frame (the runner's state). */
 export interface HandsState {
@@ -267,7 +267,7 @@ export class Hands {
   }
 
   private async load() {
-    const gltf = await loadModel(HANDS_FILE);
+    const gltf = await loadModel(modelFor(HANDS_FILE));
     this.object.add(gltf.scene);
     this.object.updateMatrixWorld(true);
     // The glasses are an extra: the game plays without them if their model does not load.

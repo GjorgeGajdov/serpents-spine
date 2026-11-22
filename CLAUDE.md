@@ -110,7 +110,10 @@ Follow the layout already there (it follows the author's other games):
   serpent or the quality code draws, compare the picture with the one before (the clouds once vanished with no error).
   Phones start at level 0 (decided 2026-11-21: they care that it runs, not how it looks) and may climb to level 1, no higher (`ceiling` in the profile): the loading screen's calibration tries it once level 0 holds (`Calibrator`, about 1.5 s more, only while the measuring has taken under `CALIBRATION_UP_BEFORE`), and the in-game frame-rate watcher tries again after steady play (90 s later if the loading screen's try failed). A recent saved result is trusted and skips the measuring. Phones and tablets
   load a lighter head (`serpent-head-lite.glb`: pictures of 2048 and a smaller near mesh, made by `serpent_head.py` with
-  `HEAD_TEXTURE=2048 HEAD_NEAR_TRIANGLES=80000`), desktops the full one. A touch screen whose last visit was killed while it
+  `HEAD_TEXTURE=2048 HEAD_NEAR_TRIANGLES=80000`), desktops the full one. Phones and tablets also fetch copies of the models
+  whose pictures are GPU-compressed (KTX2: `*-ktx.glb`, a quarter of the memory on the card; `compressedTextures` in the profile,
+  `modelFor` in `game/loadModel.ts`; made from the JPEG models by `node tools/ktx/convert.mjs`, so **make them again whenever a
+  model changes**); desktops keep the JPEG ones, and the reader's files are in `public/basis/` (copied from three's examples). A touch screen whose last visit was killed while it
   ran (a browser kills a page that uses too much memory, silently) plays safe for a week: the lowest profile (`quality/Crash.ts`).
   A frame that throws is only that frame lost; 30 in a row show the failed card with the error's words (`Game.frame`).
 - **Constructor parameter properties** (`constructor(readonly x)`) must not be read in a field initializer of the same class:
