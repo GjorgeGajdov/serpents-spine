@@ -120,6 +120,8 @@ export class SerpentHead {
       const done = () => {
         this.compiled = true;
       };
+      // The eyes' halos are hidden until the ending: shown for this one call so their shader is compiled now, not at the flare.
+      for (const halo of this.halos) halo.visible = true;
       renderer.compileAsync(this.object, camera, scene).then(done, done);
     }
     const next = this.pictures.shift();
@@ -220,6 +222,9 @@ export class SerpentHead {
       this.halos.push(sprite);
       this.haloAt.push(centre);
     }
+    // Its picture is uploaded with the head's, a little at a time before the run, not at the flare.
+    const map = this.halos[0]?.material.map;
+    if (map) this.pictures.push(map);
   }
 
   /** The body's haze and fade, for a model that is placed rather than bent. */
