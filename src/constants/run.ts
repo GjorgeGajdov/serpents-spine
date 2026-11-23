@@ -57,7 +57,7 @@ export const ASSIST_PROGRESS = 0.02;
  * CONTINUE_CLEAR metres past the last obstacle the player had cleared (so it never starts in a gap, and the way back to
  * the one that stopped them is not empty of a run-up). Metres from the tail.
  */
-export const CONTINUE_AFTER = 5;
+export const CONTINUE_AFTER = 3;
 export const CONTINUE_RUN_UP = 40;
 export const CONTINUE_CLEAR = 8;
 /** An obstacle must have been left this far behind (metres) to count as cleared. */

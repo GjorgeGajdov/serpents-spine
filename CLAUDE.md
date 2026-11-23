@@ -32,7 +32,7 @@ Setup, scripts and the map of the code are in [README.md](README.md). How each p
   is late (`HEAD_HOLD_BEFORE`); load any new big file that is only wanted late the same way. The emblem in `public/logo/` must stay in
   step with the loading screen's.
 - **Two small cards, nothing more** (decided 2026-11-18): the pause (Esc; leaving the window also pauses) and, after a fall or
-  crash, a black screen with a card that waits ("Try again"; the run never restarts by itself). After 5 falls in a visit
+  crash, a black screen with a card that waits ("Try again"; the run never restarts by itself). After 3 falls in a visit
   (`CONTINUE_AFTER`, cleared by reaching the head) it offers "Continue from here" or "From the start" (decided 2026-11-21, for players
   who struggle). Both share a layout and an "Open source" link; the cursor is shown only on a card (`src/cursor.ts`).
 - **Sunglasses** (G or the round button; on touch screens too): the right hand puts them on or off in any state except a crash, a
