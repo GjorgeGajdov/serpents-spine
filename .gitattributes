@@ -1,0 +1,2 @@
+# Keep text files with LF line endings on every system (Biome checks for LF). Git tells binary files apart by itself.
+* text=auto eol=lf
