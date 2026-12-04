@@ -1,8 +1,11 @@
 // Imports the game's sounds into public/sfx/<sound>/, ready to play, and lists them in public/sfx/manifest.json.
 // See scripts/README.md for where the source recordings come from.
 //
-//   node scripts/import-sfx.mjs <folder of generated takes>
-//   SONNISS=<unpacked Sonniss folder> FFMPEG=<ffmpeg, if not on the path>   (for the recordings and the loops)
+//   SONNISS=<unpacked Sonniss folder> node scripts/import-sfx.mjs [folder of generated takes]
+//   FFMPEG=<ffmpeg, if not on the path>
+//
+// Without the takes folder (only the maintainer has it) it makes just the Sonniss sounds; the other sounds already in
+// public/sfx/ and the manifest are kept.
 //
 // - Short effects (the footsteps) are generated takes in <folder>/<sound>/*.wav: each take trimmed to the sound itself,
 //   mono, levelled and faded out; takes that came out silent, or with more than one hit, are left out.
@@ -26,13 +29,8 @@ const PEAK = 0.63;
 /** A take starts where it first reaches this share of its peak; a second hit is a later rise past it after a lull. */
 const ONSET = 0.2;
 
-if (!process.argv[2]) {
-  console.error(
-    "usage: node scripts/import-sfx.mjs <folder of generated takes>",
-  );
-  process.exit(1);
-}
-const library = path.resolve(process.argv[2]);
+// The generated takes are the maintainer's own: without their folder, only the Sonniss sounds are made.
+const library = process.argv[2] ? path.resolve(process.argv[2]) : "";
 const out = path.resolve("public/sfx");
 
 function readWav(file) {
@@ -111,8 +109,12 @@ function envelope(samples, rate) {
   return { env, w };
 }
 
-const manifest = {};
-for (const [sound, { keep, fade }] of Object.entries(SOUNDS)) {
+// The sounds this run doesn't make (the ones added by hand, and the rest when a source is missing) stay listed.
+const manifestFile = path.join(out, "manifest.json");
+const manifest = fs.existsSync(manifestFile)
+  ? JSON.parse(fs.readFileSync(manifestFile, "utf8"))
+  : {};
+for (const [sound, { keep, fade }] of Object.entries(library ? SOUNDS : {})) {
   const dir = path.join(library, sound);
   const takes = fs
     .readdirSync(dir)
@@ -463,10 +465,7 @@ if (
     );
   }
 }
-fs.writeFileSync(
-  path.join(out, "manifest.json"),
-  `${JSON.stringify(manifest, null, 2)}\n`,
-);
+fs.writeFileSync(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`);
 console.log(
   "wrote",
   path.relative(process.cwd(), path.join(out, "manifest.json")),

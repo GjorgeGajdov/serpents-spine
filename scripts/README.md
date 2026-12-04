@@ -2,7 +2,7 @@
 
 `import-sfx.mjs` prepares the game's sound files in `public/sfx/` (and `manifest.json`) from source recordings and generated
 takes: it trims, levels and fades them and encodes the wind loop. You do not need it to run the game: the finished sounds are
-committed, except the Sonniss ones (below). Its header says how to run it.
+committed, except the Sonniss ones (below, with how to make them).
 
 The ending's music (`public/sfx/music/ending.mp3`) is streamed, not in the manifest, and was added by hand. So were the two roars (`public/sfx/roar/` and `public/sfx/roar-low/`, in the manifest): the best of 18 takes of a deep "colossal dragon roar" prompt, cut to 4 s, mono, levelled and faded out with ffmpeg.
 
@@ -25,7 +25,26 @@ The Sonniss sounds (`public/sfx/breath/`, `jump-effort/`, `slide/`, `wind/`, `wa
 train AI on public repos, and the bundle's license forbids that, so Sonniss asked for them to be left out (2026-12-03). The
 game, with them in it, is fine.
 
-- **Without them** the game runs and leaves those sounds out (one console warning). To hear them, download the bundle and run
-  `import-sfx.mjs` on it.
+- **Without them** the game runs and leaves those sounds out (one console warning).
+- **To make them yourself**, from the bundle (they come out identical to the game's):
+  1. Download the [Sonniss GDC 2026 bundle](https://sonniss.com/gameaudiogdc/) and unzip it. The game uses four of its
+     recordings:
+
+     | Recording in the bundle | Becomes |
+     | --- | --- |
+     | `SoundBits - Vox Hominis - Human Effort Voices/HMNBrth_Panting Male 02 04_SNDBTS_VH.wav` | the breath loop and the jump efforts |
+     | `344 Audio - Cinematic Fight Vol. 1/FGHTImpt_4 x Punch, Body 02_344 Audio_Cinematic Fight Vol 1.wav` | the wall hits |
+     | `SoundBits - Cars - Mad Mustang Mercury/VEHSkid_Tire Skids on Gravel 15 06_SNDBTS_CRS-MMM.wav` | the slides |
+     | `344 Audio - Extreme Winds Vol. 1/WINDDsgn_EXT, Eye Of The Storm_344 Audio_Extreme Winds Vol 1.wav` | the wind loop |
+
+  2. Install [ffmpeg](https://ffmpeg.org/download.html), or give its path in `FFMPEG`.
+  3. From the project's folder, point `SONNISS` at the unzipped bundle and run the script:
+
+     ```sh
+     SONNISS="path/to/the/bundle" node scripts/import-sfx.mjs          # macOS, Linux, Git Bash
+     $env:SONNISS="path\to\the\bundle"; node scripts/import-sfx.mjs    # Windows PowerShell
+     ```
+
+     It writes the five folders into `public/sfx/`, where the game finds them. The other sounds are left as they are.
 - **The maintainer** keeps them in a private repo cloned next to this one (`../private-assets`); `npm run assets`
   (`assets.mjs`) copies them in, and the deploy is built locally with them. Another folder can be given in `PRIVATE_ASSETS`.

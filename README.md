@@ -59,8 +59,8 @@ generated sounds (see [scripts/README.md](scripts/README.md)).
 
 **Some sounds are not in this repo.** The breath, jump effort, slide, wind and wall-hit sounds are edited from the
 [Sonniss GDC 2026 bundle](https://sonniss.com/gameaudiogdc/), whose license doesn't allow them in a public repo. The game runs
-without them and leaves those sounds out. To hear them, download the bundle and rebuild them with `scripts/import-sfx.mjs`
-(its header says how).
+without them and leaves those sounds out. To add them, download the bundle and run one script on it: the steps are in
+[scripts/README.md](scripts/README.md#the-sounds-that-are-not-in-this-repo).
 
 ## How it is organised
 
