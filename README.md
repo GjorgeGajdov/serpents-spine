@@ -40,6 +40,7 @@ npm run dev      # the same, without opening the browser
 npm run build    # type-check and production build
 npm run check    # Biome lint + format check
 npm run assets   # copy in the sounds this repo can't hold, from the maintainer's private repo (skipped without it)
+npm run deploy   # the maintainer's deploy to the live site (needs the private sounds and the Cloudflare login)
 ```
 
 Dependencies are pinned to exact versions, and `.npmrc` refuses any package version published less than seven days ago. In a

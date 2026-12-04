@@ -18,6 +18,9 @@ Setup, scripts and the map of the code are in [README.md](README.md). How each p
   decided 2026-12-03: their license forbids AI training, and GitHub's terms allow it on public repos). They live in the private
   `../private-assets/serpents-spine/`; `npm run assets` copies them in. A changed or new sound from the bundle goes there, not
   here. Never push the old history (`serpents-spine-early`, the backup bundles): it still has them.
+- **Deploy with `npm run deploy` from the maintainer's machine** (`scripts/deploy.mjs`: private assets, build, wrangler). Not from
+  GitHub: Cloudflare's Git build (Workers Builds) deployed every push to `main` until 2026-12-04, and it can't see the private
+  sounds, so it published the game without them. Deploy only when the maintainer says so.
 - **Pinned versions:** exact versions only (`.npmrc` has `save-exact` and `min-release-age`). Never install at
   `latest` without checking it has been out for a while.
 - **Web only:** no Electron.

@@ -47,4 +47,11 @@ game, with them in it, is fine.
 
      It writes the five folders into `public/sfx/`, where the game finds them. The other sounds are left as they are.
 - **The maintainer** keeps them in a private repo cloned next to this one (`../private-assets`); `npm run assets`
-  (`assets.mjs`) copies them in, and the deploy is built locally with them. Another folder can be given in `PRIVATE_ASSETS`.
+  (`assets.mjs`) copies them in. Another folder can be given in `PRIVATE_ASSETS`.
+
+## Deploying
+
+`npm run deploy` (`deploy.mjs`) is the maintainer's deploy to serpent.gjorgegajdov.com: it copies the private sounds in, builds,
+and publishes with Cloudflare's wrangler. It needs the private assets and a login to the game's Cloudflare account, so it does
+nothing on anyone else's machine; without the assets it stops before building. The site is not built from GitHub: a build there
+would leave the Sonniss sounds out.
