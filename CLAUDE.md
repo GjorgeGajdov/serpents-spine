@@ -14,6 +14,10 @@ Setup, scripts and the map of the code are in [README.md](README.md). How each p
 - **This is a public repository.** Write code, comments and docs for a stranger reading them.
 - **`specs/` is local only** and git-ignored (design mockups, the plan, what is left). Read it for design; never commit it or
   anything copied from it. `specs/plan.md` has the list of what is left.
+- **The Sonniss sounds never go in this repo** (`public/sfx/breath/`, `jump-effort/`, `slide/`, `wind/`, `wall-hit/`, git-ignored;
+  decided 2026-12-03: their license forbids AI training, and GitHub's terms allow it on public repos). They live in the private
+  `../private-assets/serpents-spine/`; `npm run assets` copies them in. A changed or new sound from the bundle goes there, not
+  here. Never push the old history (`serpents-spine-early`, the backup bundles): it still has them.
 - **Pinned versions:** exact versions only (`.npmrc` has `save-exact` and `min-release-age`). Never install at
   `latest` without checking it has been out for a while.
 - **Web only:** no Electron.

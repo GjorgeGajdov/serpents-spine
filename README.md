@@ -39,6 +39,7 @@ npm start        # dev server on http://localhost:5173, opened in the browser
 npm run dev      # the same, without opening the browser
 npm run build    # type-check and production build
 npm run check    # Biome lint + format check
+npm run assets   # copy in the sounds this repo can't hold, from the maintainer's private repo (skipped without it)
 ```
 
 Dependencies are pinned to exact versions, and `.npmrc` refuses any package version published less than seven days ago. In a
@@ -55,6 +56,11 @@ after changing a model. The sound effects in `public/sfx/` are made from license
 generated sounds (see [scripts/README.md](scripts/README.md)).
 
 **The sound files are not covered by the project's MIT license; each keeps its own.**
+
+**Some sounds are not in this repo.** The breath, jump effort, slide, wind and wall-hit sounds are edited from the
+[Sonniss GDC 2026 bundle](https://sonniss.com/gameaudiogdc/), whose license doesn't allow them in a public repo. The game runs
+without them and leaves those sounds out. To hear them, download the bundle and rebuild them with `scripts/import-sfx.mjs`
+(its header says how).
 
 ## How it is organised
 

@@ -17,3 +17,10 @@ specs/
 # Python caches (the Blender scripts)
 __pycache__/
 *.pyc
+
+# Sound files whose license keeps them out of a public repo (npm run assets copies them in; see scripts/README.md)
+public/sfx/breath/
+public/sfx/jump-effort/
+public/sfx/slide/
+public/sfx/wind/
+public/sfx/wall-hit/
