@@ -6,12 +6,6 @@ Run along the back of a giant stone serpent, high above the clouds. Keep your ba
 
 Built with three.js, TypeScript and Vite, with no UI framework: the HUD is drawn by three.js too. Open source under the MIT license.
 
-**Status: complete and playable, start to finish.** You run along the back of an ancient stone serpent-dragon, a road of
-small worn stones that winds, rises and dips, to where its dragon's head looks back down the road at you, as a low sun sets over a
-sea of clouds. Run, jump and slide, and keep your balance: the faster you run, the shakier it gets, and if you lose it you fall and
-start again from the tail. Rings of stone to slide under and gaps in the body to jump are on the road; hit a ring and you are
-stopped dead, fall back, and the screen goes dark. Reach the head and stand before it: its eyes flare, the ground shakes, and you are thrown off backward, looking up at the dragon, to a "Thanks for playing" card. The run is 1500 metres, a little over three minutes at an easy pace.
-
 ## Controls
 
 The arrow keys work the same as W, A, S and D.
