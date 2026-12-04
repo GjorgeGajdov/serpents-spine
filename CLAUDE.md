@@ -88,7 +88,7 @@ Follow the layout already there (it follows the author's other games):
 - **One class or one concern per file**, named for what it is (`Runner.ts`, `Needle.ts`). `Game.ts` only ties the
   parts together.
 - **Player-visible text goes through `t()`** (`src/i18n/`), never as a literal. A translation can be much longer,
-  so layouts must have room to grow. The loading screen shows only the game's name and one line.
+  so layouts must have room to grow. The loading screen shows only the game's name and one line (and the version, faint in the bottom-right corner).
 - **Dev-only code sits behind `__DEBUG__`** (`src/debug/`), so production builds do not ship it.
 - **Live-tunable numbers** are read from a part's `settings` object (keyed by constant name, defaults from
   `src/constants/`), so the dev tools can change them; add a new one there and in `debug/controls.ts`.

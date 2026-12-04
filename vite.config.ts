@@ -1,4 +1,16 @@
 import { type HtmlTagDescriptor, type Plugin, defineConfig } from "vite";
+import { buildVersion } from "./scripts/version.mjs";
+
+/** The game's version, from git tags (scripts/version.mjs): in the loading screen's corner and the console. */
+const appVersion = buildVersion();
+
+/** Writes the version into the loading screen, which is plain HTML shown before any script runs. */
+function versionInHtml(): Plugin {
+  return {
+    name: "version-in-html",
+    transformIndexHtml: (html) => html.replace("%APP_VERSION%", appVersion),
+  };
+}
 
 /**
  * The models the run cannot start without (the serpent's head is fetched later, in the background), and the copies of them
@@ -59,11 +71,12 @@ function preloadHints(): Plugin {
 
 export default defineConfig(({ mode }) => ({
   base: "./",
-  plugins: [preloadHints()],
+  plugins: [versionInHtml(), preloadHints()],
   server: { port: 5173, strictPort: true },
   define: {
     // Dev-only code sits behind __DEBUG__ and is tree-shaken out of production builds.
     __DEBUG__: mode === "development",
+    __APP_VERSION__: JSON.stringify(appVersion),
   },
   build: {
     chunkSizeWarningLimit: 600,

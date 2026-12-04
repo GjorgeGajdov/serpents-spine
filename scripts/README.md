@@ -55,3 +55,8 @@ game, with them in it, is fine.
 and publishes with Cloudflare's wrangler. It needs the private assets and a login to the game's Cloudflare account, so it does
 nothing on anyone else's machine; without the assets it stops before building. The site is not built from GitHub: a build there
 would leave the Sonniss sounds out.
+
+Each deploy gets the next version (1.0.0, then 1.0.1, ...) and, once it is live, a git tag for it (`v1.0.0`), pushed to GitHub.
+The version (`version.mjs`, from the tags) shows faint in the loading screen's bottom-right corner and in the console. A deploy
+of uncommitted changes gets no tag and a version ending in `-dirty`; a local build between deploys shows how far it is from the
+last one (`1.0.0-3-gabc1234`).

@@ -13,6 +13,9 @@ import { cursors } from "./cursor";
  */
 const started = performance.now();
 
+// Which build this is (also in the loading screen's corner): a deploy can be checked from the console.
+console.info(`Serpent's Spine v${__APP_VERSION__}`);
+
 // The game's own cursor over the loading screen too (until the script runs, the browser's arrow shows).
 const screen = document.getElementById("boot");
 if (screen) screen.style.cursor = cursors.default;

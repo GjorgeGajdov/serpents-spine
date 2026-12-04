@@ -17,7 +17,7 @@
     <!-- The loading screen, shown before any script runs. The game moves its bar (src/boot.ts) and fades it out
          when the first frame of the run is ready. Only a transform and an opacity change, so a busy main thread
          cannot make it stutter. It speaks the HUD's language (jade, pale gold, cinnabar, key-fret, chevron scales),
-         and shows the game's name and one line, nothing more. -->
+         and shows the game's name and one line, nothing more (and the version, faint in a corner). -->
     <style>
       #boot {
         position: fixed;
@@ -193,6 +193,16 @@
         text-align: center;
         transition: opacity 0.25s ease;
       }
+      /* The version, small and faint in the bottom-right corner (vite.config.ts writes it in). */
+      #boot .version {
+        position: absolute;
+        right: 16px;
+        bottom: 12px;
+        font-size: 11px;
+        letter-spacing: 0.12em;
+        color: rgba(236, 217, 176, 0.32);
+        animation: boot-in 0.6s ease-out 1.7s backwards;
+      }
       #boot p.swap {
         opacity: 0;
       }
@@ -219,7 +229,8 @@
         #boot h1,
         #boot p,
         #boot .rule *,
-        #boot .snake {
+        #boot .snake,
+        #boot .version {
           animation: none;
         }
       }
@@ -589,6 +600,7 @@
       </svg>
       <p id="boot-line" aria-live="polite">Reach the serpent's head</p>
       </div>
+      <span class="version" aria-hidden="true">v%APP_VERSION%</span>
       <!-- The serpent as a progress bar: 24 upright chevron scales in a row, with air between them. -->
       <div class="snake" id="boot-cells" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
         <i style="left:10.0px;top:5.0px"></i>
